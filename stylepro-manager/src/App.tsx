@@ -1546,6 +1546,14 @@ const filteredStockVariants = posVariants.filter(variant => {
   const mobileChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
   const scannerRef = useRef<import('html5-qrcode').Html5Qrcode | null>(null)
   const scannerInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Focus the USB/Bluetooth barcode scanner input whenever the cashier opens POS.
+  // Do not steal focus while the camera scanner is active or while the cashier is elsewhere.
+  useEffect(() => {
+    if (currentView !== 'sales' || cameraOpen) return
+    const timer = window.setTimeout(() => scannerInputRef.current?.focus(), 180)
+    return () => window.clearTimeout(timer)
+  }, [currentView, cameraOpen])
   const scannerBusyRef = useRef(false)
   const lastScannedCodeRef = useRef('')
   const lastScannedAtRef = useRef(0)
