@@ -188,13 +188,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       requestedBySource.set(sourceKey, (requestedBySource.get(sourceKey) || 0) + quantity)
     }
 
-    for (const [sourceKey, requested] of requestedBySource) {
-      const [variantId, locationId] = sourceKey.split(':')
-      if (requested > available(variantId, locationId)) {
-        const variant = variantById(variantId)
-        return setError('Stock insuffisant pour ' + (variant?.sku || 'un article') + ' dans cet emplacement.')
-      }
-    }
+    // Le stock est contrôlé au moment de la confirmation, après le choix final Boutique / Réserve.
 
     setSaving(true)
     let createdDeliveryId: string | null = null
@@ -446,7 +440,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
           const qty = Number(line.quantity || 0)
           return <div className="livraison-line" key={line.key}><div className="line-number">{index + 1}</div>
             <label className="product-field">Article / variante<select required value={line.variant_id} onChange={e => { const selectedVariant = variantById(e.target.value); updateLine(line.key, { variant_id: e.target.value, unit_price: selectedVariant ? String(selectedVariant.sale_price) : '' }) }}><option value="">Choisir un article</option>{variants.map(item => <option key={item.id} value={item.id}>{productById(item.product_id)?.name || 'Article'} — {item.sku} {item.size || ''} {item.color || ''}</option>)}</select>{v && <small>SKU {v.sku} · Disponible : {available(v.id, line.location_id)}</small>}</label>
-            <label>Source<select value={line.location_id} onChange={e => updateLine(line.key, { location_id: e.target.value })}><option value={BOUTIQUE}>Boutique</option><option value={RESERVE}>Réserve</option></select></label>
+            <label>Source prévue (modifiable à la confirmation)<select value={line.location_id} onChange={e => updateLine(line.key, { location_id: e.target.value })}><option value={BOUTIQUE}>Boutique</option><option value={RESERVE}>Réserve</option></select></label>
             <label>Quantité<input type="number" min="1" step="1" required value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label>
             <label>Prix unitaire (DA)<input type="number" min="0" step="1" required value={line.unit_price} onChange={e => updateLine(line.key, { unit_price: e.target.value })} /></label>
             <div className="line-total"><small>Total ligne</small><strong>{money(qty * Number(line.unit_price || 0))}</strong></div>
