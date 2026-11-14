@@ -176,7 +176,6 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     const valid = lines.filter(line => line.variant_id)
     if (!valid.length) return setError('Ajoutez au moins un article.')
 
-    const requestedBySource = new Map<string, number>()
     for (const line of valid) {
       const quantity = Number(line.quantity)
       const unitPrice = Number(line.unit_price)
@@ -184,8 +183,6 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       if (!Number.isSafeInteger(quantity) || quantity < 1) return setError('Les quantités doivent être des entiers positifs.')
       if (!Number.isFinite(unitPrice) || unitPrice < 0) return setError('Vérifiez les prix unitaires.')
       if (line.location_id !== BOUTIQUE && line.location_id !== RESERVE) return setError('Emplacement de stock invalide.')
-      const sourceKey = line.variant_id + ':' + line.location_id
-      requestedBySource.set(sourceKey, (requestedBySource.get(sourceKey) || 0) + quantity)
     }
 
     // Le stock est contrôlé au moment de la confirmation, après le choix final Boutique / Réserve.
