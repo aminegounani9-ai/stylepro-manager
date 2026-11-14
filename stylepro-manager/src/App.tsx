@@ -1547,6 +1547,7 @@ const filteredStockVariants = posVariants.filter(variant => {
   const scannerRef = useRef<import('html5-qrcode').Html5Qrcode | null>(null)
   const scannerInputRef = useRef<HTMLInputElement | null>(null)
   const scannerBusyRef = useRef(false)
+  const scannerAudioContextRef = useRef<AudioContext | null>(null)
   const scannerElementId = 'stylepro-pos-camera'
   type ThemeMode = 'light' | 'dark' | 'system'
 type AccentName = 'beige' | 'green' | 'blue' | 'burgundy' | 'slate'
@@ -2350,6 +2351,36 @@ function exportMovementHistoryPDF() {
   if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
 }
 
+function playPOSScanSound() {
+  try {
+    const AudioContextClass = window.AudioContext
+    if (!AudioContextClass) return
+
+    const context = scannerAudioContextRef.current ?? new AudioContextClass()
+    scannerAudioContextRef.current = context
+    if (context.state === 'suspended') void context.resume()
+
+    const now = context.currentTime
+    const notes = [880, 1175]
+    notes.forEach((frequency, index) => {
+      const startAt = now + index * 0.105
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(frequency, startAt)
+      gain.gain.setValueAtTime(0.0001, startAt)
+      gain.gain.exponentialRampToValueAtTime(0.32, startAt + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.095)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start(startAt)
+      oscillator.stop(startAt + 0.1)
+    })
+  } catch {
+    // Le son est facultatif : il ne doit jamais bloquer l'ajout au panier.
+  }
+}
+
 function handleScannedCode(rawCode: string) {
   const code = rawCode.trim()
   if (!code || scannerBusyRef.current) return
@@ -2396,6 +2427,7 @@ function handleScannedCode(rawCode: string) {
     const added = addPOSItem(variant)
 
 if (added) {
+  playPOSScanSound()
   setScannerMessage(`Article ajouté : ${product.name}`)
   setPosSearch('')
 } else {
@@ -2473,6 +2505,16 @@ async function findProductByScannedCode(rawCode: string) {
 
 async function startPOSCamera() {
   try {
+    // Déverrouiller l'audio pendant le clic utilisateur pour autoriser le bip sur mobile.
+    try {
+      const AudioContextClass = window.AudioContext
+      if (AudioContextClass) {
+        const context = scannerAudioContextRef.current ?? new AudioContextClass()
+        scannerAudioContextRef.current = context
+        if (context.state === 'suspended') await context.resume()
+      }
+    } catch { /* Le scanner reste utilisable même si l'audio est bloqué. */ }
+
     setScannerMessage('')
     setError('')
 
