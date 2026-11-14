@@ -1547,6 +1547,8 @@ const filteredStockVariants = posVariants.filter(variant => {
   const scannerRef = useRef<import('html5-qrcode').Html5Qrcode | null>(null)
   const scannerInputRef = useRef<HTMLInputElement | null>(null)
   const scannerBusyRef = useRef(false)
+  const lastScannedCodeRef = useRef('')
+  const lastScannedAtRef = useRef(0)
   const scannerAudioContextRef = useRef<AudioContext | null>(null)
   const scannerElementId = 'stylepro-pos-camera'
   type ThemeMode = 'light' | 'dark' | 'system'
@@ -2385,6 +2387,12 @@ function handleScannedCode(rawCode: string) {
   const code = rawCode.trim()
   if (!code || scannerBusyRef.current) return
 
+  // Évite d'ajouter plusieurs fois le même article tant que son code reste devant l'objectif.
+  const now = Date.now()
+  if (code === lastScannedCodeRef.current && now - lastScannedAtRef.current < 1800) return
+  lastScannedCodeRef.current = code
+  lastScannedAtRef.current = now
+
   scannerBusyRef.current = true
   setScannerMessage('')
 
@@ -2436,7 +2444,7 @@ if (added) {
   } finally {
     window.setTimeout(() => {
       scannerBusyRef.current = false
-    }, 250)
+    }, 700)
   }
 }
 
@@ -2504,6 +2512,8 @@ async function findProductByScannedCode(rawCode: string) {
 }  
 
 async function startPOSCamera() {
+  if (scannerRef.current?.isScanning) return
+
   try {
     // Déverrouiller l'audio pendant le clic utilisateur pour autoriser le bip sur mobile.
     try {
@@ -2517,23 +2527,46 @@ async function startPOSCamera() {
 
     setScannerMessage('')
     setError('')
+    // Le conteneur doit être visible AVANT le démarrage : sinon certains téléphones
+    // n'initialisent pas correctement le flux vidéo et la zone de lecture.
+    setCameraOpen(true)
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
 
     const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
-    const scanner = new Html5Qrcode(scannerElementId, { verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8] })
+    const scanner = new Html5Qrcode(scannerElementId, {
+      verbose: false,
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.ITF,
+      ],
+    })
     scannerRef.current = scanner
 
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 240, height: 240 } },
-      (decodedText) => {
-        if (scannerBusyRef.current) return
-        handleScannedCode(decodedText)
+      {
+        fps: 12,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const size = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.78))
+          return { width: size, height: size }
+        },
+        aspectRatio: 1,
       },
+      decodedText => handleScannedCode(decodedText),
       () => {}
     )
-
-    setCameraOpen(true)
   } catch (e) {
+    const scanner = scannerRef.current
+    if (scanner) {
+      try { if (scanner.isScanning) await scanner.stop() } catch { /* ignore camera cleanup errors */ }
+      try { scanner.clear() } catch { /* ignore camera cleanup errors */ }
+    }
     scannerRef.current = null
     setCameraOpen(false)
     setScannerMessage(
@@ -5182,7 +5215,7 @@ const loadPromotions = useCallback(async () => {
       className="secondary-button"
       onClick={() => void startPOSCamera()}
     >
-      Ouvrir la caméra
+      <QrCode size={17} /> Scanner avec la caméra
     </button>
   ) : (
     <button
@@ -5202,10 +5235,14 @@ const loadPromotions = useCallback(async () => {
 
   <div
     id={scannerElementId}
+    className="pos-camera-viewfinder"
     style={{
       display: cameraOpen ? 'block' : 'none',
       width: '100%',
-      maxWidth: 420
+      maxWidth: 520,
+      minHeight: cameraOpen ? 260 : 0,
+      overflow: 'hidden',
+      borderRadius: 14,
     }}
   />
 </div>
