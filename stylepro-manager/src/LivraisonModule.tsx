@@ -53,6 +53,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   const [detailLoading, setDetailLoading] = useState(false)
   const [deliveryPrintFormat, setDeliveryPrintFormat] = useState<'a4' | 'thermal'>('a4')
   const [showReturn, setShowReturn] = useState(false)
+  const [showDispatchConfirm, setShowDispatchConfirm] = useState(false)
+  const [dispatchSources, setDispatchSources] = useState<Record<string, string>>({})
   const [returnLines, setReturnLines] = useState<ReturnLine[]>([])
   const [returnReason, setReturnReason] = useState('')
   const [returnNotes, setReturnNotes] = useState('')
@@ -259,37 +261,53 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     } finally { setSaving(false) }
   }
 
+  async function beginConfirmDispatch(delivery: Delivery) {
+    setShowReturn(false)
+    await openDetails(delivery)
+    setShowDispatchConfirm(true)
+  }
+
   async function confirmDispatch(delivery: Delivery) {
     if (delivery.status !== 'draft') {
       setError('Seul un bon en brouillon peut être confirmé. Actualisez la liste.')
       return
     }
     if (saving) return
-    if (!window.confirm('Confirmer la sortie du BL-' + delivery.delivery_number + ' ? Le stock sera déduit.')) return
+    const sources = items.map(item => ({
+      delivery_item_id: item.id,
+      location_id: dispatchSources[item.id] || item.allocations[0]?.location_id || BOUTIQUE,
+    }))
+    if (!sources.length) return setError('Chargez les articles du bon avant de confirmer.')
+    for (const item of items) {
+      const source = sources.find(x => x.delivery_item_id === item.id)?.location_id || BOUTIQUE
+      if (source !== BOUTIQUE && source !== RESERVE) return setError('Emplacement de sortie invalide.')
+      if (available(item.variant_id, source) < item.quantity) {
+        const sourceName = source === RESERVE ? 'Réserve' : 'Boutique'
+        return setError(`Stock insuffisant pour ${item.variant?.sku || 'un article'} dans ${sourceName}. Choisissez l'autre emplacement si le stock y est disponible.`)
+      }
+    }
+    if (!window.confirm('Confirmer la sortie du BL-' + delivery.delivery_number + ' avec les emplacements sélectionnés ? Le stock sera déduit de chaque emplacement.')) return
     setSaving(true); setError(''); setNotice('')
     try {
+      const keyStorage = `stylepro:idempotency:confirm-delivery-sources:${storeId}:${delivery.id}`
+      const key = localStorage.getItem(keyStorage) || crypto.randomUUID()
+      localStorage.setItem(keyStorage, key)
       if (!navigator.onLine) {
-        const key = crypto.randomUUID()
         await enqueueSyncOperation({
-          idempotency_key: key,
-          dedupe_key: `delivery-confirm:${delivery.id}`,
-          store_id: storeId,
-          table_name: 'deliveries',
-          record_id: delivery.id,
-          operation: 'upsert',
-          payload: { delivery_id: delivery.id },
+          idempotency_key: key, dedupe_key: `delivery-confirm:${delivery.id}`,
+          store_id: storeId, table_name: 'deliveries', record_id: delivery.id,
+          operation: 'upsert', payload: { delivery_id: delivery.id, sources },
         })
-        setNotice('Confirmation BL-' + delivery.delivery_number + ' mise en attente. Le stock sera déduit à la reconnexion.')
+        setNotice('Confirmation BL-' + delivery.delivery_number + ' mise en attente. Les sources choisies seront appliquées et le stock déduit à la reconnexion.')
+        setShowDispatchConfirm(false)
       } else {
-        const keyStorage = `stylepro:idempotency:confirm-delivery:${storeId}:${delivery.id}`
-        const key = localStorage.getItem(keyStorage) || crypto.randomUUID()
-        localStorage.setItem(keyStorage, key)
-        const { error: rpcError } = await supabase.rpc('confirm_delivery_idempotent', {
-          p_delivery_id: delivery.id, p_idempotency_key: key
+        const { error: rpcError } = await supabase.rpc('confirm_delivery_with_sources_idempotent', {
+          p_delivery_id: delivery.id, p_idempotency_key: key, p_sources: sources,
         })
         if (rpcError) throw rpcError
         localStorage.removeItem(keyStorage)
-        setNotice('Sortie BL-' + delivery.delivery_number + ' confirmée.')
+        setNotice('Sortie BL-' + delivery.delivery_number + ' confirmée. Le stock a été déduit des emplacements sélectionnés.')
+        setShowDispatchConfirm(false)
         await loadData()
         if (selected?.id === delivery.id) await openDetails(delivery)
       }
@@ -305,10 +323,12 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       const ids = (rows || []).map(row => row.id)
       const allocationResult = ids.length ? await supabase.from('delivery_item_allocations').select('id,delivery_item_id,location_id,storage_position_id,quantity_dispatched,quantity_returned').eq('store_id', storeId).in('delivery_item_id', ids) : { data: [], error: null }
       if (allocationResult.error) throw allocationResult.error
-      setItems((rows || []).map(row => {
+      const loadedItems = (rows || []).map(row => {
         const v = variants.find(x => x.id === row.variant_id) || null
         return { ...row, variant: v, product: v ? productById(v.product_id) || null : null, allocations: (allocationResult.data || []).filter(a => a.delivery_item_id === row.id) as Allocation[] }
-      }) as Item[])
+      }) as Item[]
+      setItems(loadedItems)
+      setDispatchSources(Object.fromEntries(loadedItems.map(item => [item.id, item.allocations[0]?.location_id || BOUTIQUE])))
     } catch (e) { setError(e instanceof Error ? e.message : 'Détail impossible à charger.') }
     finally { setDetailLoading(false) }
   }
@@ -317,9 +337,9 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     const draft = items.map(item => {
       const dispatched = item.allocations.reduce((s, a) => s + Number(a.quantity_dispatched), 0)
       const returned = item.allocations.reduce((s, a) => s + Number(a.quantity_returned), 0)
-      return { delivery_item_id: item.id, quantity: String(Math.max(0, dispatched - returned)), condition: 'new' as const, location_id: BOUTIQUE, storage_position_id: '' }
+      return { delivery_item_id: item.id, quantity: String(Math.max(0, dispatched - returned)), condition: 'new' as const, location_id: item.allocations[0]?.location_id || BOUTIQUE, storage_position_id: '' }
     }).filter(l => Number(l.quantity) > 0)
-    setReturnLines(draft); setReturnReason(''); setReturnNotes(''); setShowReturn(true)
+    setReturnLines(draft); setReturnReason(''); setReturnNotes(''); setShowDispatchConfirm(false); setShowReturn(true)
   }
 
   async function submitReturn(event: FormEvent) {
@@ -445,7 +465,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         <label>Du <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label><label>Au <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} /></label>
       </div>
       {loading ? <div className="livraison-empty"><RefreshCw className="spin" /> Chargement…</div> : filtered.length === 0 ? <div className="livraison-empty"><Package size={30} /><strong>Aucun bon trouvé</strong><span>Modifiez les filtres ou créez un bon.</span></div> :
-        <div className="livraison-table-wrap"><table className="livraison-table"><thead><tr><th>N° bon</th><th>Date</th><th>Destinataire</th><th>Contact</th><th>Statut</th><th>Actions</th></tr></thead><tbody>{filtered.map(d => <tr key={d.id}><td><strong>BL-{d.delivery_number}</strong></td><td>{dateLabel(d.created_at)}</td><td>{d.recipient_name || '—'}</td><td>{d.recipient_phone || '—'}</td><td><span className={'livraison-status ' + statusClass(d.status)}>{statusLabel(d.status)}</span></td><td className="livraison-actions"><button className="livraison-icon-btn" title="Détail" onClick={() => void openDetails(d)}><Eye size={17} /></button>{d.status === 'draft' && <button className="livraison-btn small primary" disabled={saving} onClick={() => void confirmDispatch(d)}><CheckCircle2 size={15} /> Confirmer sortie</button>}</td></tr>)}</tbody></table></div>}
+        <div className="livraison-table-wrap"><table className="livraison-table"><thead><tr><th>N° bon</th><th>Date</th><th>Destinataire</th><th>Contact</th><th>Statut</th><th>Actions</th></tr></thead><tbody>{filtered.map(d => <tr key={d.id}><td><strong>BL-{d.delivery_number}</strong></td><td>{dateLabel(d.created_at)}</td><td>{d.recipient_name || '—'}</td><td>{d.recipient_phone || '—'}</td><td><span className={'livraison-status ' + statusClass(d.status)}>{statusLabel(d.status)}</span></td><td className="livraison-actions"><button className="livraison-icon-btn" title="Détail" onClick={() => void openDetails(d)}><Eye size={17} /></button>{d.status === 'draft' && <button className="livraison-btn small primary" disabled={saving} onClick={() => void beginConfirmDispatch(d)}><CheckCircle2 size={15} /> Confirmer sortie</button>}</td></tr>)}</tbody></table></div>}
     </section>
 
     {selected && <div className="livraison-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setSelected(null) }}><section className="livraison-modal" role="dialog" aria-modal="true" aria-labelledby="livraison-dialog-title">
@@ -456,12 +476,16 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         <div className="livraison-detail-total"><span>Total du bon</span><strong>{money(total)}</strong></div>
         {selected.notes && <p className="livraison-hint">Notes : {selected.notes}</p>}
         {selectedReturns.length > 0 && <div className="livraison-return-history"><h3>Historique des retours</h3>{selectedReturns.map(r => <div key={r.id}><strong>Retour #{r.return_number}</strong><span>{dateLabel(r.created_at)} · {r.reason || 'Sans motif'}</span></div>)}</div>}
+        {showDispatchConfirm && selected.status === 'draft' && <form className="livraison-return-panel" onSubmit={event => { event.preventDefault(); void confirmDispatch(selected) }}><div className="livraison-section-heading compact"><h3>Choisir la source de sortie</h3><button type="button" className="livraison-icon-btn" onClick={() => setShowDispatchConfirm(false)}><X size={16} /></button></div><p className="livraison-hint">Pour chaque article, choisissez le stock à déduire : Boutique ou Réserve. La confirmation vérifie le stock et applique toutes les sorties en une seule opération.</p>
+          {items.map(item => { const source = dispatchSources[item.id] || item.allocations[0]?.location_id || BOUTIQUE; return <div className="livraison-return-line" key={item.id}><strong>{item.product?.name || 'Article'} · {item.variant?.sku || ''}</strong><small>Quantité à sortir : {item.quantity}</small><label>Sortir depuis<select value={source} onChange={e => setDispatchSources(current => ({ ...current, [item.id]: e.target.value }))}><option value={BOUTIQUE}>Boutique — disponible : {available(item.variant_id, BOUTIQUE)}</option><option value={RESERVE}>Réserve — disponible : {available(item.variant_id, RESERVE)}</option></select></label><small>Stock disponible dans la source choisie : {available(item.variant_id, source)}</small></div> })}
+          <div className="livraison-form-footer"><button type="button" className="livraison-btn secondary" onClick={() => setShowDispatchConfirm(false)}>Annuler</button><button className="livraison-btn primary" disabled={saving || items.length === 0 || items.some(item => available(item.variant_id, dispatchSources[item.id] || item.allocations[0]?.location_id || BOUTIQUE) < item.quantity)}>{saving ? <RefreshCw className="spin" size={16} /> : <CheckCircle2 size={16} />} Confirmer la sortie</button></div>
+        </form>}
         {showReturn && <form className="livraison-return-panel" onSubmit={submitReturn}><div className="livraison-section-heading compact"><h3>Enregistrer un retour</h3><button type="button" className="livraison-icon-btn" onClick={() => setShowReturn(false)}><X size={16} /></button></div>
           {returnLines.map(line => { const item = items.find(x => x.id === line.delivery_item_id)!; const max = item.allocations.reduce((s, a) => s + Number(a.quantity_dispatched) - Number(a.quantity_returned), 0)
             return <div className="livraison-return-line" key={line.delivery_item_id}><strong>{item.product?.name || 'Article'} · {item.variant?.sku || ''}</strong><small>Reste retournable : {max}</small>
               <label>Quantité<input type="number" min="0" max={max} step="1" value={line.quantity} onChange={e => setReturnLines(current => current.map(x => x.delivery_item_id === line.delivery_item_id ? { ...x, quantity: e.target.value } : x))} /></label>
               <label>État<select value={line.condition} onChange={e => setReturnLines(current => current.map(x => x.delivery_item_id === line.delivery_item_id ? { ...x, condition: e.target.value as ReturnLine['condition'] } : x))}><option value="new">Neuf / revendable</option><option value="damaged">Endommagé</option><option value="defective">Défectueux</option></select></label>
-              {line.condition === 'new' && <><label>Destination<select value={line.location_id} onChange={e => setReturnLines(current => current.map(x => x.delivery_item_id === line.delivery_item_id ? { ...x, location_id: e.target.value, storage_position_id: '' } : x))}><option value={BOUTIQUE}>Boutique</option><option value={RESERVE}>Réserve</option></select></label>{line.location_id === RESERVE && <label>Position (facultatif)<select value={line.storage_position_id} onChange={e => setReturnLines(current => current.map(x => x.delivery_item_id === line.delivery_item_id ? { ...x, storage_position_id: e.target.value } : x))}><option value="">Sans position précise</option>{positions.filter(p => p.location_id === RESERVE).map(p => <option key={p.id} value={p.id}>{p.position_label || [p.zone_code,p.aisle_code,p.shelf_code,p.level_code].filter(Boolean).join(' / ') || p.id.slice(0, 8)}</option>)}</select></label>}</>}
+              {line.condition === 'new' && <p className="livraison-hint">Réintégration automatique dans l'emplacement d'origine : <strong>{line.location_id === RESERVE ? 'Réserve' : 'Boutique'}</strong>.</p>}
               {line.condition !== 'new' && <p className="livraison-hint">Enregistré sans réintégration dans le stock vendable.</p>}
             </div>
           })}
@@ -478,7 +502,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         </label>
         <button className="livraison-btn secondary" onClick={printDelivery}><Printer size={16} /> Aperçu / Imprimer</button>
         {['confirmed','dispatched','partially_returned'].includes(selected.status) && !showReturn && <button className="livraison-btn primary" onClick={beginReturn}><RotateCcw size={16} /> Enregistrer un retour</button>}
-        {selected.status === 'draft' && <button className="livraison-btn primary" onClick={() => void confirmDispatch(selected)}><CheckCircle2 size={16} /> Confirmer la sortie</button>}
+        {selected.status === 'draft' && !showDispatchConfirm && <button className="livraison-btn primary" onClick={() => setShowDispatchConfirm(true)}><CheckCircle2 size={16} /> Choisir source / confirmer</button>}
       </div>
     </section></div>}
 
