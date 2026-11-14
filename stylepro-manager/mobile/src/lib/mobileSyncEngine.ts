@@ -142,11 +142,10 @@ registerAdapter('stock_transfer', async operation => {
 })
 
 registerAdapter('delivery_confirmation', async operation => {
-  const payload = operation.payload as { delivery_id: string }
-  const { error } = await supabase.rpc('confirm_delivery_idempotent', {
-    p_delivery_id: payload.delivery_id,
-    p_idempotency_key: operation.idempotency_key,
-  })
+  const payload = operation.payload as { delivery_id: string; sources?: Array<{ delivery_item_id: string; location_id: string }> }
+  const { error } = payload.sources?.length
+    ? await supabase.rpc('confirm_delivery_with_sources_idempotent', { p_delivery_id: payload.delivery_id, p_idempotency_key: operation.idempotency_key, p_sources: payload.sources })
+    : await supabase.rpc('confirm_delivery_idempotent', { p_delivery_id: payload.delivery_id, p_idempotency_key: operation.idempotency_key })
   if (error) throw error
 })
 
