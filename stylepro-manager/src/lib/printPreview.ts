@@ -33,10 +33,11 @@ export function openPrintPreview({
   const popup = window.open('', '_blank')
   if (!popup) return false
 
-  const page = format === 'auto' ? 'auto' : format === 'thermal' ? '80mm auto' : format === 'a4-landscape' ? 'A4 landscape' : 'A4 portrait'
-  const sheetWidth = format === 'auto' ? '210mm' : format === 'thermal' ? '80mm' : format === 'a4-landscape' ? '297mm' : '210mm'
-  const pageMargin = format === 'thermal' ? '3mm' : '12mm'
-  const isThermal = format === 'thermal'
+  const effectiveFormat: PrintPageFormat = format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
+  const page = effectiveFormat === 'auto' ? 'auto' : effectiveFormat === 'thermal' ? '80mm auto' : effectiveFormat === 'a4-landscape' ? 'A4 landscape' : 'A4 portrait'
+  const sheetWidth = effectiveFormat === 'auto' ? '210mm' : effectiveFormat === 'thermal' ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
+  const pageMargin = effectiveFormat === 'thermal' ? '3mm' : '12mm'
+  const isThermal = effectiveFormat === 'thermal'
 
   popup.document.open()
   popup.document.write(`<!doctype html>
