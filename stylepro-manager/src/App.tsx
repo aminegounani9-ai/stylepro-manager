@@ -1317,11 +1317,11 @@ export default function App() {
   }
   const [receiptPreview, setReceiptPreview] = useState<ReceiptPreview | null>(null)
   const [receiptLoading, setReceiptLoading] = useState(false)
-  const [invoicePrintFormat, setInvoicePrintFormat] = useState<'system' | 'thermal'>('system')
+  const [invoicePrintFormat, setInvoicePrintFormat] = useState<'system' | 'a4' | 'thermal'>('a4')
 
   async function openInvoicePreview(saleId?: string, saleNumber?: number) {
     if (!storeId) return
-    setInvoicePrintFormat(printSize === '80mm' ? 'thermal' : 'system')
+    setInvoicePrintFormat(printSize === '80mm' ? 'thermal' : 'a4')
     setReceiptLoading(true)
     setError('')
     try {
@@ -5194,7 +5194,7 @@ const loadPromotions = useCallback(async () => {
                   </>}
                 </section>
                 {receiptPreview && (
-                  <div className={`invoice-preview-overlay ${invoicePrintFormat === "thermal" ? "print-thermal" : "print-system"}`}>
+                  <div className={`invoice-preview-overlay ${invoicePrintFormat === "thermal" ? "print-thermal" : invoicePrintFormat === "a4" ? "print-a4" : "print-system"}`}>
                     <section className="invoice-preview-dialog">
                       <div className="invoice-preview-actions no-print">
                         <strong>Aperçu de la facture #{receiptPreview.sale_number}</strong>
@@ -5202,6 +5202,7 @@ const loadPromotions = useCallback(async () => {
                           <label className="invoice-format-control">
                             Format d’impression
                             <select value={invoicePrintFormat} onChange={e => setInvoicePrintFormat(e.target.value as "system" | "thermal")}>
+                              <option value="a4">Facture A4</option>
                               <option value="system">Selon l’imprimante</option>
                               <option value="thermal">Ticket thermique — 80 mm</option>
                             </select>
