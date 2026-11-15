@@ -1305,7 +1305,7 @@ export default function App() {
   const [salesHistoryTo, setSalesHistoryTo] = useState('')
   const [salesHistoryStatus, setSalesHistoryStatus] = useState('all')
   const [customerSearch, setCustomerSearch] = useState('')
-  const [customerSales, setCustomerSales] = useState<{customer_id: string; total: number; created_at: string}[]>([])
+  const [customerSales, setCustomerSales] = useState<{customer_id: string; total: number; returned_total: number; created_at: string}[]>([])
   const [customerSalesLoading, setCustomerSalesLoading] = useState(false)
 
   type ReceiptPreview = {
@@ -1921,23 +1921,30 @@ const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([
     const loadCustomerSales = async () => {
       setCustomerSalesLoading(true)
       try {
-        const rows: {customer_id: string; total: number; created_at: string}[] = []
+        const salesRows: {id: string; customer_id: string; total: number; created_at: string}[] = []
         for (let offset = 0; ; offset += 1000) {
           const page = await supabase.from('sales')
-            .select('customer_id,total,created_at,status')
+            .select('id,customer_id,total,created_at,status')
             .eq('store_id', storeId)
             .eq('status', 'completed')
             .order('created_at', { ascending: false })
             .range(offset, offset + 999)
           if (page.error) throw page.error
-          rows.push(...(page.data ?? []).filter(row => Boolean(row.customer_id)).map(row => ({
-            customer_id: row.customer_id as string,
-            total: Number(row.total || 0),
-            created_at: row.created_at
-          })))
+          salesRows.push(...(page.data ?? []).filter(row => Boolean(row.customer_id)).map(row => ({ id: row.id, customer_id: row.customer_id as string, total: Number(row.total || 0), created_at: row.created_at })))
           if ((page.data ?? []).length < 1000) break
         }
-        if (active) setCustomerSales(rows)
+        const returnTotals = new Map<string, number>()
+        for (let offset = 0; ; offset += 1000) {
+          const page = await supabase.from('returns').select('sale_id,total')
+            .eq('store_id', storeId).order('created_at', { ascending: true }).range(offset, offset + 999)
+          if (page.error) throw page.error
+          for (const item of page.data ?? []) returnTotals.set(item.sale_id, (returnTotals.get(item.sale_id) || 0) + Number(item.total || 0))
+          if ((page.data ?? []).length < 1000) break
+        }
+        if (active) setCustomerSales(salesRows.map(sale => ({
+          customer_id: sale.customer_id, total: sale.total, created_at: sale.created_at,
+          returned_total: returnTotals.get(sale.id) || 0
+        })))
       } catch (cause) {
         if (active) {
           setCustomerSales([])
@@ -2946,16 +2953,17 @@ async function stopPOSCamera() {
         .limit(250)
 
       const searchTerm = salesHistorySearch.trim()
-      if (searchTerm && /^\\d+$/.test(searchTerm)) query = query.eq('sale_number', Number(searchTerm))
+      if (salesHistoryFrom && salesHistoryTo && salesHistoryFrom > salesHistoryTo) throw new Error('La date de début doit précéder la date de fin.')
+      if (searchTerm && /^[0-9]+$/.test(searchTerm)) query = query.eq('sale_number', Number(searchTerm))
       if (salesHistoryFrom) query = query.gte('created_at', `${salesHistoryFrom}T00:00:00`)
-      if (salesHistoryTo) query = query.lt('created_at', `${salesHistoryTo}T23:59:59.999`)
+      if (salesHistoryTo) query = query.lt('created_at', new Date(new Date(`${salesHistoryTo}T00:00:00`).getTime() + 86400000).toISOString())
       if (salesHistoryStatus !== 'all') query = query.eq('status', salesHistoryStatus)
 
       const { data, error } = await query
       if (error) throw error
       const customerById = new Map(posCustomers.map(customer => [customer.id, `${customer.full_name} ${customer.phone || ''}`.toLowerCase()]))
       const rows = (data ?? []) as typeof salesHistory
-      setSalesHistory(searchTerm && !/^\\d+$/.test(searchTerm)
+      setSalesHistory(searchTerm && !/^[0-9]+$/.test(searchTerm)
         ? rows.filter(sale => (customerById.get(sale.customer_id || '') || '').includes(searchTerm.toLowerCase()))
         : rows)
     } catch (e) {
@@ -5869,7 +5877,7 @@ const loadPromotions = useCallback(async () => {
                 {(() => {
                   const metrics = posCustomers.map(customer => {
                     const purchases = customerSales.filter(sale => sale.customer_id === customer.id)
-                    return {...customer, orderCount: purchases.length, totalSpent: purchases.reduce((sum, sale) => sum + sale.total, 0),
+                    return {...customer, orderCount: purchases.length, totalSpent: purchases.reduce((sum, sale) => sum + Math.max(0, sale.total - sale.returned_total), 0),
                       lastPurchase: purchases.reduce<string | null>((latest, sale) => !latest || sale.created_at > latest ? sale.created_at : latest, null)}
                   }).sort((a, b) => b.totalSpent - a.totalSpent)
                   const filtered = metrics.filter(customer => `${customer.full_name} ${customer.phone || ''}`.toLowerCase().includes(customerSearch.trim().toLowerCase()))
@@ -5882,7 +5890,7 @@ const loadPromotions = useCallback(async () => {
                     <div className="customer-crm-kpis">
                       <div><span>Clients enregistrés</span><strong>{posCustomers.length}</strong></div>
                       <div><span>Clients acheteurs</span><strong>{activeBuyers}</strong></div>
-                      <div><span>Chiffre d’affaires clients</span><strong>{totalRevenue.toLocaleString('fr-DZ', {maximumFractionDigits: 2})} {currency}</strong></div>
+                      <div><span>Ventes nettes clients</span><strong>{totalRevenue.toLocaleString('fr-DZ', {maximumFractionDigits: 2})} {currency}</strong></div>
                       <div><span>Meilleur client</span><strong>{topCustomer?.full_name || '—'}</strong><small>{topCustomer ? `${topCustomer.totalSpent.toLocaleString('fr-DZ', {maximumFractionDigits: 2})} ${currency}` : 'Aucun achat'}</small></div>
                     </div>
                     <div className="customer-crm-toolbar">
@@ -5890,7 +5898,7 @@ const loadPromotions = useCallback(async () => {
                       <span>{customerSalesLoading ? 'Chargement de l’historique…' : `${filtered.length} client(s) affiché(s)`}</span>
                     </div>
                     {!posCustomers.length ? <div className="empty-state"><Users size={28}/><p>Aucun client trouvé.</p></div> :
-                      <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total dépensé</th><th>Dernier achat</th></tr></thead><tbody>
+                      <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total net</th><th>Dernier achat</th></tr></thead><tbody>
                         {filtered.map(customer => <tr key={customer.id}><td><strong>{customer.full_name}</strong></td><td>{customer.phone || '—'}</td><td>{customer.orderCount}</td>
                           <td><strong>{customer.totalSpent.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {currency}</strong></td>
                           <td>{customer.lastPurchase ? new Date(customer.lastPurchase).toLocaleDateString('fr-DZ') : 'Aucun achat'}</td></tr>)}
