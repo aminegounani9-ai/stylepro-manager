@@ -1321,6 +1321,7 @@ export default function App() {
 
   async function openInvoicePreview(saleId?: string, saleNumber?: number) {
     if (!storeId) return
+    setInvoicePrintFormat(printSize === '80mm' ? 'thermal' : 'system')
     setReceiptLoading(true)
     setError('')
     try {
