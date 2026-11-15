@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Barcode, Boxes, RefreshCw, ShoppingCart, TrendingUp, PackageX, ClipboardCheck, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, Barcode, RefreshCw, ShoppingCart, TrendingUp, PackageX, ClipboardCheck, CheckCircle2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './stock-insights.css'
 
@@ -18,6 +18,7 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
   const [sales,setSales] = useState<Sale[]>([])
   const [saleItems,setSaleItems] = useState<SaleItem[]>([])
   const [loading,setLoading] = useState(true)
+  const [analysisNow,setAnalysisNow] = useState(0)
   const [error,setError] = useState('')
   const [barcode,setBarcode] = useState('')
   const [selectedVariant,setSelectedVariant] = useState<Variant|null>(null)
@@ -39,7 +40,7 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
       ])
       for (const result of [v,p,l,m,s]) if (result.error) throw result.error
       const saleIds=(s.data??[]).map(x=>x.id)
-      let items: SaleItem[]=[]
+      const items: SaleItem[]=[]
       for(let offset=0;offset<saleIds.length;offset+=500){
         const batch=saleIds.slice(offset,offset+500)
         if(!batch.length) continue
@@ -47,6 +48,7 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
         if(itemsError) throw itemsError
         items.push(...(data??[]) as SaleItem[])
       }
+      setAnalysisNow(Date.now())
       setVariants((v.data??[]) as Variant[]); setProducts((p.data??[]) as Product[])
       setLocations((l.data??[]) as Location[]); setMovements((m.data??[]) as Movement[])
       setSales((s.data??[]) as Sale[]); setSaleItems(items)
@@ -55,7 +57,7 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
     finally { setLoading(false) }
   },[storeId])
 
-  useEffect(()=>{ void reload() },[reload])
+  useEffect(()=>{ const timer=window.setTimeout(()=>{ void reload() },0); return ()=>window.clearTimeout(timer) },[reload])
 
   const productName=(id:string)=>products.find(p=>p.id===id)?.name ?? 'Article sans nom'
   const stockByVariant=useMemo(()=>{
@@ -73,7 +75,7 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
   const lowStock=variants.filter(v=>totalStock(v)<=Number(v.min_stock||0))
   const ranked=variants.map(v=>({...v,sold:salesByVariant[v.id]?.qty??0,lastSale:salesByVariant[v.id]?.last??null,stock:totalStock(v)}))
   const bestSellers=[...ranked].filter(v=>v.sold>0).sort((a,b)=>b.sold-a.sold).slice(0,6)
-  const stagnant=ranked.filter(v=>v.stock>0 && Date.now()-new Date(v.created_at).getTime()>60*86400000 && (!v.lastSale || Date.now()-new Date(v.lastSale).getTime()>60*86400000)).sort((a,b)=>b.stock-a.stock).slice(0,8)
+  const stagnant=ranked.filter(v=>v.stock>0 && analysisNow>0 && analysisNow-new Date(v.created_at).getTime()>60*86400000 && (!v.lastSale || analysisNow-new Date(v.lastSale).getTime()>60*86400000)).sort((a,b)=>b.stock-a.stock).slice(0,8)
   const reorder=ranked.filter(v=>v.stock<=Number(v.min_stock||0) || v.stock<Math.ceil((v.sold/90)*14)).map(v=>({...v,daily:v.sold/90,suggested:Math.max(0,Math.ceil((v.sold/90)*14+Number(v.min_stock||0)-v.stock))})).filter(v=>v.suggested>0).sort((a,b)=>b.suggested-a.suggested)
 
   function findBarcode(value:string){
