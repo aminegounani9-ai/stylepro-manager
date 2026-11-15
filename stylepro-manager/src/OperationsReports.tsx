@@ -36,7 +36,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
   const validRange = dateFrom <= dateTo
 
   const report = useMemo(() => {
-    if (!validRange) return { daySales: [], dayReturns: [], dayExpenses: [], grossSales: 0, returned: 0, costs: 0, netAfterExpenses: 0 }
+    if (!validRange) return { daySales: [], dayReturns: [], dayExpenses: [], grossSales: 0, returned: 0, netSales: 0, costs: 0, netAfterExpenses: 0 }
     const inRange = (key: string) => key >= dateFrom && key <= dateTo
     const daySales = sales.filter(sale => inRange(localDateKey(new Date(sale.completed_at || sale.created_at))))
     const dayReturns = returns.filter(item => inRange(localDateKey(new Date(item.created_at))))
@@ -44,7 +44,8 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
     const grossSales = daySales.reduce((sum, sale) => sum + Number(sale.total || 0), 0)
     const returned = dayReturns.reduce((sum, item) => sum + Number(item.total || 0), 0)
     const costs = dayExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0)
-    return { daySales, dayReturns, dayExpenses, grossSales, returned, costs, netAfterExpenses: grossSales - returned - costs }
+    const netSales = grossSales - returned
+    return { daySales, dayReturns, dayExpenses, grossSales, returned, netSales, costs, netAfterExpenses: netSales - costs }
   }, [sales, expenses, returns, dateFrom, dateTo, validRange])
 
   const dailyTrend = useMemo(() => {
@@ -98,6 +99,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
       [],
       ['TOTAL VENTES', '', '', report.grossSales, currency, ''],
       ['TOTAL RETOURS', '', '', report.returned, currency, ''],
+      ['VENTES NETTES APRÈS RETOURS', '', '', report.netSales, currency, ''],
       ['TOTAL DÉPENSES', '', '', report.costs, currency, ''],
       ['SOLDE INDICATIF APRÈS DÉPENSES', '', '', report.netAfterExpenses, currency, 'Ne représente pas un comptage physique de caisse'],
     ]
@@ -118,12 +120,13 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
       ...report.dayExpenses.map((item, index) => `<tr><td>Dépense</td><td>${escapePrintHtml(item.expense_date)}</td><td>${index + 1}</td><td>-${escapePrintHtml(formatMoney(Number(item.amount), currency))}</td></tr>`),
     ].join('')
     const stockRows = lowStock.map(item => `<tr><td>${escapePrintHtml(item.sku)}</td><td>${item.current}</td><td>${item.minimum}</td><td>${Math.max(0, item.minimum - item.current)}</td></tr>`).join('')
-    const content = `<div class="summary-grid">
-      <div class="summary-card"><span>Ventes brutes</span><strong>${escapePrintHtml(formatMoney(report.grossSales, currency))}</strong></div>
-      <div class="summary-card"><span>Retours</span><strong>${escapePrintHtml(formatMoney(report.returned, currency))}</strong></div>
-      <div class="summary-card"><span>Dépenses</span><strong>${escapePrintHtml(formatMoney(report.costs, currency))}</strong></div>
-      <div class="summary-card"><span>Solde indicatif après dépenses</span><strong>${escapePrintHtml(formatMoney(report.netAfterExpenses, currency))}</strong></div>
-    </div>
+    const content = `<table><thead><tr><th>Indicateur</th><th>Montant</th></tr></thead><tbody>
+      <tr><td>Ventes brutes</td><td>${escapePrintHtml(formatMoney(report.grossSales, currency))}</td></tr>
+      <tr><td>Retours</td><td>-${escapePrintHtml(formatMoney(report.returned, currency))}</td></tr>
+      <tr><td>Ventes nettes après retours</td><td><strong>${escapePrintHtml(formatMoney(report.netSales, currency))}</strong></td></tr>
+      <tr><td>Dépenses</td><td>-${escapePrintHtml(formatMoney(report.costs, currency))}</td></tr>
+      <tr><td>Solde indicatif après dépenses</td><td><strong>${escapePrintHtml(formatMoney(report.netAfterExpenses, currency))}</strong></td></tr>
+    </tbody></table>
     <p><strong>Activité :</strong> ${report.daySales.length} vente(s) · ${report.dayReturns.length} retour(s) · ${report.dayExpenses.length} dépense(s)</p>
     <h2>Journal des opérations</h2>
     <table><thead><tr><th>Opération</th><th>Date</th><th>Référence</th><th>Montant</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Aucune opération pour cette période.</td></tr>'}</tbody></table>
@@ -156,6 +159,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
     <div className="operations-report-kpis">
       <div><span>Ventes brutes</span><strong>{formatMoney(report.grossSales, currency)}</strong><small>{report.daySales.length} facture(s)</small></div>
       <div><span>Retours</span><strong>{formatMoney(report.returned, currency)}</strong><small>{report.dayReturns.length} opération(s)</small></div>
+      <div><span>Ventes nettes</span><strong>{formatMoney(report.netSales, currency)}</strong><small>Après déduction des retours</small></div>
       <div><span>Dépenses</span><strong>{formatMoney(report.costs, currency)}</strong><small>{report.dayExpenses.length} dépense(s)</small></div>
       <div className="operations-report-total"><span>Solde indicatif</span><strong>{formatMoney(report.netAfterExpenses, currency)}</strong><small>Hors comptage physique de caisse</small></div>
     </div>
