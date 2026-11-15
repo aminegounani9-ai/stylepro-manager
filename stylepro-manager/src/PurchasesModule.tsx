@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { ClipboardList, Plus, RefreshCw, Truck, Printer, Search, PackageCheck, X, FileText, History } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
+import './purchases-pro.css'
 
 type Supplier = { id:string; name:string; phone:string|null; email:string|null; address:string|null }
 type Location = { id:string; name:string }
