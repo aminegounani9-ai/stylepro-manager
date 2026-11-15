@@ -181,7 +181,11 @@ export default function CashRegisterPanel({
       ['Total des dépenses', summary.total_expenses],
       ['Bénéfice net estimé', summary.net_profit],
     ]
-    const content = `<div class="summary-grid">${metrics.map(([label, value]) => `<div class="summary-card"><span>${escapePrintHtml(label)}</span><strong>${escapePrintHtml(money(Number(value), currency))}</strong></div>`).join('')}</div>
+    const content = `<table class="cash-report-table">
+        <colgroup><col style="width:68%"><col style="width:32%"></colgroup>
+        <thead><tr><th>Indicateur</th><th style="text-align:right">Montant (${escapePrintHtml(currency)})</th></tr></thead>
+        <tbody>${metrics.map(([label, value]) => `<tr><td>${escapePrintHtml(label)}</td><td style="text-align:right;font-weight:700;white-space:nowrap">${escapePrintHtml(money(Number(value), currency))}</td></tr>`).join('')}</tbody>
+      </table>
       <p><strong>État de clôture :</strong> ${difference === 0 ? 'Équilibrée' : difference > 0 ? 'Excédent' : 'Manquant'}</p>
       <p>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, des dépenses sorties du tiroir et des remboursements espèces.</p>
       <p>Le bénéfice net affiché est une estimation calculée à partir des coûts d’achat et des dépenses enregistrées. Il ne remplace pas une comptabilité certifiée.</p>`
