@@ -5192,28 +5192,29 @@ const loadPromotions = useCallback(async () => {
                     </button>
                   </div>
                   {salesHistoryVisible && <>
-                  <form className="sales-history-search" onSubmit={e => { e.preventDefault(); void loadSalesHistory() }}>
-                    <input
-                      value={salesHistorySearch}
-                      onChange={e => setSalesHistorySearch(e.target.value)}
-                      placeholder="Rechercher par numéro de facture"
-                      inputMode="numeric"
-                    />
-                    <button type="submit" className="secondary-button" disabled={salesHistoryLoading}>Rechercher</button>
+                  <form className="sales-history-search sales-history-filters" onSubmit={e => { e.preventDefault(); void loadSalesHistory() }}>
+                    <input value={salesHistorySearch} onChange={e => setSalesHistorySearch(e.target.value)} placeholder="N° facture, nom ou téléphone client" />
+                    <label>Date début<input type="date" value={salesHistoryFrom} onChange={e => setSalesHistoryFrom(e.target.value)} /></label>
+                    <label>Date fin<input type="date" value={salesHistoryTo} onChange={e => setSalesHistoryTo(e.target.value)} /></label>
+                    <select aria-label="Filtrer par statut" value={salesHistoryStatus} onChange={e => setSalesHistoryStatus(e.target.value)}>
+                      <option value="all">Tous les statuts</option><option value="completed">Terminées</option><option value="pending">En attente</option><option value="cancelled">Annulées</option>
+                    </select>
+                    <button type="submit" className="secondary-button" disabled={salesHistoryLoading}>Filtrer</button>
                     <button type="button" className="secondary-button" disabled={salesHistoryLoading}
-                      onClick={() => { setSalesHistorySearch(''); void loadSalesHistory() }}>Toutes</button>
+                      onClick={() => { setSalesHistorySearch(''); setSalesHistoryFrom(''); setSalesHistoryTo(''); setSalesHistoryStatus('all'); window.setTimeout(() => void loadSalesHistory(), 0) }}>Réinitialiser</button>
                   </form>
                   {salesHistory.length > 0 && (
                     <div className="table-wrap">
                       <table>
-                        <thead><tr><th>Facture</th><th>Date</th><th>Montant</th><th>Statut</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Facture</th><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th><th>Action</th></tr></thead>
                         <tbody>
                           {salesHistory.map(sale => (
                             <tr key={sale.id}>
                               <td><strong>#{sale.sale_number}</strong></td>
                               <td>{new Date(sale.created_at).toLocaleString('fr-DZ')}</td>
+                              <td>{posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage'}</td>
                               <td>{Number(sale.total).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {sale.currency || 'DZD'}</td>
-                              <td>{sale.status}</td>
+                              <td><span className={`sales-history-status status-${sale.status}`}>{sale.status === 'completed' ? 'Terminée' : sale.status === 'pending' ? 'En attente' : sale.status === 'cancelled' ? 'Annulée' : sale.status}</span></td>
                               <td>
                                 <div className="invoice-history-actions">
                                   <button type="button" className="secondary-button"
@@ -5864,9 +5865,38 @@ const loadPromotions = useCallback(async () => {
                 )}
               </section>
             ) : currentView === 'customers' ? (
-              <section className="panel"><div className="panel-title"><Users size={20}/><div><h2>Clients</h2><p>Clients enregistrés dans votre boutique.</p></div></div>
-                {!posCustomers.length ? <div className="empty-state"><Users size={28}/><p>Aucun client trouvé.</p></div> :
-                  <div className="table-wrap"><table><thead><tr><th>Nom</th><th>Téléphone</th></tr></thead><tbody>{posCustomers.map(c => <tr key={c.id}><td>{c.full_name}</td><td>{c.phone || '—'}</td></tr>)}</tbody></table></div>}
+              <section className="panel customers-crm-panel">
+                {(() => {
+                  const metrics = posCustomers.map(customer => {
+                    const purchases = customerSales.filter(sale => sale.customer_id === customer.id)
+                    return {...customer, orderCount: purchases.length, totalSpent: purchases.reduce((sum, sale) => sum + sale.total, 0),
+                      lastPurchase: purchases.reduce<string | null>((latest, sale) => !latest || sale.created_at > latest ? sale.created_at : latest, null)}
+                  }).sort((a, b) => b.totalSpent - a.totalSpent)
+                  const filtered = metrics.filter(customer => `${customer.full_name} ${customer.phone || ''}`.toLowerCase().includes(customerSearch.trim().toLowerCase()))
+                  const activeBuyers = metrics.filter(customer => customer.orderCount > 0).length
+                  const totalRevenue = metrics.reduce((sum, customer) => sum + customer.totalSpent, 0)
+                  const topCustomer = metrics[0]
+                  const currency = stores.find(store => store.id === storeId)?.currency || 'DZD'
+                  return <>
+                    <div className="panel-title"><Users size={20}/><div><h2>Clients & fidélisation</h2><p>Historique d’achat et valeur commerciale des clients enregistrés.</p></div></div>
+                    <div className="customer-crm-kpis">
+                      <div><span>Clients enregistrés</span><strong>{posCustomers.length}</strong></div>
+                      <div><span>Clients acheteurs</span><strong>{activeBuyers}</strong></div>
+                      <div><span>Chiffre d’affaires clients</span><strong>{totalRevenue.toLocaleString('fr-DZ', {maximumFractionDigits: 2})} {currency}</strong></div>
+                      <div><span>Meilleur client</span><strong>{topCustomer?.full_name || '—'}</strong><small>{topCustomer ? `${topCustomer.totalSpent.toLocaleString('fr-DZ', {maximumFractionDigits: 2})} ${currency}` : 'Aucun achat'}</small></div>
+                    </div>
+                    <div className="customer-crm-toolbar">
+                      <input value={customerSearch} onChange={e => setCustomerSearch(e.target.value)} placeholder="Rechercher un client par nom ou téléphone" />
+                      <span>{customerSalesLoading ? 'Chargement de l’historique…' : `${filtered.length} client(s) affiché(s)`}</span>
+                    </div>
+                    {!posCustomers.length ? <div className="empty-state"><Users size={28}/><p>Aucun client trouvé.</p></div> :
+                      <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total dépensé</th><th>Dernier achat</th></tr></thead><tbody>
+                        {filtered.map(customer => <tr key={customer.id}><td><strong>{customer.full_name}</strong></td><td>{customer.phone || '—'}</td><td>{customer.orderCount}</td>
+                          <td><strong>{customer.totalSpent.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {currency}</strong></td>
+                          <td>{customer.lastPurchase ? new Date(customer.lastPurchase).toLocaleDateString('fr-DZ') : 'Aucun achat'}</td></tr>)}
+                      </tbody></table></div>}
+                  </>
+                })()}
               </section>
             ) : currentView === 'statistics' ? (
               <>
