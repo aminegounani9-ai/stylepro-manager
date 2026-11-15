@@ -2850,7 +2850,9 @@ async function stopPOSCamera() {
         restock: line.restock
       }))
       const reason = returnReason.trim() || 'Retour produit'
-      const requestPayload = { sale_id: returnSale.id, items, reason }
+      // The refund method is part of the client idempotency scope so changing
+      // the selected payment channel cannot reuse a key from another request.
+      const requestPayload = { sale_id: returnSale.id, items, reason, refund_method: returnRefundMethod }
 
       if (!navigator.onLine) {
         const key = crypto.randomUUID()
@@ -2860,7 +2862,7 @@ async function stopPOSCamera() {
           table_name: 'returns',
           record_id: key,
           operation: 'upsert',
-          payload: { ...requestPayload, refund_method: returnRefundMethod },
+          payload: requestPayload,
         })
         setMessage('Retour enregistré localement. Il sera traité automatiquement au retour de la connexion.')
       } else {
@@ -5737,7 +5739,7 @@ const loadPromotions = useCallback(async () => {
                               <td>{line.sold_quantity}</td>
                               <td>{line.already_returned}</td>
                               <td>{line.remaining}</td>
-                              <td>{line.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</td>
+                              <td>{line.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {returnSale.currency || 'DZD'}</td>
                               <td>
                                 <input
                                   className="returns-quantity"
@@ -5789,7 +5791,7 @@ const loadPromotions = useCallback(async () => {
                         <span>Montant estimé à rembourser</span>
                         <strong>
                           {returnLines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0)
-                            .toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD
+                             .toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {returnSale.currency || 'DZD'}
                         </strong>
                       </div>
                     </div>
