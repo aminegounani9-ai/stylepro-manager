@@ -493,7 +493,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
       <div class="summary-card"><span>Ventes estimées</span><strong>${escapePrintHtml(money(totalSales))}</strong></div>
       <div class="summary-card"><span>Bénéfice estimé</span><strong>${escapePrintHtml(money(totalProfit))}</strong></div>
     </div>${selectedDetails}
-    <table><thead><tr>${headers}</tr></thead><tbody>${body || '<tr><td colspan="' + (thermal ? 5 : 9) + '">Aucune production à afficher.</td></tr>'}</tbody></table>
+    <table><thead><tr>${headers}</tr></thead><tbody>${body || '<tr><td colspan="' + 9 + '">Aucune production à afficher.</td></tr>'}</tbody></table>
     <p>Les montants de ventes et bénéfices sont des estimations basées sur les coûts et prix enregistrés dans l’atelier.</p>`
     const opened = openPrintPreview({ title: production ? 'Fiche détaillée de production' : 'Rapport Atelier', storeName, subtitle: production ? `Production #${production.production_number} · Date : ${production.production_date}` : `Historique filtré · ${rows.length} production(s)`, content, format: 'a4-landscape' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
