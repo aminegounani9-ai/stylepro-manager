@@ -101,7 +101,6 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [integratedProductionIds, setIntegratedProductionIds] = useState<string[]>([])
   const [integratingId, setIntegratingId] = useState<string | null>(null)
-  const [reportPrintFormat, setReportPrintFormat] = useState<'a4' | 'thermal'>('a4')
 
   const fabricSuppliers = suppliers.filter(s => s.supplier_type === 'tissu')
   const sewingSuppliers = suppliers.filter(s => s.supplier_type === 'confection')
@@ -461,7 +460,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
 
   function printReport(production?: Production) {
     const rows = production ? [production] : filteredProductions
-    const thermal = reportPrintFormat === 'thermal'
+    const thermal = false
     const headers = thermal ? '<th>N° / Date</th><th>Modèle / SKU</th><th>Qté</th><th>Coût</th><th>Bénéfice</th>' : '<th>N°</th><th>Date</th><th>Tissu</th><th>Fournisseur tissu</th><th>Modèles / SKU</th><th>Qté</th><th>Coût total</th><th>Ventes estimées</th><th>Bénéfice estimé</th>'
     const body = rows.map(p => {
       const models = (modelsByProduction[p.id] || []).map(m => escapePrintHtml(m.model_name) + ' (' + escapePrintHtml(m.sku) + ')').join('<br>') || escapePrintHtml(p.model_name)
@@ -496,7 +495,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
     </div>${selectedDetails}
     <table><thead><tr>${headers}</tr></thead><tbody>${body || '<tr><td colspan="' + (thermal ? 5 : 9) + '">Aucune production à afficher.</td></tr>'}</tbody></table>
     <p>Les montants de ventes et bénéfices sont des estimations basées sur les coûts et prix enregistrés dans l’atelier.</p>`
-    const opened = openPrintPreview({ title: production ? 'Fiche détaillée de production' : 'Rapport Atelier', storeName, subtitle: production ? `Production #${production.production_number} · Date : ${production.production_date}` : `Historique filtré · ${rows.length} production(s)`, content, format: thermal ? 'thermal' : 'a4-landscape' })
+    const opened = openPrintPreview({ title: production ? 'Fiche détaillée de production' : 'Rapport Atelier', storeName, subtitle: production ? `Production #${production.production_number} · Date : ${production.production_date}` : `Historique filtré · ${rows.length} production(s)`, content, format: 'a4-landscape' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
   }
 
@@ -712,12 +711,6 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
       <h2>Historique des productions</h2>
       <p>Recherche par numéro, SKU, modèle, fournisseur, tissu ou couleur.</p>
     </div>
-    <label className="atelier-report-format">Format
-      <select value={reportPrintFormat} onChange={e => setReportPrintFormat(e.target.value as 'a4' | 'thermal')}>
-        <option value="a4">A4 paysage</option>
-        <option value="thermal">Ticket 80 mm</option>
-      </select>
-    </label>
     <button
       type="button"
       className="atelier-secondary-button"
