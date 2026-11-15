@@ -80,6 +80,7 @@ import ExpensesModule from './ExpensesModule'
 import CashRegisterPanel from './CashRegisterPanel'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
+import StockInsightsModule from './StockInsightsModule'
 import './atelier.css'
 
 import './stylepro.css'
@@ -4383,6 +4384,7 @@ const loadPromotions = useCallback(async () => {
               <LivraisonModule storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'stock' ? (
               <section className="panel">
+                <StockInsightsModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} />
                 <div className="panel-heading">
                   <form className="form-grid" onSubmit={saveStockMovement}>
   <h3 style={{ gridColumn: '1 / -1' }}>Nouveau mouvement de stock</h3>
