@@ -59,7 +59,6 @@ const asSummary = (row: Record<string, unknown>): CashSummary => ({
 export default function CashRegisterPanel({
   storeId, userId, currency = 'DZD', storeName = 'StylePro Manager', onSessionChange,
 }: Props) {
-  const [printFormat, setPrintFormat] = useState<'a4' | 'thermal'>('a4')
   const [session, setSession] = useState<CashSession | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -186,7 +185,7 @@ export default function CashRegisterPanel({
       <p><strong>État de clôture :</strong> ${difference === 0 ? 'Équilibrée' : difference > 0 ? 'Excédent' : 'Manquant'}</p>
       <p>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, des dépenses sorties du tiroir et des remboursements espèces.</p>
       <p>Le bénéfice net affiché est une estimation calculée à partir des coûts d’achat et des dépenses enregistrées. Il ne remplace pas une comptabilité certifiée.</p>`
-    const opened = openPrintPreview({ title: 'Rapport de clôture de caisse', storeName, subtitle: `Clôture · ${new Date().toLocaleString('fr-DZ')} · Devise : ${currency}`, content, format: printFormat })
+    const opened = openPrintPreview({ title: 'Rapport de clôture de caisse', storeName, subtitle: `Clôture · ${new Date().toLocaleString('fr-DZ')} · Devise : ${currency}`, content, format: 'a4' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
   }
   return (
@@ -252,7 +251,7 @@ export default function CashRegisterPanel({
 
       {summary && (
         <section className="cash-register-summary" aria-label="Résumé de la dernière clôture">
-          <div className="cash-register-summary-heading"><div><span className="cash-register-eyebrow">RAPPORT DE SESSION</span><h4>Dernière clôture</h4></div><span className={difference === 0 ? 'cash-register-result-pill is-balanced' : 'cash-register-result-pill is-unbalanced'}>{difference === 0 ? 'ÉQUILIBRÉE' : difference > 0 ? 'EXCÉDENT' : 'MANQUANT'}</span><div className="cash-register-print-actions"><select aria-label="Format du rapport" value={printFormat} onChange={event => setPrintFormat(event.target.value as 'a4' | 'thermal')}><option value="a4">A4</option><option value="thermal">80 mm</option></select><button type="button" className="cash-register-action" onClick={printSessionReport}><Printer size={15}/> Aperçu / Imprimer</button></div></div>
+          <div className="cash-register-summary-heading"><div><span className="cash-register-eyebrow">RAPPORT DE SESSION</span><h4>Dernière clôture</h4></div><span className={difference === 0 ? 'cash-register-result-pill is-balanced' : 'cash-register-result-pill is-unbalanced'}>{difference === 0 ? 'ÉQUILIBRÉE' : difference > 0 ? 'EXCÉDENT' : 'MANQUANT'}</span><div className="cash-register-print-actions"><button type="button" className="cash-register-action" onClick={printSessionReport}><Printer size={15}/> Aperçu / Imprimer</button></div></div>
           <div className="cash-register-metrics">
             <div><span>Fond initial</span><strong>{money(summary.opening_float, currency)}</strong></div>
             <div><span>Ventes espèces</span><strong>{money(summary.cash_sales, currency)}</strong></div>
