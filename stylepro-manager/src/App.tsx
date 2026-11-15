@@ -1310,6 +1310,9 @@ export default function App() {
     status: string
     customer_name: string
     customer_phone: string
+    subtotal: number
+    discount_total: number
+    payments: { method: string; amount: number; status: string }[]
     items: { name: string; sku: string; size: string; color: string; quantity: number; unit_price: number; discount: number }[]
   }
   const [receiptPreview, setReceiptPreview] = useState<ReceiptPreview | null>(null)
@@ -1342,6 +1345,13 @@ export default function App() {
 
       if (itemsError) throw itemsError
       if (!items?.length) throw new Error('Aucun article trouvé sur cette facture.')
+
+      const { data: paymentRows, error: paymentsError } = await supabase
+        .from('payments')
+        .select('amount,method,status')
+        .eq('store_id', storeId)
+        .eq('sale_id', sale.id)
+      if (paymentsError) throw paymentsError
 
       let customerName = 'Client de passage'
       let customerPhone = ''
@@ -1387,6 +1397,13 @@ export default function App() {
         status: sale.status,
         customer_name: customerName,
         customer_phone: customerPhone,
+        subtotal: items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0),
+        discount_total: items.reduce((sum, item) => sum + Number(item.discount || 0), 0),
+        payments: (paymentRows ?? []).map(payment => ({
+          method: String(payment.method || 'other'),
+          amount: Number(payment.amount || 0),
+          status: String(payment.status || 'unknown'),
+        })),
         items: items.map(item => {
           const variant = variantMap.get(item.variant_id)
           const product = variant ? productMap.get(variant.product_id) : null
@@ -5224,10 +5241,21 @@ const loadPromotions = useCallback(async () => {
                             ))}
                           </tbody>
                         </table>
-                        <div className="receipt-total">
-                          <span>Total à payer</span>
-                          <strong>{receiptPreview.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong>
-                        </div>
+                        <section className="receipt-financial-summary" aria-label="Récapitulatif financier">
+                          <div><span>Sous-total</span><strong>{receiptPreview.subtotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong></div>
+                          <div><span>Remises</span><strong>- {receiptPreview.discount_total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong></div>
+                          <div className="receipt-total">
+                            <span>Net à payer</span>
+                            <strong>{receiptPreview.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong>
+                          </div>
+                          <div className="receipt-payment-heading">Règlement</div>
+                          {receiptPreview.payments.length ? receiptPreview.payments.map((payment, index) => (
+                            <div key={`${payment.method}-${index}`}>
+                              <span>{payment.method === 'cash' ? 'Espèces' : payment.method === 'card' ? 'Carte bancaire' : payment.method === 'transfer' ? 'Virement' : payment.method === 'mixed' ? 'Paiement mixte' : payment.method}</span>
+                              <strong>{payment.amount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong>
+                            </div>
+                          )) : <p className="receipt-payment-missing">Aucun détail de paiement disponible pour cette facture.</p>}
+                        </section>
                         <footer className="receipt-footer">
                           <p>Merci pour votre achat !</p>
                           <small>Document généré par StylePro Manager</small>
