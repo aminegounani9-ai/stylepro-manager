@@ -1,0 +1,23 @@
+.purchases-module .purchase-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.purchases-module .purchase-kpis>div{min-height:112px;align-content:start}
+.purchases-module .purchase-kpis span{font-size:11px;color:var(--muted)}
+.purchases-module .purchase-toolbar{align-items:end;gap:12px;flex-wrap:wrap}
+.purchases-module .purchase-toolbar>label{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.purchases-module .purchase-toolbar>label:first-child{flex:1;min-width:240px}
+.purchases-module .purchase-toolbar input,.purchases-module .purchase-toolbar select{border:0;background:transparent;outline:none;min-width:0;flex:1;color:var(--text)}
+.purchases-module .purchase-filter-label{display:flex;align-items:center;gap:8px;min-width:210px;color:var(--muted);font-size:12px}
+.purchases-module .purchase-late-label,.purchases-module .purchase-invoice-due{display:block;margin-top:5px;font-size:10px;color:#b45309;font-weight:700}
+.purchases-module .purchase-history-row td{padding:16px;background:var(--surface)}
+.purchases-module .purchase-history-row>td>strong{display:block;margin-bottom:10px}
+.purchases-module .purchase-history-row p{margin:0;color:var(--muted);font-size:12px}
+.purchases-module .purchase-history-list{display:grid;gap:8px}
+.purchases-module .purchase-history-list>div{display:grid;grid-template-columns:1.2fr 1.5fr 1fr 1.5fr;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.purchases-module .purchase-history-list span,.purchases-module .purchase-history-list small{font-size:11px;color:var(--muted)}
+.purchases-module .purchase-form .purchase-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.purchases-module .purchase-status.draft{background:#eef0f4;color:#596579}
+.purchases-module .purchase-status.ordered{background:#e5efff;color:#2456a6}
+.purchases-module .purchase-status.cancelled{background:#fee8e7;color:#a3342b}
+.purchases-module .purchase-status.part_received{background:#fff0d8;color:#8b5713}
+.purchases-module .purchase-status.received{background:#dff3e8;color:#17633e}
+@media(max-width:900px){.purchases-module .purchase-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.purchases-module .purchase-form .purchase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.purchases-module .purchase-history-list>div{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.purchases-module .purchase-kpis,.purchases-module .purchase-form .purchase-grid{grid-template-columns:1fr}.purchases-module .purchase-toolbar>label:first-child{min-width:100%}.purchases-module .purchase-history-list>div{grid-template-columns:1fr}.purchases-module .purchase-toolbar{align-items:stretch}.purchases-module .purchase-filter-label{width:100%}}
