@@ -77,6 +77,7 @@ import LivraisonModule from './LivraisonModule'
 import UserManagement from './components/UserManagement'
 import OperationsReports from './OperationsReports'
 import ExpensesModule from './ExpensesModule'
+import FinancialDashboard from './FinancialDashboard'
 import CashRegisterPanel from './CashRegisterPanel'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
@@ -976,7 +977,7 @@ const STOCK_LOCATIONS = {
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
   dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
-  statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', purchases: 'purchases', settings: 'settings',
+  statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', financial: 'expenses', purchases: 'purchases', settings: 'settings',
 }
 
 export default function App() {
@@ -1088,6 +1089,7 @@ export default function App() {
   | 'labels'
   | 'promotions'
   | 'expenses'
+  | 'financial'
   | 'purchases'
   | 'settings'
 >('dashboard')
@@ -4344,6 +4346,9 @@ const loadPromotions = useCallback(async () => {
             <button type="button" style={{ display: hasModuleView('expenses') ? undefined : 'none' }} className={`nav-item ${currentView === 'expenses' ? 'active' : ''}`} onClick={() => setCurrentView('expenses')}>
               <Wallet size={19} /> <span>Dépenses & caisse</span>
             </button>
+            <button type="button" style={{ display: hasModuleView('expenses') ? undefined : 'none' }} className={`nav-item ${currentView === 'financial' ? 'active' : ''}`} onClick={() => setCurrentView('financial')}>
+              <ChartNoAxesCombined size={19} /> <span>Situation financière</span>
+            </button>
 
             <p className="sidebar-group-label">ANALYSE</p>
             <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'statistics' ? 'active' : ''}`} onClick={() => setCurrentView('statistics')}>
@@ -4378,6 +4383,8 @@ const loadPromotions = useCallback(async () => {
               <PurchasesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'expenses' ? (
               <ExpensesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
+            ) : currentView === 'financial' ? (
+              <FinancialDashboard storeId={storeId} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'atelier' ? (
   <AtelierModule storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
 ) : currentView === 'livraisons' ? (
