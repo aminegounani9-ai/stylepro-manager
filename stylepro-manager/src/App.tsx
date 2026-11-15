@@ -147,12 +147,29 @@ registerSyncAdapter('returns', {
 registerSyncAdapter('sales', {
   supportsServerIdempotency: true,
   apply: async operation => {
-    const payload = operation.payload as { items: Array<{ variant_id: string; quantity: number; discount: number }>; customer_id: string | null }
-    const { error } = await supabase.rpc('create_pos_sale_cart_idempotent', {
+    const payload = operation.payload as {
+      items: Array<{ variant_id: string; quantity: number; discount: number }>
+      customer_id: string | null
+      payment_method?: 'cash' | 'card' | 'mixed'
+      cash_amount?: number
+      card_amount?: number
+      cash_session_id?: string | null
+    }
+    if (!payload.cash_session_id) {
+      throw new Error('Vente en attente : ouvrez la session de caisse d’origine pour synchroniser son paiement.')
+    }
+    if (!payload.payment_method || !['cash', 'card', 'mixed'].includes(payload.payment_method)) {
+      throw new Error('Vente en attente : les informations de paiement sont absentes. Aucun paiement n’a été créé.')
+    }
+    const { error } = await supabase.rpc('create_pos_sale_paid_idempotent', {
       p_store_id: operation.store_id,
       p_items: payload.items,
       p_customer_id: payload.customer_id,
       p_idempotency_key: operation.idempotency_key,
+      p_cash_session_id: payload.cash_session_id,
+      p_payment_method: payload.payment_method,
+      p_cash_amount: Number(payload.cash_amount ?? 0),
+      p_card_amount: Number(payload.card_amount ?? 0),
     })
     if (error) throw error
   },
@@ -2878,7 +2895,12 @@ async function stopPOSCamera() {
 
   async function finishPOS() {
     if (!storeId || posCart.length === 0) { setError('Le panier est vide.'); return }
-    if (navigator.onLine && !activeCashSessionId) { setError('Ouvrez votre caisse et saisissez le fond de départ avant de valider une vente.'); return }
+    if (!activeCashSessionId) {
+      setError(navigator.onLine
+        ? 'Ouvrez votre caisse et saisissez le fond de départ avant de valider une vente.'
+        : 'Ouvrez la caisse avant de passer hors ligne. Une session active est nécessaire pour enregistrer et synchroniser les paiements.')
+      return
+    }
     if (posCart.some(item => !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > item.stock)) {
       setError('Vérifiez les quantités : elles doivent être entières et ne pas dépasser le stock disponible.')
       return
@@ -2887,8 +2909,12 @@ async function stopPOSCamera() {
       setError('Le montant reçu en espèces est insuffisant pour valider la vente.')
       return
     }
-    if (posPaymentMethod === 'mixed' && (posPaidValue < posPaymentTotal || posCashValue <= 0 || posCardValue <= 0)) {
-      setError('Le paiement mixte doit couvrir le total avec des montants positifs en espèces et par carte.')
+    if (posPaymentMethod === 'mixed' && (
+      Math.round(posPaidValue * 100) !== Math.round(posPaymentTotal * 100)
+      || posCashValue <= 0
+      || posCardValue <= 0
+    )) {
+      setError('Le paiement mixte doit correspondre exactement au total, avec des montants positifs en espèces et par carte.')
       return
     }
     setPosBusy(true)
@@ -2908,7 +2934,6 @@ async function stopPOSCamera() {
         const key = crypto.randomUUID()
         await enqueueSyncOperation({
           idempotency_key: key,
-          dedupe_key: `pos-sale:${fingerprint}`,
           store_id: storeId,
           table_name: 'sales',
           record_id: key,
