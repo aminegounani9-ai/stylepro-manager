@@ -16,7 +16,7 @@ type CashSession = {
   opening_float: number
   status: 'open' | 'closed'
 }
-type CashSummary = {
+type CashHistoryRow = { id: string; opened_at: string; closed_at: string | null; opening_float: number; closing_cash_count: number | null; expected_cash: number | null; cash_difference: number | null; status: 'open' | 'closed'; closing_note: string | null }\n\ntype CashSummary = {
   opening_float: number
   cash_sales: number
   cash_expenses: number
@@ -65,7 +65,7 @@ export default function CashRegisterPanel({
   const [opening, setOpening] = useState('')
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
-  const [summary, setSummary] = useState<CashSummary | null>(null)
+  const [summary, setSummary] = useState<CashSummary | null>(null)\n  const [history, setHistory] = useState<CashHistoryRow[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -77,23 +77,26 @@ export default function CashRegisterPanel({
       return
     }
     setLoading(true)
-    const { data, error: loadError } = await supabase
-      .from('cash_register_sessions')
-      .select('id,store_id,cashier_id,opened_at,opening_float,status')
-      .eq('store_id', storeId)
-      .eq('cashier_id', userId)
-      .eq('status', 'open')
-      .maybeSingle()
-    if (loadError) {
-      setError(loadError.message)
+    const [openResult, historyResult] = await Promise.all([
+      supabase.from('cash_register_sessions')
+        .select('id,store_id,cashier_id,opened_at,opening_float,status')
+        .eq('store_id', storeId).eq('cashier_id', userId).eq('status', 'open').maybeSingle(),
+      supabase.from('cash_register_sessions')
+        .select('id,opened_at,closed_at,opening_float,closing_cash_count,expected_cash,cash_difference,status,closing_note')
+        .eq('store_id', storeId).eq('cashier_id', userId)
+        .order('opened_at', { ascending: false }).limit(10)
+    ])
+    if (openResult.error) {
+      setError(openResult.error.message)
       setSession(null)
       onSessionChange?.(null)
     } else {
-      setError('')
-      const next = data as CashSession | null
+      setError(historyResult.error ? `Historique caisse : ${historyResult.error.message}` : '')
+      const next = openResult.data as CashSession | null
       setSession(next)
       onSessionChange?.(next?.id ?? null)
     }
+    if (!historyResult.error) setHistory((historyResult.data ?? []) as CashHistoryRow[])
     setLoading(false)
   }, [storeId, userId, onSessionChange])
 
@@ -282,6 +285,21 @@ export default function CashRegisterPanel({
           </div>
         </section>
       )}
+      <section className="cash-register-history">
+        <div className="cash-register-history-heading"><div><span className="cash-register-eyebrow">TRAÇABILITÉ</span><h4>Historique des sessions</h4></div><span>10 dernières sessions</span></div>
+        {history.length ? <div className="table-wrap"><table>
+          <thead><tr><th>Ouverture</th><th>Clôture</th><th>Fond initial</th><th>Solde théorique</th><th>Compté</th><th>Écart</th><th>Statut</th></tr></thead>
+          <tbody>{history.map(row => <tr key={row.id}>
+            <td>{new Date(row.opened_at).toLocaleString('fr-DZ')}</td>
+            <td>{row.closed_at ? new Date(row.closed_at).toLocaleString('fr-DZ') : '—'}</td>
+            <td>{money(Number(row.opening_float || 0), currency)}</td>
+            <td>{row.expected_cash == null ? '—' : money(Number(row.expected_cash), currency)}</td>
+            <td>{row.closing_cash_count == null ? '—' : money(Number(row.closing_cash_count), currency)}</td>
+            <td>{row.cash_difference == null ? '—' : <strong className={Number(row.cash_difference) === 0 ? 'cash-register-history-balanced' : 'cash-register-history-warning'}>{money(Number(row.cash_difference), currency)}</strong>}</td>
+            <td><span className={row.status === 'open' ? 'cash-register-history-open' : 'cash-register-history-closed'}>{row.status === 'open' ? 'Ouverte' : 'Clôturée'}</span></td>
+          </tr>)}</tbody>
+        </table></div> : <p className="cash-register-history-empty">Aucune session enregistrée pour le moment.</p>}
+      </section>
       <footer className="cash-register-footnote"><Calculator size={15} /><span>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, dépenses sorties du tiroir et remboursements espèces. Le bénéfice affiché est une estimation basée sur les coûts d’achat et les dépenses enregistrées ; il ne remplace pas une comptabilité certifiée.</span></footer>
     </section>
   )
