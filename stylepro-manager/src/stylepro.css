@@ -2657,7 +2657,11 @@ body {
 }
 
 /* STYLEPRO THERMAL RECEIPT 80MM — explicit 80 mm selection only */
-@page invoiceSystem { size: auto; margin: 12mm; }\n\n.invoice-preview-overlay.print-system { page: invoiceSystem; }\n\n@page invoiceA4 {
+@page invoiceSystem { margin: 12mm; }
+
+.invoice-preview-overlay.print-system { page: invoiceSystem; }
+
+@page invoiceA4 {
   size: A4 portrait;
   margin: 12mm;
 }
@@ -2667,13 +2671,30 @@ body {
 }
 
 @page thermalReceipt {
-  size: 80mm auto;
-  margin: 0;
+  margin: 3mm;
 }
 
 .invoice-preview-overlay.print-thermal {
   page: thermalReceipt;
 }
+
+/* Thermal invoice preview: narrow receipt layout on screen and print. */
+.invoice-preview-overlay.print-thermal .invoice-preview-dialog {
+  box-sizing: border-box; width: 80mm; max-width: 80mm;
+  max-height: calc(100vh - 32px); padding: 3mm; overflow-y: auto; border-radius: 4px;
+}
+.invoice-preview-overlay.print-thermal .receipt-print-area {
+  box-sizing: border-box; width: 100%; padding: 0; font-size: 9px;
+}
+.invoice-preview-overlay.print-thermal .receipt-header { margin-bottom: 10px; }
+.invoice-preview-overlay.print-thermal .receipt-header h1 { font-size: 15px; }
+.invoice-preview-overlay.print-thermal .receipt-header h2 { font-size: 12px; margin: 8px 0 5px; }
+.invoice-preview-overlay.print-thermal .receipt-header p { font-size: 9px; margin: 3px 0; }
+.invoice-preview-overlay.print-thermal .receipt-items-table { table-layout: fixed; font-size: 8px; }
+.invoice-preview-overlay.print-thermal .receipt-items-table th,
+.invoice-preview-overlay.print-thermal .receipt-items-table td { padding: 3px 2px; overflow-wrap: anywhere; }
+.invoice-preview-overlay.print-thermal .receipt-financial-summary { width: 100%; font-size: 9px; }
+.invoice-preview-overlay.print-thermal .receipt-total { font-size: 12px; padding: 6px 0; }
 
 .invoice-format-control {
   display: flex;
@@ -2694,9 +2715,9 @@ body {
 @media print {
   body:has(.invoice-preview-overlay.print-thermal),
   html:has(.invoice-preview-overlay.print-thermal) {
-    width: 80mm !important;
+    width: 74mm !important;
     min-width: 0 !important;
-    max-width: 80mm !important;
+    max-width: 74mm !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
@@ -2715,9 +2736,9 @@ body {
   .invoice-preview-overlay.print-thermal {
     position: static !important;
     display: block !important;
-    width: 80mm !important;
+    width: 74mm !important;
     min-width: 0 !important;
-    max-width: 80mm !important;
+    max-width: 74mm !important;
     height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -2733,7 +2754,7 @@ body {
     max-width: 100% !important;
     max-height: none !important;
     margin: 0 !important;
-    padding: 3mm !important;
+    padding: 0 !important;
     overflow: visible !important;
     border: 0 !important;
     border-radius: 0 !important;
