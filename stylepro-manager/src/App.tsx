@@ -1297,10 +1297,16 @@ export default function App() {
   const [posCustomerId, setPosCustomerId] = useState('')
   const [posBusy, setPosBusy] = useState(false)
   const [lastReceipt, setLastReceipt] = useState<{sale_number: number; total: number} | null>(null)
-  const [salesHistory, setSalesHistory] = useState<{id: string; sale_number: number; total: number; status: string; created_at: string; currency: string}[]>([])
+  const [salesHistory, setSalesHistory] = useState<{id: string; sale_number: number; total: number; status: string; created_at: string; currency: string; customer_id: string | null}[]>([])
   const [salesHistoryLoading, setSalesHistoryLoading] = useState(false)
   const [salesHistoryVisible, setSalesHistoryVisible] = useState(false)
   const [salesHistorySearch, setSalesHistorySearch] = useState('')
+  const [salesHistoryFrom, setSalesHistoryFrom] = useState('')
+  const [salesHistoryTo, setSalesHistoryTo] = useState('')
+  const [salesHistoryStatus, setSalesHistoryStatus] = useState('all')
+  const [customerSearch, setCustomerSearch] = useState('')
+  const [customerSales, setCustomerSales] = useState<{customer_id: string; total: number; created_at: string}[]>([])
+  const [customerSalesLoading, setCustomerSalesLoading] = useState(false)
 
   type ReceiptPreview = {
     sale_number: number
@@ -2898,23 +2904,24 @@ async function stopPOSCamera() {
     try {
       let query = supabase
         .from('sales')
-        .select('id,sale_number,total,status,created_at,currency')
+        .select('id,sale_number,total,status,created_at,currency,customer_id')
         .eq('store_id', storeId)
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(250)
 
-      const searchNumber = salesHistorySearch.trim()
-      if (searchNumber) {
-        const number = Number(searchNumber)
-        if (!Number.isSafeInteger(number) || number <= 0) {
-          throw new Error('Saisissez un numéro de facture valide.')
-        }
-        query = query.eq('sale_number', number)
-      }
+      const searchTerm = salesHistorySearch.trim()
+      if (searchTerm && /^\\d+$/.test(searchTerm)) query = query.eq('sale_number', Number(searchTerm))
+      if (salesHistoryFrom) query = query.gte('created_at', `${salesHistoryFrom}T00:00:00`)
+      if (salesHistoryTo) query = query.lt('created_at', `${salesHistoryTo}T23:59:59.999`)
+      if (salesHistoryStatus !== 'all') query = query.eq('status', salesHistoryStatus)
 
       const { data, error } = await query
       if (error) throw error
-      setSalesHistory((data ?? []) as typeof salesHistory)
+      const customerById = new Map(posCustomers.map(customer => [customer.id, `${customer.full_name} ${customer.phone || ''}`.toLowerCase()]))
+      const rows = (data ?? []) as typeof salesHistory
+      setSalesHistory(searchTerm && !/^\\d+$/.test(searchTerm)
+        ? rows.filter(sale => (customerById.get(sale.customer_id || '') || '').includes(searchTerm.toLowerCase()))
+        : rows)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Impossible de charger les factures.')
     } finally {
