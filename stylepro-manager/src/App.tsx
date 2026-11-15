@@ -4025,8 +4025,8 @@ const loadPromotions = useCallback(async () => {
           <label className="print-size-switch" aria-label="Format d’impression">
             <Printer size={15} />
             <select value={printSize} onChange={event => setPrintSize(event.target.value as 'system' | '80mm')}>
-              <option value="a4">A4</option>
-              <option value="80mm">80 mm</option>
+              <option value="system">Selon l’imprimante</option>
+              <option value="80mm">Ticket 80 mm</option>
             </select>
           </label>
           <span className={`system-status ${isOnline ? 'is-online' : 'is-offline'}`} role="status" aria-live="polite" title={isOnline ? 'Connexion Internet détectée' : 'Aucune connexion Internet détectée'}>
