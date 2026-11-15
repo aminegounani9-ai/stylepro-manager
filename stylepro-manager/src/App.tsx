@@ -1915,6 +1915,42 @@ const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([
       void loadAnalytics()
     }
   }, [user, storeId, currentView, loadAnalytics])
+  useEffect(() => {
+    if (!user || !storeId || currentView !== 'customers') return
+    let active = true
+    const loadCustomerSales = async () => {
+      setCustomerSalesLoading(true)
+      try {
+        const rows: {customer_id: string; total: number; created_at: string}[] = []
+        for (let offset = 0; ; offset += 1000) {
+          const page = await supabase.from('sales')
+            .select('customer_id,total,created_at,status')
+            .eq('store_id', storeId)
+            .eq('status', 'completed')
+            .order('created_at', { ascending: false })
+            .range(offset, offset + 999)
+          if (page.error) throw page.error
+          rows.push(...(page.data ?? []).filter(row => Boolean(row.customer_id)).map(row => ({
+            customer_id: row.customer_id as string,
+            total: Number(row.total || 0),
+            created_at: row.created_at
+          })))
+          if ((page.data ?? []).length < 1000) break
+        }
+        if (active) setCustomerSales(rows)
+      } catch (cause) {
+        if (active) {
+          setCustomerSales([])
+          setError(cause instanceof Error ? `Historique clients : ${cause.message}` : 'Impossible de charger les achats des clients.')
+        }
+      } finally {
+        if (active) setCustomerSalesLoading(false)
+      }
+    }
+    void loadCustomerSales()
+    return () => { active = false }
+  }, [user, storeId, currentView])
+
 
   useEffect(() => {
     if (user) {
