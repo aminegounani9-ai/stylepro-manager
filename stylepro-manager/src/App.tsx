@@ -2928,7 +2928,6 @@ async function stopPOSCamera() {
       }))
       const customerId = posCustomerId || null
       const requestPayload = { items, customer_id: customerId }
-      const fingerprint = operationFingerprint(requestPayload)
 
       if (!navigator.onLine) {
         const key = crypto.randomUUID()
