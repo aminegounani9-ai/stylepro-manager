@@ -16,6 +16,7 @@ const modules: { key: ModuleKey; label: string }[] = [
   { key: 'sales', label: 'Ventes / Caisse' },
   { key: 'web_orders', label: 'Commandes Web' },
   { key: 'stock', label: 'Gestion du stock' },
+  { key: 'purchases', label: 'Gestion des achats' },
   { key: 'returns', label: 'Retours' },
   { key: 'clients', label: 'Clients' },
   { key: 'expenses', label: 'Dépenses' },
@@ -38,10 +39,10 @@ const emptyPermissions = (): Permission[] => modules.map(({ key }) => ({
 // Sensible starting grants by role. The creator can still remove any module/action.
 const permissionsForRole = (role: Role): Permission[] => modules.map(({ key }) => {
   const all = role === 'manager' || role === 'admin'
-  const stock = role === 'stock_manager' && ['dashboard', 'catalogue', 'stock', 'labels', 'deliveries'].includes(key)
+  const stock = role === 'stock_manager' && ['dashboard', 'catalogue', 'stock', 'purchases', 'labels', 'deliveries'].includes(key)
   const cashier = role === 'cashier' && ['dashboard', 'sales', 'web_orders', 'returns', 'clients'].includes(key)
   const enabled = all || stock || cashier
-  const canWrite = all || (role === 'stock_manager' && ['stock', 'deliveries'].includes(key)) ||
+  const canWrite = all || (role === 'stock_manager' && ['stock', 'purchases', 'deliveries'].includes(key)) ||
     (role === 'cashier' && ['sales', 'returns', 'clients'].includes(key))
   return { module_key: key, can_view: enabled, can_add: canWrite, can_edit: canWrite, can_delete: all }
 })
