@@ -50,7 +50,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
   } catch(e){setError(e instanceof Error?e.message:'Chargement des achats impossible')}
   finally{setLoading(false)}
  },[storeId,locationId])
- useEffect(()=>{void Promise.resolve().then(()=>load())},[load])
+ useEffect(()=>{const timer=window.setTimeout(()=>{void load()},0);return()=>window.clearTimeout(timer)},[load])
 
  const totals=useMemo(()=>draftLines.reduce((a,x)=>a+Math.max(0,Number(x.quantity)||0)*Math.max(0,Number(x.unit_cost)||0)-Math.max(0,Number(x.discount)||0),0),[draftLines])
  const visible=orders.filter(o=>[o.order_number,o.status,suppliers.find(s=>s.id===o.supplier_id)?.name||''].join(' ').toLowerCase().includes(search.toLowerCase()))
@@ -116,7 +116,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
  async function printOrder(order:Order){
   const {data,error:e}=await supabase.from('purchase_order_items').select('id,variant_id,quantity_ordered,quantity_received,unit_cost,discount_amount,variant:product_variants(sku,size,color,product:products(name))').eq('store_id',storeId).eq('purchase_order_id',order.id)
   if(e){setError(e.message);return}
-  const rows=(data||[]).map((x:{variant?:{sku?:string|null;size?:string|null;color?:string|null;product?:{name?:string}|{name?:string}[]|null};quantity_ordered:number;unit_cost:number;discount_amount:number|null})=>{const v=x.variant||{};const p=Array.isArray(v.product)?v.product[0]:v.product;return '<tr><td>'+escapePrintHtml(p?.name||'Article')+'</td><td>'+escapePrintHtml(v.sku||'')+'</td><td>'+escapePrintHtml([v.size,v.color].filter(Boolean).join(' / '))+'</td><td>'+x.quantity_ordered+'</td><td>'+money(Number(x.unit_cost),currency)+'</td><td>'+money(Number(x.quantity_ordered)*Number(x.unit_cost)-Number(x.discount_amount||0),currency)+'</td></tr>'}).join('')
+  const rows=(data||[]).map((x:{variant?:{sku?:string|null;size?:string|null;color?:string|null;product?:{name?:string}[]|null}[]|null;quantity_ordered:number;unit_cost:number;discount_amount:number|null})=>{const v=x.variant?.[0]||{};const p=v.product?.[0];return '<tr><td>'+escapePrintHtml(p?.name||'Article')+'</td><td>'+escapePrintHtml(v.sku||'')+'</td><td>'+escapePrintHtml([v.size,v.color].filter(Boolean).join(' / '))+'</td><td>'+x.quantity_ordered+'</td><td>'+money(Number(x.unit_cost),currency)+'</td><td>'+money(Number(x.quantity_ordered)*Number(x.unit_cost)-Number(x.discount_amount||0),currency)+'</td></tr>'}).join('')
   openPrintPreview({storeName,title:'Bon de commande fournisseur',subtitle:order.order_number+' · '+supplierName(order.supplier_id),format:'a4',content:'<p>Date : '+escapePrintHtml(order.order_date)+' · Livraison prévue : '+escapePrintHtml(order.expected_date||'—')+'</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Coût unitaire</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><h2>Total : '+money(Number(order.total),currency)+'</h2><p>'+escapePrintHtml(order.notes||'')+'</p><p>Signature fournisseur : ____________________ &nbsp; Réception : ____________________</p>'})
  }
  return <section className="panel purchases-module">
