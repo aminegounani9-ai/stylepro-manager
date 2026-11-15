@@ -460,12 +460,10 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
 
   function printReport(production?: Production) {
     const rows = production ? [production] : filteredProductions
-    const thermal = false
-    const headers = thermal ? '<th>N° / Date</th><th>Modèle / SKU</th><th>Qté</th><th>Coût</th><th>Bénéfice</th>' : '<th>N°</th><th>Date</th><th>Tissu</th><th>Fournisseur tissu</th><th>Modèles / SKU</th><th>Qté</th><th>Coût total</th><th>Ventes estimées</th><th>Bénéfice estimé</th>'
+    const headers = '<th>N°</th><th>Date</th><th>Tissu</th><th>Fournisseur tissu</th><th>Modèles / SKU</th><th>Qté</th><th>Coût total</th><th>Ventes estimées</th><th>Bénéfice estimé</th>'
     const body = rows.map(p => {
       const models = (modelsByProduction[p.id] || []).map(m => escapePrintHtml(m.model_name) + ' (' + escapePrintHtml(m.sku) + ')').join('<br>') || escapePrintHtml(p.model_name)
       const cost = Number(p.total_cost ?? (Number(p.fabric_total_cost || 0) + Number(p.total_production_price || 0) + Number(p.total_confection_cost || 0)))
-      if (thermal) return '<tr><td>#' + p.production_number + '<br>' + escapePrintHtml(p.production_date) + '</td><td>' + models + '</td><td>' + p.total_quantity + '</td><td>' + escapePrintHtml(money(cost)) + '</td><td>' + escapePrintHtml(money(Number(p.gross_profit || 0))) + '</td></tr>'
       return '<tr><td>' + p.production_number + '</td><td>' + escapePrintHtml(p.production_date) + '</td><td>' + escapePrintHtml(p.fabric_name) + '<br>Réf. ' + escapePrintHtml(p.fabric_number || '—') + '</td><td>' + escapePrintHtml(p.supplier_name_snapshot) + '<br>' + escapePrintHtml(p.confection_supplier_name_snapshot || '—') + '</td><td>' + models + '</td><td>' + p.total_quantity + '</td><td>' + escapePrintHtml(money(cost)) + '</td><td>' + escapePrintHtml(money(Number(p.total_sales_price || 0))) + '</td><td>' + escapePrintHtml(money(Number(p.gross_profit || 0))) + '</td></tr>'
     }).join('')
     const selectedDetails = production ? `
