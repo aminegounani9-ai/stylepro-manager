@@ -399,7 +399,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       const name = escapePrintHtml(item.product?.name || 'Article')
       const variant = escapePrintHtml([item.variant?.size,item.variant?.color].filter(Boolean).join(' / '))
       const sku = escapePrintHtml(item.variant?.sku || '—')
-      if (thermal) return `<tr><td><strong>${name}</strong><br><small>${sku} · ${variant || 'Standard'}</small><br><small>PU : ${escapePrintHtml(money(item.unit_price))}</small><br><small>${escapePrintHtml(allocations || '—')}</small></td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">${escapePrintHtml(money(item.quantity * item.unit_price))}</td></tr>`
+      if (thermal) return `<tr><td><strong>${name}</strong><br><small>PU : ${escapePrintHtml(money(item.unit_price))}</small><br><small>Réf. : ${sku} · ${variant || 'Standard'}</small><br><small>${escapePrintHtml(allocations || '—')}</small></td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">${escapePrintHtml(money(item.quantity * item.unit_price))}</td></tr>`
       return `<tr><td>${name}<br><small>${variant}</small></td><td>${sku}</td><td>${item.quantity}</td><td>${escapePrintHtml(money(item.unit_price))}</td><td>${escapePrintHtml(money(item.quantity * item.unit_price))}</td><td>${escapePrintHtml(allocations || '—')}</td></tr>`
     }).join('')
     const table = thermal
