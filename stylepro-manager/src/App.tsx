@@ -980,7 +980,7 @@ const APP_MODULE_FOR_VIEW: Record<string, string> = {
 
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => (localStorage.getItem('stylepro-language') as AppLanguage) || 'fr')
-  const [printSize, setPrintSize] = useState<'a4' | '80mm'>(() => localStorage.getItem('stylepro-print-size') === '80mm' ? '80mm' : 'a4')
+  const [printSize, setPrintSize] = useState<'system' | '80mm'>(() => localStorage.getItem('stylepro-print-size') === '80mm' ? '80mm' : 'system')
   useEffect(() => {
     localStorage.setItem('stylepro-print-size', printSize)
     document.documentElement.dataset.printSize = printSize
@@ -2404,7 +2404,7 @@ function exportMovementHistoryPDF() {
     storeName: store?.name || 'StylePro Manager',
     subtitle: `${rows.length} mouvement(s) · Devise boutique : ${store?.currency || 'DZD'}`,
     content,
-    format: printSize === '80mm' ? 'thermal' : 'a4',
+    format: 'a4',
   })
   if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
 }
@@ -4024,7 +4024,7 @@ const loadPromotions = useCallback(async () => {
           </label>
           <label className="print-size-switch" aria-label="Format d’impression">
             <Printer size={15} />
-            <select value={printSize} onChange={event => setPrintSize(event.target.value as 'a4' | '80mm')}>
+            <select value={printSize} onChange={event => setPrintSize(event.target.value as 'system' | '80mm')}>
               <option value="a4">A4</option>
               <option value="80mm">80 mm</option>
             </select>
