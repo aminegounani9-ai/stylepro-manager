@@ -24,7 +24,6 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
  const [sessions,setSessions]=useState<CashSession[]>([])
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
- const fromDate=period==='month'?monthStart(0):period==='quarter'?monthStart(2):monthStart(11)
  const load=useCallback(async()=>{
   if(!storeId)return
   setLoading(true);setError('')
