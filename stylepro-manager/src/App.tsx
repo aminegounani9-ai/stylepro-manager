@@ -2961,6 +2961,7 @@ async function stopPOSCamera() {
       setReturnSearch('')
       setReturnReason('Retour produit')
       setReturnRefundMethod('cash')
+      setReturnMode('refund')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Échec de l’enregistrement du retour.')
     } finally {
@@ -3024,6 +3025,10 @@ async function stopPOSCamera() {
     return () => window.clearTimeout(timer)
   }, [currentView, storeId, loadReturnHistory])
 
+  const filteredReturnHistory = returnHistory.filter(row =>
+    `#${row.sale_number} ${row.reason} ${row.refund_method}`.toLowerCase().includes(returnHistorySearch.trim().toLowerCase())
+  )
+
   function exportReturnHistory() {
     const quote = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"'
     const rows = [
@@ -3067,7 +3072,7 @@ async function stopPOSCamera() {
         const saleItem = saleItemsById.get(item.sale_item_id)
         const variant = saleItem ? variantsById.get(saleItem.variant_id) : undefined
         const product = variant ? productsById.get(variant.product_id) : undefined
-        return `<tr><td>${escapePrintHtml(product?.name || 'Article')}</td><td>${escapePrintHtml(variant?.sku || '—')}</td><td>${escapePrintHtml([variant?.size, variant?.color].filter(Boolean).join(' · ') || '—')}</td><td>${Number(item.quantity)}</td><td>${escapePrintHtml(moneyPrint(Number(item.unit_refund), row.currency))}</td><td>${item.restock ? 'Oui' : 'Non'}</td></tr>`
+        return `<tr><td>${escapePrintHtml(product?.name || 'Article')}</td><td>${escapePrintHtml(variant?.sku || '—')}</td><td>${escapePrintHtml([variant?.size, variant?.color].filter(Boolean).join(' · ') || '—')}</td><td>${Number(item.quantity)}</td><td>${escapePrintHtml(Number(item.unit_refund).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</td><td>${item.restock ? 'Oui' : 'Non'}</td></tr>`
       }).join('')
       const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(moneyPrint(row.total, row.currency))}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
       openPrintPreview({title: 'Reçu de retour', storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', subtitle: `Retour facture #${row.sale_number} · ${row.currency}`, content, format: 'a4'})
@@ -5866,6 +5871,20 @@ const loadPromotions = useCallback(async () => {
                   </div>
                 </div>
 
+                <div className="returns-mode-switch" role="group" aria-label="Type d’opération">
+                  <button type="button" className={returnMode === 'refund' ? 'active' : ''} onClick={() => setReturnMode('refund')}>
+                    <RotateCcw size={16}/> Retour / remboursement
+                  </button>
+                  <button type="button" className={returnMode === 'exchange' ? 'active' : ''} onClick={() => setReturnMode('exchange')}>
+                    <RefreshCw size={16}/> Échange
+                  </button>
+                </div>
+                {returnMode === 'exchange' && (
+                  <div className="returns-exchange-note">
+                    <strong>Procédure d’échange :</strong> le retour sera enregistré avec son remboursement d’origine. Ensuite, utilisez « Nouvelle vente de remplacement » pour enregistrer le nouvel article dans le POS. Les deux opérations restent visibles séparément dans l’historique.
+                  </div>
+                )}
+
                 <form className="returns-search" onSubmit={e => { e.preventDefault(); void searchReturnSale() }}>
                   <label className="field">
                     Numéro de facture
@@ -6001,7 +6020,7 @@ const loadPromotions = useCallback(async () => {
                         }
                       }}
                     >
-                      {returnBusy ? 'Enregistrement…' : 'Confirmer le retour'}
+                      {returnBusy ? 'Enregistrement…' : returnMode === 'exchange' ? 'Confirmer le retour pour échange' : 'Confirmer le retour'}
                     </button>
                   </>
                 )}
@@ -6013,6 +6032,50 @@ const loadPromotions = useCallback(async () => {
                     <p>Recherchez une facture terminée pour consulter les quantités retournables.</p>
                   </div>
                 )}
+
+                {pendingExchange && (
+                  <div className="returns-exchange-next">
+                    <div><strong>Retour d’échange enregistré — facture #{pendingExchange.saleNumber}</strong><span>Valeur du retour : {pendingExchange.refundTotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {pendingExchange.currency}. Enregistrez maintenant l’article de remplacement comme une nouvelle vente.</span></div>
+                    <button type="button" className="primary-button" onClick={() => { setCurrentView('sales'); setMessage(`Échange de la facture #${pendingExchange.saleNumber} : enregistrez la vente de remplacement.`) }}>Nouvelle vente de remplacement <ChevronRight size={16}/></button>
+                    <button type="button" className="icon-button" aria-label="Fermer" onClick={() => setPendingExchange(null)}><X size={16}/></button>
+                  </div>
+                )}
+
+                <section className="returns-history">
+                  <div className="returns-history-head">
+                    <div><h3>Historique des retours & échanges</h3><p>Jusqu’aux 200 dernières opérations enregistrées dans cette boutique.</p></div>
+                    <div className="returns-history-actions">
+                      <input value={returnHistorySearch} onChange={e => setReturnHistorySearch(e.target.value)} placeholder="Rechercher facture, motif…" aria-label="Rechercher dans l’historique"/>
+                      <button type="button" className="secondary-button" onClick={() => void loadReturnHistory()} disabled={returnHistoryLoading}><RefreshCw size={15}/> Actualiser</button>
+                      <button type="button" className="secondary-button" onClick={exportReturnHistory} disabled={!filteredReturnHistory.length}><Download size={15}/> CSV</button>
+                    </div>
+                  </div>
+                  <div className="returns-history-kpis">
+                    <article><span>Opérations</span><strong>{returnHistory.length}</strong></article>
+                    <article><span>Montant retourné</span><strong>{returnHistory.reduce((sum,row)=>sum+row.total,0).toLocaleString('fr-DZ',{maximumFractionDigits:2})} {stores.find(store=>store.id===storeId)?.currency || 'DZD'}</strong></article>
+                    <article><span>Articles retournés</span><strong>{returnHistory.reduce((sum,row)=>sum+row.quantity,0)}</strong></article>
+                    <article><span>Remis en stock</span><strong>{returnHistory.reduce((sum,row)=>sum+row.restocked_quantity,0)}</strong></article>
+                  </div>
+                  <div className="table-wrap returns-history-table-wrap">
+                    <table>
+                      <thead><tr><th>Date</th><th>Facture</th><th>Type</th><th>Motif</th><th>Articles</th><th>Quantité</th><th>Mode</th><th>Montant</th><th>Reçu</th></tr></thead>
+                      <tbody>
+                        {filteredReturnHistory.map(row => (
+                          <tr key={row.id}>
+                            <td>{new Date(row.created_at).toLocaleDateString('fr-DZ')}</td>
+                            <td><strong>#{row.sale_number || '—'}</strong></td>
+                            <td><span className={row.reason.toLowerCase().includes('échange') ? 'returns-type-exchange' : 'returns-type-refund'}>{row.reason.toLowerCase().includes('échange') ? 'Échange' : 'Remboursement'}</span></td>
+                            <td>{row.reason}</td>
+                            <td>{row.item_count}</td><td>{row.quantity}</td><td>{row.refund_method}</td>
+                            <td><strong>{row.total.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})} {row.currency}</strong></td>
+                            <td><button type="button" className="secondary-button returns-print-button" onClick={()=>void printReturnReceipt(row)}><Printer size={14}/> Imprimer</button></td>
+                          </tr>
+                        ))}
+                        {!filteredReturnHistory.length && <tr><td colSpan={9} className="returns-history-empty">{returnHistoryLoading?'Chargement de l’historique…':returnHistory.length?'Aucun résultat pour cette recherche.':'Aucun retour enregistré pour cette boutique.'}</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
               </section>
             ) : currentView === 'customers' ? (
               <section className="panel customers-crm-panel">
