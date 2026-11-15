@@ -2955,7 +2955,7 @@ async function stopPOSCamera() {
       const searchTerm = salesHistorySearch.trim()
       if (salesHistoryFrom && salesHistoryTo && salesHistoryFrom > salesHistoryTo) throw new Error('La date de début doit précéder la date de fin.')
       if (searchTerm && /^[0-9]+$/.test(searchTerm)) query = query.eq('sale_number', Number(searchTerm))
-      if (salesHistoryFrom) query = query.gte('created_at', `${salesHistoryFrom}T00:00:00`)
+      if (salesHistoryFrom) query = query.gte('created_at', new Date(`${salesHistoryFrom}T00:00:00`).toISOString())
       if (salesHistoryTo) query = query.lt('created_at', new Date(new Date(`${salesHistoryTo}T00:00:00`).getTime() + 86400000).toISOString())
       if (salesHistoryStatus !== 'all') query = query.eq('status', salesHistoryStatus)
 
@@ -5243,7 +5243,7 @@ const loadPromotions = useCallback(async () => {
                     </div>
                   )}
                   {!salesHistory.length && !salesHistoryLoading && (
-                    <p className="muted">Cliquez sur « Afficher les factures » pour charger l’historique.</p>
+                    <p className="muted">Aucune facture ne correspond aux critères sélectionnés.</p>
                   )}
                   </>}
                 </section>
