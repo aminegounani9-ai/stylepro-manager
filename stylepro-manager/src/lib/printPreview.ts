@@ -71,7 +71,7 @@ export function openPrintPreview({
   .document-content .summary-card span{display:block;color:#687383;font-size:9px}
   .document-content .summary-card strong{display:block;margin-top:5px;font-size:14px;color:#24354b}
   .document-footer{margin-top:22px;padding-top:9px;border-top:1px solid #d8dce2;color:#687383;font-size:9px;display:flex;justify-content:space-between;gap:10px}
-  ${isThermal ? '.preview-sheet{padding:3mm}.document-brand{margin-bottom:8px;padding-bottom:6px}.document-content table{font-size:7px}.document-content th,.document-content td{padding:3px 2px}.document-content .summary-grid{grid-template-columns:1fr}.document-content .summary-card{padding:5px}.document-content .summary-card strong{font-size:10px}' : ''}
+  ${isThermal ? '.preview-sheet{padding:3mm}.document-brand{display:block;margin-bottom:8px;padding-bottom:6px}.document-generated{text-align:left;margin-top:5px}.document-title{font-size:13px}.document-content{font-size:8px}.document-content table{width:100%;table-layout:fixed;font-size:7px}.document-content th,.document-content td{padding:3px 2px;overflow-wrap:anywhere}.document-content .summary-grid{grid-template-columns:1fr}.document-content .summary-card{padding:5px}.document-content .summary-card strong{font-size:10px}.document-footer{display:block;font-size:7px}' : ''}
   @page{${page === 'auto' ? '' : `size:${page};`}margin:${pageMargin}}
   @media print{
     html,body{background:#fff!important}
