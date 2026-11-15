@@ -40,6 +40,8 @@ export function openPrintPreview({
   const previewWidth = effectiveFormat === 'auto' ? 'min(100%, 1000px)' : `min(${sheetWidth},calc(100% - 32px))`
   const previewMinHeight = isThermal ? '0' : effectiveFormat === 'auto' ? 'auto' : effectiveFormat === 'a4-landscape' ? '210mm' : '297mm'
   const pageMargin = isThermal ? '3mm' : '12mm'
+  // Match the printable content width to the A4 page area after 12 mm margins.
+  const printSheetWidth = effectiveFormat === 'a4' ? '186mm' : effectiveFormat === 'a4-landscape' ? '273mm' : isThermal ? '74mm' : 'auto'
   const pageLabel = isThermal ? 'APERÇU THERMIQUE · 80 MM' : effectiveFormat === 'a4-landscape' ? 'APERÇU A4 · PAYSAGE' : effectiveFormat === 'a4' ? 'APERÇU A4 · PORTRAIT' : 'APERÇU · FORMAT PILOTÉ PAR L’IMPRIMANTE'
 
   popup.document.open()
@@ -64,8 +66,8 @@ export function openPrintPreview({
   .document-subtitle{margin:0;color:#687383;font-size:${isThermal ? '8px' : '11px'}}
   .document-generated{font-size:${isThermal ? '8px' : '10px'};color:#687383;text-align:right;white-space:nowrap}
   .document-content{font-size:${isThermal ? '8px' : '11px'};color:#202b39}
-  .document-content table{width:100%;border-collapse:collapse;table-layout:auto;margin:12px 0}
-  .document-content th,.document-content td{padding:${isThermal ? '4px 3px' : '8px'};border:1px solid #d8dce2;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+  .document-content table{width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;margin:12px 0}
+  .document-content th,.document-content td{min-width:0;padding:${isThermal ? '4px 3px' : '8px'};border:1px solid #d8dce2;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
   .document-content th{background:#f0ece4;color:#24354b;font-weight:800}
   .document-content tr{break-inside:avoid}
   .document-content .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -78,7 +80,10 @@ export function openPrintPreview({
   @media print{
     html,body{background:#fff!important}
     .preview-toolbar{display:none!important}
-    .preview-sheet{width:${isThermal ? '74mm' : 'auto'};max-width:100%;min-height:0;margin:0;padding:${isThermal ? '0' : '0'};box-shadow:none}
+    .preview-sheet{width:${printSheetWidth};max-width:100%;min-height:0;margin:0;padding:0;box-shadow:none;overflow:visible}
+    .document-content{width:100%;max-width:100%;min-width:0}
+    .document-content table{width:100%;max-width:100%;table-layout:fixed}
+    .document-content th,.document-content td{overflow-wrap:anywhere;word-wrap:break-word}
     .document-content{print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .document-content thead{display:table-header-group}
     .document-content tr{break-inside:avoid;page-break-inside:avoid}
