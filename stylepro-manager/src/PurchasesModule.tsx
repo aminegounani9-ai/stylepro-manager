@@ -6,7 +6,7 @@ import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 type Supplier = { id:string; name:string; phone:string|null; email:string|null; address:string|null }
 type Location = { id:string; name:string }
 type Variant = { id:string; sku:string; size:string|null; color:string|null; purchase_cost:number; product_id:string; product?:{name:string}|null }
-type Order = { id:string; order_number:string; status:string; total:number; order_date:string; expected_date:string|null; supplier_id:string|null; notes:string|null; currency:string; received_at:string|null }
+type Order = { id:string; order_number:string; status:string; total:number; order_date:string; expected_date:string|null; supplier_id:string|null; notes:string|null; currency:string; received_at:string|null; destination_location_id:string|null }
 type Line = { id:string; variant_id:string; quantity_ordered:number; quantity_received:number; unit_cost:number; discount_amount:number; variant?:Variant }
 type DraftLine = { variant_id:string; quantity:string; unit_cost:string; discount:string }
 const today=()=>new Date().toISOString().slice(0,10)
@@ -43,7 +43,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
     supabase.from('suppliers').select('id,name,phone,email,address').eq('store_id',storeId).order('name'),
     supabase.from('stock_locations').select('id,name').eq('store_id',storeId).order('name'),
     supabase.from('product_variants').select('id,sku,size,color,purchase_cost,product_id,product:products(name)').eq('store_id',storeId).eq('active',true).order('sku'),
-    supabase.from('purchase_orders').select('id,order_number,status,total,order_date,expected_date,supplier_id,notes,currency,received_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(200)
+    supabase.from('purchase_orders').select('id,order_number,status,total,order_date,expected_date,supplier_id,notes,currency,received_at,destination_location_id').eq('store_id',storeId).order('created_at',{ascending:false}).limit(200)
    ])
    if(s.error)throw s.error;if(l.error)throw l.error;if(v.error)throw v.error;if(o.error)throw o.error
    setSuppliers((s.data||[]) as Supplier[]);setLocations((l.data||[]) as Location[]);setVariants((v.data||[]) as unknown as Variant[]);setOrders((o.data||[]) as Order[])
