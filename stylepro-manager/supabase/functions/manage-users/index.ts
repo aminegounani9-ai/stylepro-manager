@@ -20,7 +20,7 @@ type Role = (typeof allowedRoles)[number];
 
 const moduleKeys = [
   "dashboard", "catalogue", "sales", "web_orders", "stock", "returns", "clients",
-  "expenses", "atelier", "deliveries", "promotions", "labels", "users", "settings",
+  "expenses", "atelier", "deliveries", "promotions", "labels", "users", "settings", "purchases",
 ] as const;
 type ModuleKey = (typeof moduleKeys)[number];
 
@@ -35,10 +35,10 @@ type PermissionInput = {
 function defaultPermissionsForRole(role: Role): PermissionInput[] {
   return moduleKeys.map((module_key) => {
     const manager = role === "manager" || role === "admin";
-    const stock = role === "stock_manager" && ["dashboard", "catalogue", "stock", "labels", "deliveries"].includes(module_key);
+    const stock = role === "stock_manager" && ["dashboard", "catalogue", "stock", "purchases", "labels", "deliveries"].includes(module_key);
     const cashier = role === "cashier" && ["dashboard", "sales", "web_orders", "returns", "clients"].includes(module_key);
     const canWrite = manager ||
-      (role === "stock_manager" && ["stock", "deliveries"].includes(module_key)) ||
+      (role === "stock_manager" && ["stock", "purchases", "deliveries"].includes(module_key)) ||
       (role === "cashier" && ["sales", "returns", "clients"].includes(module_key));
     return {
       module_key,
