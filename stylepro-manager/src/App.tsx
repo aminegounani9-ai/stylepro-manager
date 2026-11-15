@@ -5223,19 +5223,34 @@ const loadPromotions = useCallback(async () => {
                           <p>Client : {receiptPreview.customer_name}{receiptPreview.customer_phone ? ` · ${receiptPreview.customer_phone}` : ''}</p>
                           <p>Statut : {receiptPreview.status}</p>
                         </header>
-                        <table className="receipt-items-table">
-                          <thead><tr><th>Article</th><th>Qté</th><th>Prix unitaire</th><th>Remise</th><th>Total</th></tr></thead>
+                        <table className={`receipt-items-table ${invoicePrintFormat === "thermal" ? "receipt-items-table-thermal" : ""}`}>
+                          {invoicePrintFormat === "thermal" ? (
+                            <colgroup><col style={{width:'64%'}} /><col style={{width:'12%'}} /><col style={{width:'24%'}} /></colgroup>
+                          ) : null}
+                          <thead>
+                            {invoicePrintFormat === "thermal"
+                              ? <tr><th>Article</th><th>Qté</th><th>Total</th></tr>
+                              : <tr><th>Article</th><th>Qté</th><th>Prix unitaire</th><th>Remise</th><th>Total</th></tr>}
+                          </thead>
                           <tbody>
                             {receiptPreview.items.map((item, index) => (
                               <tr key={`${item.sku}-${index}`}>
                                 <td>
                                   <strong>{item.name}</strong>
-                                  {item.sku && <div>Réf. : {item.sku}</div>}
+                                  {item.sku && <div className="receipt-item-reference">Réf. : {item.sku}</div>}
                                   {(item.size || item.color) && <div>{[item.size, item.color].filter(Boolean).join(' / ')}</div>}
+                                  {invoicePrintFormat === "thermal" && (
+                                    <div className="receipt-thermal-details">
+                                      PU : {item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                                      {item.discount > 0 ? ` · Remise : ${item.discount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : ''}
+                                    </div>
+                                  )}
                                 </td>
                                 <td>{item.quantity}</td>
-                                <td>{item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                                <td>{item.discount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                {invoicePrintFormat !== "thermal" && <>
+                                  <td>{item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                  <td>{item.discount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                </>}
                                 <td>{(item.quantity * item.unit_price - item.discount).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                               </tr>
                             ))}
