@@ -79,6 +79,7 @@ import OperationsReports from './OperationsReports'
 import ExpensesModule from './ExpensesModule'
 import CashRegisterPanel from './CashRegisterPanel'
 import WebOrdersModule from './WebOrdersModule'
+import PurchasesModule from './PurchasesModule'
 import './atelier.css'
 
 import './stylepro.css'
@@ -945,7 +946,7 @@ const STOCK_LOCATIONS = {
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
   dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
-  statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', settings: 'settings',
+  statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', purchases: 'purchases', settings: 'settings',
 }
 
 export default function App() {
@@ -1057,6 +1058,7 @@ export default function App() {
   | 'labels'
   | 'promotions'
   | 'expenses'
+  | 'purchases'
   | 'settings'
 >('dashboard')
   const [currentRole, setCurrentRole] = useState<string | null>(null)
@@ -1130,7 +1132,7 @@ export default function App() {
     if (moduleKey && !hasModuleView(moduleKey) && !canOpenSettings) {
       const firstAllowed = [
         ['dashboard', 'dashboard'], ['catalogue', 'catalogue'], ['sales', 'sales'], ['web_orders', 'webOrders'], ['stock', 'stock'],
-        ['returns', 'returns'], ['clients', 'customers'], ['expenses', 'expenses'], ['atelier', 'atelier'],
+        ['returns', 'returns'], ['clients', 'customers'], ['expenses', 'expenses'], ['purchases', 'purchases'], ['atelier', 'atelier'],
         ['deliveries', 'livraisons'], ['promotions', 'promotions'], ['labels', 'labels'], ['users', 'settings'], ['settings', 'settings'],
       ].find(([key]) => hasModuleView(key))
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the selected screen within the user's server-authorized modules.
@@ -4211,6 +4213,9 @@ const loadPromotions = useCallback(async () => {
             </button>
 
             <p className="sidebar-group-label">GESTION COMMERCIALE</p>
+            <button type="button" style={{ display: hasModuleView('purchases') ? undefined : 'none' }} className={`nav-item ${currentView === 'purchases' ? 'active' : ''}`} onClick={() => setCurrentView('purchases')}>
+              <ShoppingBag size={19} /> <span>Gestion des achats</span>
+            </button>
             <button type="button" style={{ display: hasModuleView('deliveries') ? undefined : 'none' }} className={`nav-item ${currentView === 'livraisons' ? 'active' : ''}`} onClick={() => { setCurrentView('livraisons'); setError(''); setMessage('') }}>
               <Truck size={19} /> <span>Livraisons</span>
             </button>
@@ -4264,7 +4269,9 @@ const loadPromotions = useCallback(async () => {
             {error && <div className="alert error"><AlertCircle size={18} />{error}</div>}
             {message && <div className="alert success">{message}</div>}
 
-            {currentView === 'expenses' ? (
+            {currentView === 'purchases' ? (
+              <PurchasesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
+            ) : currentView === 'expenses' ? (
               <ExpensesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'atelier' ? (
   <AtelierModule storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
