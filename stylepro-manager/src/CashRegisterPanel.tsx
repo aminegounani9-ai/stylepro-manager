@@ -16,7 +16,9 @@ type CashSession = {
   opening_float: number
   status: 'open' | 'closed'
 }
-type CashHistoryRow = { id: string; opened_at: string; closed_at: string | null; opening_float: number; closing_cash_count: number | null; expected_cash: number | null; cash_difference: number | null; status: 'open' | 'closed'; closing_note: string | null }\n\ntype CashSummary = {
+type CashHistoryRow = { id: string; opened_at: string; closed_at: string | null; opening_float: number; closing_cash_count: number | null; expected_cash: number | null; cash_difference: number | null; status: 'open' | 'closed'; closing_note: string | null }
+
+type CashSummary = {
   opening_float: number
   cash_sales: number
   cash_expenses: number
