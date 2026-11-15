@@ -78,6 +78,7 @@ import UserManagement from './components/UserManagement'
 import OperationsReports from './OperationsReports'
 import ExpensesModule from './ExpensesModule'
 import FinancialDashboard from './FinancialDashboard'
+import './returns-enhancements.css'
 import CashRegisterPanel from './CashRegisterPanel'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
@@ -255,6 +256,19 @@ type ReturnSale = {
   total: number
   status: string
   created_at: string
+  currency: string
+}
+type ReturnHistoryRow = {
+  id: string
+  sale_id: string
+  sale_number: number
+  reason: string
+  total: number
+  refund_method: string
+  created_at: string
+  item_count: number
+  quantity: number
+  restocked_quantity: number
   currency: string
 }
 type ReturnLine = {
@@ -1441,6 +1455,11 @@ export default function App() {
   const [returnLines, setReturnLines] = useState<ReturnLine[]>([])
   const [returnReason, setReturnReason] = useState('Retour produit')
   const [returnRefundMethod, setReturnRefundMethod] = useState<'cash' | 'card' | 'transfer' | 'other'>('cash')
+  const [returnMode, setReturnMode] = useState<'refund' | 'exchange'>('refund')
+  const [returnHistory, setReturnHistory] = useState<ReturnHistoryRow[]>([])
+  const [returnHistoryLoading, setReturnHistoryLoading] = useState(false)
+  const [returnHistorySearch, setReturnHistorySearch] = useState('')
+  const [pendingExchange, setPendingExchange] = useState<{returnId: string; saleNumber: number; refundTotal: number; currency: string} | null>(null)
   const [returnLoading, setReturnLoading] = useState(false)
   const [returnBusy, setReturnBusy] = useState(false)
   const [products, setProducts] = useState<ProductRow[]>([])
@@ -2901,7 +2920,8 @@ async function stopPOSCamera() {
         quantity: line.quantity,
         restock: line.restock
       }))
-      const reason = returnReason.trim() || 'Retour produit'
+      const reasonBase = returnReason.trim() || 'Retour produit'
+      const reason = returnMode === 'exchange' ? `Échange — ${reasonBase}` : reasonBase
       // The refund method is part of the client idempotency scope so changing
       // the selected payment channel cannot reuse a key from another request.
       const requestPayload = { sale_id: returnSale.id, items, reason, refund_method: returnRefundMethod }
@@ -2926,10 +2946,15 @@ async function stopPOSCamera() {
         if (rpcError) throw rpcError
         const result = Array.isArray(data) ? data[0] : data
         if (!result?.return_id) throw new Error('Le retour n’a pas retourné de référence.')
-        setMessage(`Retour enregistré — ${Number(result.refund_total).toLocaleString('fr-DZ', {
+        const refundTotal = Number(result.refund_total)
+        setMessage(`${returnMode === 'exchange' ? 'Retour d’échange enregistré' : 'Retour enregistré'} — ${refundTotal.toLocaleString('fr-DZ', {
           minimumFractionDigits: 2, maximumFractionDigits: 2
-        })} DZD`)
+        })} ${returnSale.currency || 'DZD'}`)
+        if (returnMode === 'exchange') {
+          setPendingExchange({ returnId: result.return_id, saleNumber: returnSale.sale_number, refundTotal, currency: returnSale.currency || 'DZD' })
+        }
         await loadPOSData()
+        await loadReturnHistory()
       }
       setReturnSale(null)
       setReturnLines([])
@@ -2940,6 +2965,114 @@ async function stopPOSCamera() {
       setError(e instanceof Error ? e.message : 'Échec de l’enregistrement du retour.')
     } finally {
       setReturnBusy(false)
+    }
+  }
+
+  const loadReturnHistory = useCallback(async () => {
+    if (!storeId) return
+    setReturnHistoryLoading(true)
+    try {
+      const { data: returnRows, error: returnsError } = await supabase
+        .from('returns')
+        .select('id,sale_id,reason,total,refund_method,created_at')
+        .eq('store_id', storeId)
+        .order('created_at', { ascending: false })
+        .limit(200)
+      if (returnsError) throw returnsError
+      const rows = returnRows ?? []
+      if (!rows.length) {
+        setReturnHistory([])
+        return
+      }
+      const returnIds = rows.map(row => row.id)
+      const saleIds = [...new Set(rows.map(row => row.sale_id))]
+      const [salesResult, itemsResult] = await Promise.all([
+        supabase.from('sales').select('id,sale_number,currency').eq('store_id', storeId).in('id', saleIds),
+        supabase.from('return_items').select('return_id,quantity,restock').eq('store_id', storeId).in('return_id', returnIds),
+      ])
+      if (salesResult.error) throw salesResult.error
+      if (itemsResult.error) throw itemsResult.error
+      const salesById = new Map((salesResult.data ?? []).map(row => [row.id, row]))
+      const itemsByReturn: Record<string, {count: number; quantity: number; restocked: number}> = {}
+      for (const item of itemsResult.data ?? []) {
+        const entry = itemsByReturn[item.return_id] ?? {count: 0, quantity: 0, restocked: 0}
+        entry.count += 1
+        entry.quantity += Number(item.quantity)
+        if (item.restock) entry.restocked += Number(item.quantity)
+        itemsByReturn[item.return_id] = entry
+      }
+      setReturnHistory(rows.map(row => {
+        const sale = salesById.get(row.sale_id)
+        const stats = itemsByReturn[row.id] ?? {count: 0, quantity: 0, restocked: 0}
+        return {
+          id: row.id, sale_id: row.sale_id, sale_number: Number(sale?.sale_number ?? 0),
+          reason: row.reason, total: Number(row.total), refund_method: row.refund_method,
+          created_at: row.created_at, item_count: stats.count, quantity: stats.quantity,
+          restocked_quantity: stats.restocked, currency: sale?.currency || 'DZD',
+        }
+      }))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible de charger l’historique des retours.')
+    } finally {
+      setReturnHistoryLoading(false)
+    }
+  }, [storeId])
+
+  useEffect(() => {
+    if (currentView !== 'returns' || !storeId) return
+    const timer = window.setTimeout(() => { void loadReturnHistory() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [currentView, storeId, loadReturnHistory])
+
+  function exportReturnHistory() {
+    const quote = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"'
+    const rows = [
+      ['Date', 'Facture', 'Motif', 'Mode', 'Articles', 'Quantité', 'Remis en stock', 'Montant', 'Devise'],
+      ...filteredReturnHistory.map(row => [row.created_at, row.sale_number, row.reason, row.refund_method, row.item_count, row.quantity, row.restocked_quantity, row.total, row.currency]),
+    ]
+    const blob = new Blob(['\\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\\r\\n')], {type: 'text/csv;charset=utf-8'})
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'stylepro-historique-retours.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function printReturnReceipt(row: ReturnHistoryRow) {
+    try {
+      const { data: returnItems, error: itemError } = await supabase
+        .from('return_items').select('sale_item_id,quantity,unit_refund,restock')
+        .eq('store_id', storeId).eq('return_id', row.id)
+      if (itemError) throw itemError
+      const saleItemIds = (returnItems ?? []).map(item => item.sale_item_id)
+      const { data: saleItems, error: saleItemError } = saleItemIds.length
+        ? await supabase.from('sale_items').select('id,variant_id,unit_price,quantity,discount').eq('store_id', storeId).in('id', saleItemIds)
+        : {data: [], error: null}
+      if (saleItemError) throw saleItemError
+      const variantIds = [...new Set((saleItems ?? []).map(item => item.variant_id))]
+      const { data: variants, error: variantError } = variantIds.length
+        ? await supabase.from('product_variants').select('id,product_id,sku,size,color').eq('store_id', storeId).in('id', variantIds)
+        : {data: [], error: null}
+      if (variantError) throw variantError
+      const productIds = [...new Set((variants ?? []).map(item => item.product_id))]
+      const { data: productRows, error: productError } = productIds.length
+        ? await supabase.from('products').select('id,name').eq('store_id', storeId).in('id', productIds)
+        : {data: [], error: null}
+      if (productError) throw productError
+      const variantsById = new Map((variants ?? []).map(item => [item.id, item]))
+      const productsById = new Map((productRows ?? []).map(item => [item.id, item]))
+      const saleItemsById = new Map((saleItems ?? []).map(item => [item.id, item]))
+      const lines = (returnItems ?? []).map(item => {
+        const saleItem = saleItemsById.get(item.sale_item_id)
+        const variant = saleItem ? variantsById.get(saleItem.variant_id) : undefined
+        const product = variant ? productsById.get(variant.product_id) : undefined
+        return `<tr><td>${escapePrintHtml(product?.name || 'Article')}</td><td>${escapePrintHtml(variant?.sku || '—')}</td><td>${escapePrintHtml([variant?.size, variant?.color].filter(Boolean).join(' · ') || '—')}</td><td>${Number(item.quantity)}</td><td>${escapePrintHtml(moneyPrint(Number(item.unit_refund), row.currency))}</td><td>${item.restock ? 'Oui' : 'Non'}</td></tr>`
+      }).join('')
+      const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(moneyPrint(row.total, row.currency))}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
+      openPrintPreview({title: 'Reçu de retour', storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', subtitle: `Retour facture #${row.sale_number} · ${row.currency}`, content, format: 'a4'})
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible de préparer le reçu de retour.')
     }
   }
 
