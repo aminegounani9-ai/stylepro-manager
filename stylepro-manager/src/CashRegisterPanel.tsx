@@ -67,7 +67,8 @@ export default function CashRegisterPanel({
   const [opening, setOpening] = useState('')
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
-  const [summary, setSummary] = useState<CashSummary | null>(null)\n  const [history, setHistory] = useState<CashHistoryRow[]>([])
+  const [summary, setSummary] = useState<CashSummary | null>(null)
+  const [history, setHistory] = useState<CashHistoryRow[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
