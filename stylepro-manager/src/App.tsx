@@ -28,6 +28,7 @@ import {
   CheckSquare,
   Square,
   Printer,
+  Download,
   Check,
   QrCode,
   Boxes,
