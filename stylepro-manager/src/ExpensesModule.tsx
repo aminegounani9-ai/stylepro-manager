@@ -47,7 +47,6 @@ export default function ExpensesModule({ storeId, userId, currency = 'DZD', stor
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [period, setPeriod] = useState<'month' | 'all'>('month')
-  const [printFormat, setPrintFormat] = useState<'a4' | 'thermal'>('a4')
   const [showForm, setShowForm] = useState(false)
   const [expenseType, setExpenseType] = useState<ExpenseType>('cash_withdrawal')
   const [source, setSource] = useState<PaymentSource>('cashbox')
@@ -148,7 +147,7 @@ export default function ExpensesModule({ storeId, userId, currency = 'DZD', stor
     <p><strong>Période :</strong> ${period === 'month' ? 'Depuis le début du mois' : 'Toutes les opérations chargées'} · <strong>Nombre d'opérations :</strong> ${filtered.length}</p>
     <table><thead><tr><th>Date</th><th>Catégorie</th><th>Description</th><th>Bénéficiaire</th><th>Source</th><th>Montant</th><th>Référence</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="7">Aucune dépense pour cette période.</td></tr>'}</tbody></table>
     <p>Les montants représentent les dépenses enregistrées dans la boutique et chargées par le module.</p>`
-    const opened = openPrintPreview({ title: 'Rapport des dépenses', storeName, subtitle: `Période : ${period === 'month' ? 'Mois en cours' : 'Historique complet'} · Devise : ${currency}`, content, format: printFormat })
+    const opened = openPrintPreview({ title: 'Rapport des dépenses', storeName, subtitle: `Période : ${period === 'month' ? 'Mois en cours' : 'Historique complet'} · Devise : ${currency}`, content, format: 'a4' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
   }
 
@@ -210,7 +209,7 @@ export default function ExpensesModule({ storeId, userId, currency = 'DZD', stor
         <div className="expenses-search"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Rechercher une dépense, un bénéficiaire…" /></div>
         <select value={period} onChange={event => setPeriod(event.target.value as 'month' | 'all')} aria-label="Période"><option value="month">Ce mois</option><option value="all">Toutes les dates</option></select>
         <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Actualiser</button>
-        <label className="expenses-print-format">Format d’impression<select value={printFormat} onChange={event => setPrintFormat(event.target.value as 'a4' | 'thermal')}><option value="a4">A4</option><option value="thermal">Ticket thermique 80 mm</option></select></label>
+        
         <button type="button" className="secondary-button" onClick={printReport} disabled={!filtered.length}><Printer size={15} /> Aperçu / Imprimer</button>
         <button type="button" className="secondary-button" onClick={exportCsv} disabled={!filtered.length}><Download size={15} /> Export CSV</button>
       </div>
