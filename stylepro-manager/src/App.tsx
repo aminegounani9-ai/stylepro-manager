@@ -2937,7 +2937,7 @@ async function stopPOSCamera() {
           operation: 'upsert',
           payload: requestPayload,
         })
-        setMessage('Retour enregistré localement. Il sera traité automatiquement au retour de la connexion.')
+        setMessage(returnMode === 'exchange' ? 'Retour d’échange mis en attente. Attendez sa synchronisation avant de créer la vente de remplacement.' : 'Retour enregistré localement. Il sera traité automatiquement au retour de la connexion.')
       } else {
         const key = getStableIdempotencyKey(`pos-return:${storeId}`, requestPayload)
         const { data, error: rpcError } = await supabase.rpc('create_pos_return_paid_idempotent', {
@@ -3036,7 +3036,7 @@ async function stopPOSCamera() {
       ['Date', 'Facture', 'Motif', 'Mode', 'Articles', 'Quantité', 'Remis en stock', 'Montant', 'Devise'],
       ...filteredReturnHistory.map(row => [row.created_at, row.sale_number, row.reason, row.refund_method, row.item_count, row.quantity, row.restocked_quantity, row.total, row.currency]),
     ]
-    const blob = new Blob(['\\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\\r\\n')], {type: 'text/csv;charset=utf-8'})
+    const blob = new Blob(['\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'})
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -3075,7 +3075,7 @@ async function stopPOSCamera() {
         const product = variant ? productsById.get(variant.product_id) : undefined
         return `<tr><td>${escapePrintHtml(product?.name || 'Article')}</td><td>${escapePrintHtml(variant?.sku || '—')}</td><td>${escapePrintHtml([variant?.size, variant?.color].filter(Boolean).join(' · ') || '—')}</td><td>${Number(item.quantity)}</td><td>${escapePrintHtml(Number(item.unit_refund).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</td><td>${item.restock ? 'Oui' : 'Non'}</td></tr>`
       }).join('')
-      const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(moneyPrint(row.total, row.currency))}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
+      const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(row.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
       openPrintPreview({title: 'Reçu de retour', storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', subtitle: `Retour facture #${row.sale_number} · ${row.currency}`, content, format: 'a4'})
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Impossible de préparer le reçu de retour.')
