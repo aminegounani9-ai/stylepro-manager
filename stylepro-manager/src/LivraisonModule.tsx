@@ -393,22 +393,31 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
 
   function printDelivery() {
     if (!selected) return
+    const thermal = deliveryPrintFormat === 'thermal' || (deliveryPrintFormat === 'system' && localStorage.getItem('stylepro-print-size') === '80mm')
     const rows = items.map(item => {
       const allocations = item.allocations.map(allocation => `${allocation.location_id === RESERVE ? 'Réserve' : 'Boutique'} : ${allocation.quantity_dispatched} sorti / ${allocation.quantity_returned} retourné`).join('<br>')
-      return `<tr><td>${escapePrintHtml(item.product?.name || 'Article')}<br><small>${escapePrintHtml([item.variant?.size,item.variant?.color].filter(Boolean).join(' / '))}</small></td><td>${escapePrintHtml(item.variant?.sku || '—')}</td><td>${item.quantity}</td><td>${escapePrintHtml(money(item.unit_price))}</td><td>${escapePrintHtml(money(item.quantity * item.unit_price))}</td><td>${escapePrintHtml(allocations || '—')}</td></tr>`
+      const name = escapePrintHtml(item.product?.name || 'Article')
+      const variant = escapePrintHtml([item.variant?.size,item.variant?.color].filter(Boolean).join(' / '))
+      const sku = escapePrintHtml(item.variant?.sku || '—')
+      if (thermal) return `<tr><td><strong>${name}</strong><br><small>${sku} · ${variant || 'Standard'}</small><br><small>PU : ${escapePrintHtml(money(item.unit_price))}</small><br><small>${escapePrintHtml(allocations || '—')}</small></td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">${escapePrintHtml(money(item.quantity * item.unit_price))}</td></tr>`
+      return `<tr><td>${name}<br><small>${variant}</small></td><td>${sku}</td><td>${item.quantity}</td><td>${escapePrintHtml(money(item.unit_price))}</td><td>${escapePrintHtml(money(item.quantity * item.unit_price))}</td><td>${escapePrintHtml(allocations || '—')}</td></tr>`
     }).join('')
+    const table = thermal
+      ? `<table><thead><tr><th>Article / détail</th><th>Qté</th><th>Total</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Aucun article.</td></tr>'}</tbody></table>`
+      : `<table><thead><tr><th>Article / variante</th><th>Référence</th><th>Qté</th><th>Prix unitaire</th><th>Total</th><th>Sortie / Retour</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Aucun article enregistré sur ce bon.</td></tr>'}</tbody></table>`
     const content = `<div class="summary-grid">
       <div class="summary-card"><span>Bon de livraison</span><strong>BL-${escapePrintHtml(selected.delivery_number)}</strong></div>
       <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(statusLabel(selected.status))}</strong></div>
     </div>
-    <p><strong>Destinataire :</strong> ${escapePrintHtml(selected.recipient_name || '—')} · <strong>Téléphone :</strong> ${escapePrintHtml(selected.recipient_phone || '—')}</p>
+    <p><strong>Destinataire :</strong> ${escapePrintHtml(selected.recipient_name || '—')}</p>
+    <p><strong>Téléphone :</strong> ${escapePrintHtml(selected.recipient_phone || '—')}</p>
     <p><strong>Adresse :</strong> ${escapePrintHtml(selected.delivery_address || '—')}</p>
     <p><strong>Date :</strong> ${escapePrintHtml(dateLabel(selected.created_at))}</p>
-    <table><thead><tr><th>Article / variante</th><th>Référence</th><th>Qté</th><th>Prix unitaire</th><th>Total</th><th>Sortie / Retour</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Aucun article enregistré sur ce bon.</td></tr>'}</tbody></table>
+    ${table}
     <h2 style="text-align:right">Total du bon : ${escapePrintHtml(money(total))}</h2>
     ${selected.notes ? `<p><strong>Observations :</strong> ${escapePrintHtml(selected.notes)}</p>` : ''}
-    <p style="margin-top:28px"><strong>Signature du destinataire :</strong> ____________________________________</p>`
-    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: deliveryPrintFormat === 'thermal' ? 'thermal' : 'auto' })
+    ${thermal ? '' : '<p style="margin-top:28px"><strong>Signature du destinataire :</strong> ____________________________________</p>'}`
+    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: thermal ? 'thermal' : 'auto' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon.')
   }
 
