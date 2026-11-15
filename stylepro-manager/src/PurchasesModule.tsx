@@ -37,7 +37,6 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
 
  const load=useCallback(async()=>{
   if(!storeId)return
-  setLoading(true);setError('')
   try {
    const [s,l,v,o]=await Promise.all([
     supabase.from('suppliers').select('id,name,phone,email,address').eq('store_id',storeId).order('name'),
@@ -46,7 +45,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
     supabase.from('purchase_orders').select('id,order_number,status,total,order_date,expected_date,supplier_id,notes,currency,received_at,destination_location_id').eq('store_id',storeId).order('created_at',{ascending:false}).limit(200)
    ])
    if(s.error)throw s.error;if(l.error)throw l.error;if(v.error)throw v.error;if(o.error)throw o.error
-   setSuppliers((s.data||[]) as Supplier[]);setLocations((l.data||[]) as Location[]);setVariants((v.data||[]) as unknown as Variant[]);setOrders((o.data||[]) as Order[])
+   setSuppliers((s.data||[]) as Supplier[]);setLocations((l.data||[]) as Location[]);setVariants((v.data||[]) as unknown as Variant[]);setOrders((o.data||[]) as Order[]);setError('')
    if(!locationId&&l.data?.[0])setLocationId(l.data[0].id)
   } catch(e){setError(e instanceof Error?e.message:'Chargement des achats impossible')}
   finally{setLoading(false)}
@@ -117,7 +116,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
  async function printOrder(order:Order){
   const {data,error:e}=await supabase.from('purchase_order_items').select('id,variant_id,quantity_ordered,quantity_received,unit_cost,discount_amount,variant:product_variants(sku,size,color,product:products(name))').eq('store_id',storeId).eq('purchase_order_id',order.id)
   if(e){setError(e.message);return}
-  const rows=(data||[]).map((x:any)=>{const v=x.variant||{};const p=Array.isArray(v.product)?v.product[0]:v.product;return '<tr><td>'+escapePrintHtml(p?.name||'Article')+'</td><td>'+escapePrintHtml(v.sku||'')+'</td><td>'+escapePrintHtml([v.size,v.color].filter(Boolean).join(' / '))+'</td><td>'+x.quantity_ordered+'</td><td>'+money(Number(x.unit_cost),currency)+'</td><td>'+money(Number(x.quantity_ordered)*Number(x.unit_cost)-Number(x.discount_amount||0),currency)+'</td></tr>'}).join('')
+  const rows=(data||[]).map((x:{variant?:{sku?:string|null;size?:string|null;color?:string|null;product?:{name?:string}|{name?:string}[]|null};quantity_ordered:number;unit_cost:number;discount_amount:number|null})=>{const v=x.variant||{};const p=Array.isArray(v.product)?v.product[0]:v.product;return '<tr><td>'+escapePrintHtml(p?.name||'Article')+'</td><td>'+escapePrintHtml(v.sku||'')+'</td><td>'+escapePrintHtml([v.size,v.color].filter(Boolean).join(' / '))+'</td><td>'+x.quantity_ordered+'</td><td>'+money(Number(x.unit_cost),currency)+'</td><td>'+money(Number(x.quantity_ordered)*Number(x.unit_cost)-Number(x.discount_amount||0),currency)+'</td></tr>'}).join('')
   openPrintPreview({storeName,title:'Bon de commande fournisseur',subtitle:order.order_number+' · '+supplierName(order.supplier_id),format:'a4',content:'<p>Date : '+escapePrintHtml(order.order_date)+' · Livraison prévue : '+escapePrintHtml(order.expected_date||'—')+'</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Coût unitaire</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><h2>Total : '+money(Number(order.total),currency)+'</h2><p>'+escapePrintHtml(order.notes||'')+'</p><p>Signature fournisseur : ____________________ &nbsp; Réception : ____________________</p>'})
  }
  return <section className="panel purchases-module">
