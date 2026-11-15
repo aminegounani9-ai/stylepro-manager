@@ -2833,7 +2833,6 @@ async function stopPOSCamera() {
       }))
       const reason = returnReason.trim() || 'Retour produit'
       const requestPayload = { sale_id: returnSale.id, items, reason }
-      const fingerprint = operationFingerprint(requestPayload)
 
       if (!navigator.onLine) {
         const key = crypto.randomUUID()
