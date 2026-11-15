@@ -2607,10 +2607,22 @@ body {
   padding:10px 7px; text-align:left; border-bottom:1px solid #ddd;
 }
 .receipt-items-table th { background:#f4f0e9; }
-.receipt-total {
-  display:flex; justify-content:space-between; gap:16px; margin:22px 0;
-  padding:16px 0; border-top:2px solid #333; font-size:18px;
+.receipt-financial-summary {
+  width:min(440px,100%); margin:20px 0 0 auto; font-size:13px;
 }
+.receipt-financial-summary > div:not(.receipt-total) {
+  display:flex; justify-content:space-between; gap:16px; padding:5px 0;
+}
+.receipt-financial-summary > div strong { text-align:right; font-variant-numeric:tabular-nums; }
+.receipt-total {
+  display:flex; justify-content:space-between; gap:16px; margin:12px 0;
+  padding:13px 0; border-top:2px solid #333; border-bottom:1px solid #999; font-size:18px;
+}
+.receipt-payment-heading {
+  margin-top:14px; padding-bottom:5px; border-bottom:1px solid #bbb;
+  font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+}
+.receipt-payment-missing { margin:7px 0; color:#555; font-size:11px; }
 .receipt-footer { margin-top:35px; text-align:center; }
 .receipt-footer p { font-weight:700; }
 @media print {
@@ -2635,6 +2647,13 @@ body {
     padding:0 !important; color:#000 !important; background:#fff !important;
   }
   .receipt-items-table tr { break-inside:avoid; }
+  .receipt-header, .receipt-financial-summary, .receipt-footer { break-inside:avoid; }
+  .receipt-items-table thead { display:table-header-group; }
+  .receipt-items-table tfoot { display:table-footer-group; }
+  .receipt-items-table th { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  .invoice-preview-overlay.print-a4 .receipt-print-area { font-size:12px; }
+  .invoice-preview-overlay.print-a4 .receipt-items-table th,
+  .invoice-preview-overlay.print-a4 .receipt-items-table td { padding:8px 6px; }
 }
 
 /* STYLEPRO THERMAL RECEIPT 80MM — uniquement si Ticket 80 mm est sélectionné */
@@ -2764,13 +2783,24 @@ body {
     color: #000 !important;
   }
 
+  .invoice-preview-overlay.print-thermal .receipt-financial-summary {
+    width:100% !important; margin:10px 0 0 !important; font-size:10px !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-financial-summary > div:not(.receipt-total) {
+    gap:3px !important; padding:3px 0 !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-payment-heading {
+    margin-top:8px !important; padding-bottom:3px !important; font-size:10px !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-payment-missing { font-size:9px !important; }
   .invoice-preview-overlay.print-thermal .receipt-total {
     display: flex !important;
     justify-content: space-between !important;
     gap: 4px !important;
-    margin: 10px 0 !important;
-    padding: 7px 0 !important;
+    margin: 8px 0 !important;
+    padding: 6px 0 !important;
     border-top: 1px dashed #000 !important;
+    border-bottom: 1px dashed #000 !important;
     font-size: 12px !important;
   }
 
