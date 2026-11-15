@@ -2871,7 +2871,6 @@ async function stopPOSCamera() {
         if (rpcError) throw rpcError
         const result = Array.isArray(data) ? data[0] : data
         if (!result?.return_id) throw new Error('Le retour n’a pas retourné de référence.')
-        localStorage.removeItem(`stylepro:idempotency:pos-return:${storeId}:${fingerprint}`)
         setMessage(`Retour enregistré — ${Number(result.refund_total).toLocaleString('fr-DZ', {
           minimumFractionDigits: 2, maximumFractionDigits: 2
         })} DZD`)
