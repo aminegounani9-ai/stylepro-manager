@@ -7999,18 +7999,20 @@ body { min-height: 100svh; }
   }
   .qr-label-print .qr-barcode-frame img {
     width: 42mm !important;
-    height: 11mm !important;
+    height: auto !important;
     max-width: 100% !important;
-    max-height: none !important;
-    object-fit: fill !important;
+    max-height: 12mm !important;
+    object-fit: contain !important;
   }
   html[data-label-paper="50x30"] .qr-label-print .qr-barcode-frame img {
     width: 39mm !important;
-    height: 10mm !important;
+    height: auto !important;
+    max-height: 11mm !important;
   }
   html[data-label-paper="70x40"] .qr-label-print .qr-barcode-frame img {
     width: 54mm !important;
-    height: 14mm !important;
+    height: auto !important;
+    max-height: 15mm !important;
   }
   .qr-label-print .qr-barcode-frame img {
     image-rendering: crisp-edges;
