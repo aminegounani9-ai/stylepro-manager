@@ -50,12 +50,12 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
  const openPurchases=purchases.reduce((a,p)=>a+Number(p.total||0),0)
  const estimatedResult=revenue-expensesTotal
  const expenseByType=useMemo(()=>Object.entries(expenses.reduce<Record<string,number>>((a,e)=>{a[e.expense_type]=(a[e.expense_type]||0)+Number(e.amount||0);return a},{})).sort((a,b)=>b[1]-a[1]),[expenses])
- const daily=useMemo(()=>{
+ const daily=(()=>{
   const count=period==='month'?new Date().getDate():period==='quarter'?90:365
   const buckets=Array.from({length:period==='month'?Math.min(count,31):period==='quarter'?3:12},(_,i)=>({label:period==='month'?String(i+1):period==='quarter'?['M-2','M-1','Ce mois'][i]:['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'][i],value:0}))
-  for(const s of completed){const d=new Date(s.created_at);const idx=period==='month'?d.getDate()-1:period==='quarter'?Math.max(0,Math.min(2,(new Date().getFullYear()-d.getFullYear())*12+new Date().getMonth()-d.getMonth())*-1+2):d.getMonth();if(buckets[idx])buckets[idx].value+=Number(s.total||0)}
+  for(const sale of sales){if(!['completed','paid','closed'].includes(sale.status))continue;const d=new Date(sale.created_at);const age=(new Date().getFullYear()-d.getFullYear())*12+new Date().getMonth()-d.getMonth();const idx=period==='month'?d.getDate()-1:period==='quarter'?Math.max(0,Math.min(2,2-age)):d.getMonth();if(buckets[idx])buckets[idx].value+=Number(sale.total||0)}
   return buckets
- },[completed,period])
+ })()
  const maxDaily=Math.max(1,...daily.map(x=>x.value))
  const latestSessions=sessions.slice(0,6)
  function exportCsv(){
