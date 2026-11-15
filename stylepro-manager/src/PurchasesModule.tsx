@@ -50,7 +50,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
   } catch(e){setError(e instanceof Error?e.message:'Chargement des achats impossible')}
   finally{setLoading(false)}
  },[storeId,locationId])
- useEffect(()=>{void load()},[load])
+ useEffect(()=>{void Promise.resolve().then(()=>load())},[load])
 
  const totals=useMemo(()=>draftLines.reduce((a,x)=>a+Math.max(0,Number(x.quantity)||0)*Math.max(0,Number(x.unit_cost)||0)-Math.max(0,Number(x.discount)||0),0),[draftLines])
  const visible=orders.filter(o=>[o.order_number,o.status,suppliers.find(s=>s.id===o.supplier_id)?.name||''].join(' ').toLowerCase().includes(search.toLowerCase()))
