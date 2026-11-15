@@ -1,4 +1,4 @@
-export type PrintPageFormat = 'a4' | 'a4-landscape' | 'thermal'
+export type PrintPageFormat = 'auto' | 'a4' | 'a4-landscape' | 'thermal'
 
 type PrintPreviewOptions = {
   title: string
@@ -28,17 +28,13 @@ export function openPrintPreview({
   storeName,
   subtitle = '',
   content,
-  format = 'a4',
+  format = 'auto',
 }: PrintPreviewOptions): boolean {
   const popup = window.open('', '_blank')
   if (!popup) return false
 
-  const page = format === 'thermal'
-    ? '80mm auto'
-    : format === 'a4-landscape'
-      ? 'A4 landscape'
-      : 'A4 portrait'
-  const sheetWidth = format === 'thermal' ? '80mm' : format === 'a4-landscape' ? '297mm' : '210mm'
+  const page = format === 'auto' ? 'auto' : format === 'thermal' ? '80mm auto' : format === 'a4-landscape' ? 'A4 landscape' : 'A4 portrait'
+  const sheetWidth = format === 'auto' ? '210mm' : format === 'thermal' ? '80mm' : format === 'a4-landscape' ? '297mm' : '210mm'
   const pageMargin = format === 'thermal' ? '3mm' : '12mm'
   const isThermal = format === 'thermal'
 
