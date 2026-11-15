@@ -7702,3 +7702,60 @@ body { min-height: 100svh; }
 
 /* Professional purchasing workspace */
 .purchases-module{display:grid;gap:20px}.purchases-module .panel-title{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.purchases-module .panel-title>div{flex:1;min-width:220px}.purchase-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.purchase-kpis>div{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);display:grid;gap:8px}.purchase-kpis small{color:var(--muted);font-size:11px}.purchase-kpis strong{font-size:21px}.purchase-form{padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);display:grid;gap:16px}.purchase-form h3{margin:0}.purchase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.purchase-supplier-add{display:grid;grid-template-columns:1.5fr 1fr 1.2fr 1.8fr auto;gap:8px;align-items:end}.purchase-line .field{display:grid;gap:5px;min-width:0}.purchase-line .field>input,.purchase-line .field>select{width:100%;min-width:0}.purchase-receive-line .field{display:grid;gap:5px;min-width:120px}.purchase-line{display:grid;grid-template-columns:minmax(220px,2fr) .65fr 1fr 1fr 42px;gap:8px;align-items:center}.purchase-form-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.purchase-toolbar{display:flex;justify-content:flex-end}.purchase-toolbar label{display:flex;align-items:center;gap:8px;width:min(420px,100%);color:var(--muted)}.purchase-status{display:inline-flex;padding:5px 9px;border-radius:999px;background:var(--soft);font-size:10px;font-weight:800;text-transform:capitalize}.purchase-status.received{background:#dff3e8;color:#17633e}.purchase-status.part_received{background:#fff0d8;color:#8b5713}.purchase-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}.purchase-modal-backdrop{position:fixed;inset:0;z-index:1000;background:#10182788;display:grid;place-items:center;padding:18px}.purchase-modal{width:min(620px,100%);max-height:90vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:22px;display:grid;gap:16px;box-shadow:var(--shadow)}.purchase-modal .panel-heading{display:flex;align-items:center;justify-content:space-between}.purchase-modal h3,.purchase-modal p{margin:0}.purchase-modal p{color:var(--muted);font-size:12px;margin-top:5px}.purchase-receive-line{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid var(--border)}.purchase-receive-line span{display:grid;gap:5px;font-weight:700}.purchase-receive-line small{font-weight:400;color:var(--muted)}.purchase-receive-line input{max-width:120px}.purchases-module .table-wrap{overflow:auto}.purchases-module .data-table{min-width:850px}@media(max-width:850px){.purchase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.purchase-supplier-add{grid-template-columns:1fr 1fr}.purchase-line{grid-template-columns:1fr 1fr}.purchase-line .field:first-child{grid-column:1/-1}.purchase-kpis{grid-template-columns:1fr}}@media(max-width:520px){.purchase-grid,.purchase-supplier-add{grid-template-columns:1fr}.purchase-form{padding:14px}.purchase-form-footer{align-items:stretch;flex-direction:column}}
+
+
+/* Thermal POS receipt: compact three-column layout with item details below name. */
+.invoice-preview-overlay.print-thermal .receipt-items-table-thermal {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 8px;
+}
+.invoice-preview-overlay.print-thermal .receipt-items-table-thermal th:nth-child(2),
+.invoice-preview-overlay.print-thermal .receipt-items-table-thermal td:nth-child(2) {
+  text-align: center;
+  white-space: nowrap;
+}
+.invoice-preview-overlay.print-thermal .receipt-items-table-thermal th:last-child,
+.invoice-preview-overlay.print-thermal .receipt-items-table-thermal td:last-child {
+  text-align: right;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-weight: 700;
+}
+.invoice-preview-overlay.print-thermal .receipt-item-reference,
+.invoice-preview-overlay.print-thermal .receipt-thermal-details {
+  display: block;
+  margin-top: 2px;
+  font-size: 7px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.invoice-preview-overlay.print-thermal .receipt-thermal-details {
+  color: #333;
+}
+@media print {
+  .invoice-preview-overlay.print-thermal .receipt-items-table-thermal {
+    width: 100% !important;
+    table-layout: fixed !important;
+    font-size: 8px !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-items-table-thermal th:nth-child(2),
+  .invoice-preview-overlay.print-thermal .receipt-items-table-thermal td:nth-child(2) {
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-items-table-thermal th:last-child,
+  .invoice-preview-overlay.print-thermal .receipt-items-table-thermal td:last-child {
+    text-align: right !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+  .invoice-preview-overlay.print-thermal .receipt-item-reference,
+  .invoice-preview-overlay.print-thermal .receipt-thermal-details {
+    font-size: 7px !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+}
