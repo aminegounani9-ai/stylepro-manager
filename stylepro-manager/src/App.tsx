@@ -135,10 +135,22 @@ registerSyncAdapter('stock_movements', {
 registerSyncAdapter('returns', {
   supportsServerIdempotency: true,
   apply: async operation => {
-    const payload = operation.payload as { sale_id: string; items: Array<{ sale_item_id: string; quantity: number; restock: boolean }>; reason: string }
-    const { error } = await supabase.rpc('create_pos_return_idempotent', {
-      p_store_id: operation.store_id, p_sale_id: payload.sale_id, p_items: payload.items,
-      p_reason: payload.reason, p_idempotency_key: operation.idempotency_key,
+    const payload = operation.payload as {
+      sale_id: string
+      items: Array<{ sale_item_id: string; quantity: number; restock: boolean }>
+      reason: string
+      refund_method?: 'cash' | 'card' | 'transfer' | 'other'
+    }
+    if (!payload.refund_method || !['cash', 'card', 'transfer', 'other'].includes(payload.refund_method)) {
+      throw new Error('Retour en attente : le mode de remboursement est absent. Aucun remboursement n’a été enregistré.')
+    }
+    const { error } = await supabase.rpc('create_pos_return_paid_idempotent', {
+      p_store_id: operation.store_id,
+      p_sale_id: payload.sale_id,
+      p_items: payload.items,
+      p_reason: payload.reason,
+      p_idempotency_key: operation.idempotency_key,
+      p_refund_method: payload.refund_method,
     })
     if (error) throw error
   },
@@ -2827,7 +2839,6 @@ async function stopPOSCamera() {
         const key = crypto.randomUUID()
         await enqueueSyncOperation({
           idempotency_key: key,
-          dedupe_key: `pos-return:${fingerprint}`,
           store_id: storeId,
           table_name: 'returns',
           record_id: key,
