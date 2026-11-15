@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ClipboardList, Plus, RefreshCw, Truck, Printer, Search, PackageCheck, X } from 'lucide-react'
+import { supabase } from './lib/supabase'
+import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
+
+type Supplier = { id:string; name:string; phone:string|null; email:string|null; address:string|null }
+type Location = { id:string; name:string }
+type Variant = { id:string; sku:string; size:string|null; color:string|null; purchase_cost:number; product_id:string; product?:{name:string}|null }
+type Order = { id:string; order_number:string; status:string; total:number; order_date:string; expected_date:string|null; supplier_id:string|null; notes:string|null; currency:string; received_at:string|null }
+type Line = { id:string; variant_id:string; quantity_ordered:number; quantity_received:number; unit_cost:number; discount_amount:number; variant?:Variant }
+type DraftLine = { variant_id:string; quantity:string; unit_cost:string; discount:string }
+const today=()=>new Date().toISOString().slice(0,10)
+const money=(v:number,c:string)=>new Intl.NumberFormat('fr-DZ',{maximumFractionDigits:2}).format(v)+' '+c
+
+export default function PurchasesModule({storeId,userId,storeName,currency='DZD'}:{storeId:string;userId:string;storeName:string;currency?:string}) {
+ const [suppliers,setSuppliers]=useState<Supplier[]>([])
+ const [locations,setLocations]=useState<Location[]>([])
+ const [variants,setVariants]=useState<Variant[]>([])
+ const [orders,setOrders]=useState<Order[]>([])
+ const [lines,setLines]=useState<Record<string,Line[]>>({})
+ const [loading,setLoading]=useState(false)
+ const [saving,setSaving]=useState(false)
+ const [error,setError]=useState('')
+ const [notice,setNotice]=useState('')
+ const [search,setSearch]=useState('')
+ const [showForm,setShowForm]=useState(false)
+ const [supplierId,setSupplierId]=useState('')
+ const [orderDate,setOrderDate]=useState(today())
+ const [expectedDate,setExpectedDate]=useState('')
+ const [locationId,setLocationId]=useState('')
+ const [notes,setNotes]=useState('')
+ const [draftLines,setDraftLines]=useState<DraftLine[]>([{variant_id:'',quantity:'1',unit_cost:'',discount:'0'}])
+ const [newSupplier,setNewSupplier]=useState({name:'',phone:'',email:'',address:''})
+ const [receiving,setReceiving]=useState<Order|null>(null)
+ const [receiveLocation,setReceiveLocation]=useState('')
+ const [receiveQty,setReceiveQty]=useState<Record<string,string>>({})
+
+ const load=useCallback(async()=>{
+  if(!storeId)return
+  setLoading(true);setError('')
+  try {
+   const [s,l,v,o]=await Promise.all([
+    supabase.from('suppliers').select('id,name,phone,email,address').eq('store_id',storeId).order('name'),
+    supabase.from('stock_locations').select('id,name').eq('store_id',storeId).order('name'),
+    supabase.from('product_variants').select('id,sku,size,color,purchase_cost,product_id,product:products(name)').eq('store_id',storeId).eq('active',true).order('sku'),
+    supabase.from('purchase_orders').select('id,order_number,status,total,order_date,expected_date,supplier_id,notes,currency,received_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(200)
+   ])
+   if(s.error)throw s.error;if(l.error)throw l.error;if(v.error)throw v.error;if(o.error)throw o.error
+   setSuppliers((s.data||[]) as Supplier[]);setLocations((l.data||[]) as Location[]);setVariants((v.data||[]) as unknown as Variant[]);setOrders((o.data||[]) as Order[])
+   if(!locationId&&l.data?.[0])setLocationId(l.data[0].id)
+  } catch(e){setError(e instanceof Error?e.message:'Chargement des achats impossible')}
+  finally{setLoading(false)}
+ },[storeId,locationId])
+ useEffect(()=>{void load()},[load])
+
+ const totals=useMemo(()=>draftLines.reduce((a,x)=>a+Math.max(0,Number(x.quantity)||0)*Math.max(0,Number(x.unit_cost)||0)-Math.max(0,Number(x.discount)||0),0),[draftLines])
+ const visible=orders.filter(o=>[o.order_number,o.status,suppliers.find(s=>s.id===o.supplier_id)?.name||''].join(' ').toLowerCase().includes(search.toLowerCase()))
+ const supplierName=(id:string|null)=>suppliers.find(s=>s.id===id)?.name||'Fournisseur non renseigné'
+
+ async function addSupplier(){
+  if(!newSupplier.name.trim())return
+  setSaving(true);setError('');setNotice('')
+  try{
+   const {data,error:e}=await supabase.from('suppliers').insert({store_id:storeId,...newSupplier}).select('id,name,phone,email,address').single()
+   if(e)throw e
+   setSuppliers(p=>[...p,data as Supplier].sort((a,b)=>a.name.localeCompare(b.name)))
+   setSupplierId(data.id);setNewSupplier({name:'',phone:'',email:'',address:''});setNotice('Fournisseur ajouté.')
+  }catch(e){setError(e instanceof Error?e.message:'Ajout fournisseur impossible')}
+  finally{setSaving(false)}
+ }
+ async function saveOrder(event:React.FormEvent){
+  event.preventDefault();setSaving(true);setError('');setNotice('')
+  try{
+   if(!supplierId)throw new Error('Sélectionnez un fournisseur.')
+   if(!locationId)throw new Error('Sélectionnez un emplacement de réception.')
+   const clean=draftLines.filter(x=>x.variant_id&&Number(x.quantity)>0)
+   if(!clean.length)throw new Error('Ajoutez au moins un article.')
+   const orderNumber='ACH-'+new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)+'-'+Math.random().toString(36).slice(2,5).toUpperCase()
+   const total=clean.reduce((a,x)=>a+Number(x.quantity)*Number(x.unit_cost)-Number(x.discount||0),0)
+   const {data:order,error:e}=await supabase.from('purchase_orders').insert({store_id:storeId,supplier_id:supplierId,order_number:orderNumber,status:'draft',total:Math.max(0,total),created_by:userId,order_date:orderDate,expected_date:expectedDate||null,currency,notes,destination_location_id:locationId}).select('id').single()
+   if(e)throw e
+   const payload=clean.map(x=>({store_id:storeId,purchase_order_id:order.id,variant_id:x.variant_id,quantity_ordered:Number(x.quantity),quantity_received:0,unit_cost:Number(x.unit_cost),discount_amount:Number(x.discount||0)}))
+   const {error:le}=await supabase.from('purchase_order_items').insert(payload)
+   if(le){await supabase.from('purchase_orders').delete().eq('id',order.id).eq('store_id',storeId);throw le}
+   setNotice('Bon d’achat créé en brouillon. Confirmez la commande pour pouvoir réceptionner le stock.')
+   setShowForm(false);setDraftLines([{variant_id:'',quantity:'1',unit_cost:'',discount:'0'}]);setNotes('');await load()
+  }catch(e){setError(e instanceof Error?e.message:'Création du bon impossible')}
+  finally{setSaving(false)}
+ }
+ async function setStatus(order:Order,status:string){
+  setSaving(true);setError('')
+  try{
+   const {error:e}=await supabase.from('purchase_orders').update({status,updated_at:new Date().toISOString()}).eq('id',order.id).eq('store_id',storeId)
+   if(e)throw e
+   setNotice(status==='ordered'?'Commande confirmée.':'Commande mise à jour.');await load()
+  }catch(e){setError(e instanceof Error?e.message:'Mise à jour impossible')}
+  finally{setSaving(false)}
+ }
+ async function openReceive(order:Order){
+  const {data,error:e}=await supabase.from('purchase_order_items').select('id,variant_id,quantity_ordered,quantity_received,unit_cost,discount_amount').eq('store_id',storeId).eq('purchase_order_id',order.id)
+  if(e){setError(e.message);return}
+  setLines(p=>({...p,[order.id]:(data||[]) as Line[]}));setReceiveQty(Object.fromEntries((data||[]).map(x=>[x.id,String(x.quantity_ordered-x.quantity_received)])))
+  setReceiving(order);setReceiveLocation(order.destination_location_id||locations[0]?.id||'')
+ }
+ async function confirmReceipt(){
+  if(!receiving||!receiveLocation)return
+  setSaving(true);setError('')
+  try{
+   const items=(lines[receiving.id]||[]).map(x=>({purchase_order_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0)})).filter(x=>x.quantity_received>0)
+   if(!items.length)throw new Error('Saisissez au moins une quantité reçue.')
+   const {data,error:e}=await supabase.rpc('confirm_purchase_receipt',{p_store_id:storeId,p_purchase_order_id:receiving.id,p_location_id:receiveLocation,p_items:items,p_idempotency_key:crypto.randomUUID(),p_notes:null})
+   if(e)throw e
+   setNotice('Réception enregistrée et stock mis à jour. Référence : '+(data?.receipt_number||'OK'));setReceiving(null);await load()
+  }catch(e){setError(e instanceof Error?e.message:'Réception impossible')}
+  finally{setSaving(false)}
+ }
+ async function printOrder(order:Order){
+  const {data,error:e}=await supabase.from('purchase_order_items').select('id,variant_id,quantity_ordered,quantity_received,unit_cost,discount_amount,variant:product_variants(sku,size,color,product:products(name))').eq('store_id',storeId).eq('purchase_order_id',order.id)
+  if(e){setError(e.message);return}
+  const rows=(data||[]).map((x:any)=>{const v=x.variant||{};const p=Array.isArray(v.product)?v.product[0]:v.product;return '<tr><td>'+escapePrintHtml(p?.name||'Article')+'</td><td>'+escapePrintHtml(v.sku||'')+'</td><td>'+escapePrintHtml([v.size,v.color].filter(Boolean).join(' / '))+'</td><td>'+x.quantity_ordered+'</td><td>'+money(Number(x.unit_cost),currency)+'</td><td>'+money(Number(x.quantity_ordered)*Number(x.unit_cost)-Number(x.discount_amount||0),currency)+'</td></tr>'}).join('')
+  openPrintPreview({storeName,title:'Bon de commande fournisseur',subtitle:order.order_number+' · '+supplierName(order.supplier_id),format:'a4',content:'<p>Date : '+escapePrintHtml(order.order_date)+' · Livraison prévue : '+escapePrintHtml(order.expected_date||'—')+'</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Coût unitaire</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><h2>Total : '+money(Number(order.total),currency)+'</h2><p>'+escapePrintHtml(order.notes||'')+'</p><p>Signature fournisseur : ____________________ &nbsp; Réception : ____________________</p>'})
+ }
+ return <section className="panel purchases-module">
+  <div className="panel-title"><ClipboardList size={22}/><div><h2>Gestion des achats</h2><p>Commandes fournisseurs, réceptions et entrées de stock · {storeName}</p></div><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualiser</button><button className="primary-button" onClick={()=>setShowForm(v=>!v)}><Plus size={16}/> Nouveau bon</button></div>
+  {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
+  <div className="purchase-kpis"><div><small>Bons de commande</small><strong>{orders.length}</strong></div><div><small>En attente</small><strong>{orders.filter(x=>['draft','ordered','part_received'].includes(x.status)).length}</strong></div><div><small>Montant total</small><strong>{money(orders.reduce((a,x)=>a+Number(x.total),0),currency)}</strong></div></div>
+  {showForm&&<form className="purchase-form" onSubmit={saveOrder}>
+   <div className="panel-heading"><h3>Nouveau bon de commande</h3><button type="button" className="icon-button" onClick={()=>setShowForm(false)}><X size={16}/></button></div>
+   <div className="purchase-grid">
+    <label className="field">Fournisseur<select required value={supplierId} onChange={e=>setSupplierId(e.target.value)}><option value="">Choisir</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+    <label className="field">Date commande<input type="date" value={orderDate} onChange={e=>setOrderDate(e.target.value)} required/></label>
+    <label className="field">Livraison prévue<input type="date" value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></label>
+    <label className="field">Emplacement réception<select value={locationId} onChange={e=>setLocationId(e.target.value)} required><option value="">Choisir</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+   </div>
+   <div className="purchase-supplier-add"><input placeholder="Nouveau fournisseur — nom" value={newSupplier.name} onChange={e=>setNewSupplier(p=>({...p,name:e.target.value}))}/><input placeholder="Téléphone" value={newSupplier.phone} onChange={e=>setNewSupplier(p=>({...p,phone:e.target.value}))}/><input placeholder="E-mail" value={newSupplier.email} onChange={e=>setNewSupplier(p=>({...p,email:e.target.value}))}/><button type="button" className="secondary-button" disabled={saving||!newSupplier.name.trim()} onClick={()=>void addSupplier()}><Plus size={15}/> Ajouter fournisseur</button></div>
+   <h3>Articles commandés</h3>
+   {draftLines.map((line,i)=><div className="purchase-line" key={i}><select required value={line.variant_id} onChange={e=>setDraftLines(p=>p.map((x,j)=>j===i?{...x,variant_id:e.target.value,unit_cost:String(variants.find(v=>v.id===e.target.value)?.purchase_cost??0)}:x))}><option value="">Article / variante</option>{variants.map(v=><option key={v.id} value={v.id}>{v.product?.name||'Article'} · {v.sku} · {[v.size,v.color].filter(Boolean).join('/')}</option>)}</select><input type="number" min="1" step="1" aria-label="Quantité" value={line.quantity} onChange={e=>setDraftLines(p=>p.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))}/><input type="number" min="0" step=".01" aria-label="Coût unitaire" placeholder="Coût unitaire" value={line.unit_cost} onChange={e=>setDraftLines(p=>p.map((x,j)=>j===i?{...x,unit_cost:e.target.value}:x))}/><input type="number" min="0" step=".01" aria-label="Remise" placeholder="Remise" value={line.discount} onChange={e=>setDraftLines(p=>p.map((x,j)=>j===i?{...x,discount:e.target.value}:x))}/><button type="button" className="icon-button" onClick={()=>setDraftLines(p=>p.filter((_,j)=>j!==i))} disabled={draftLines.length===1}><X size={15}/></button></div>)}
+   <button type="button" className="secondary-button" onClick={()=>setDraftLines(p=>[...p,{variant_id:'',quantity:'1',unit_cost:'',discount:'0'}])}><Plus size={15}/> Ajouter une ligne</button>
+   <label className="field">Notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={2}/></label>
+   <div className="purchase-form-footer"><strong>Total estimé : {money(totals,currency)}</strong><button className="primary-button" disabled={saving}>{saving?'Enregistrement…':'Enregistrer brouillon'}</button></div>
+  </form>}
+  <div className="purchase-toolbar"><label><Search size={16}/><input placeholder="Rechercher bon, fournisseur, statut…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
+  <div className="table-wrap"><table className="data-table"><thead><tr><th>Bon</th><th>Fournisseur</th><th>Date</th><th>Livraison prévue</th><th>Statut</th><th>Total</th><th>Actions</th></tr></thead><tbody>
+   {visible.map(o=><tr key={o.id}><td><strong>{o.order_number}</strong></td><td>{supplierName(o.supplier_id)}</td><td>{o.order_date}</td><td>{o.expected_date||'—'}</td><td><span className={'purchase-status '+o.status}>{o.status}</span></td><td>{money(Number(o.total),currency)}</td><td className="purchase-actions"><button className="icon-button" title="Aperçu / Imprimer" onClick={()=>void printOrder(o)}><Printer size={15}/></button>{o.status==='draft'&&<button className="secondary-button" onClick={()=>void setStatus(o,'ordered')} disabled={saving}>Confirmer</button>}{['ordered','part_received'].includes(o.status)&&<button className="secondary-button" onClick={()=>void openReceive(o)}><PackageCheck size={15}/> Réception</button>}</td></tr>)}
+   {!visible.length&&<tr><td colSpan={7} className="empty-state">Aucun bon de commande trouvé.</td></tr>}
+  </tbody></table></div>
+  {receiving&&<div className="purchase-modal-backdrop"><div className="purchase-modal"><div className="panel-heading"><div><h3>Réception marchandises</h3><p>{receiving.order_number} · {supplierName(receiving.supplier_id)}</p></div><button className="icon-button" onClick={()=>setReceiving(null)}><X size={16}/></button></div><label className="field">Destination<select value={receiveLocation} onChange={e=>setReceiveLocation(e.target.value)}>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>{(lines[receiving.id]||[]).map(x=><div className="purchase-receive-line" key={x.id}><span>{variants.find(v=>v.id===x.variant_id)?.sku||x.variant_id.slice(0,8)}<small>Commandé {x.quantity_ordered} · Reçu {x.quantity_received} · Reste {x.quantity_ordered-x.quantity_received}</small></span><input type="number" min="0" max={x.quantity_ordered-x.quantity_received} value={receiveQty[x.id]||'0'} onChange={e=>setReceiveQty(p=>({...p,[x.id]:e.target.value}))}/></div>)}<button className="primary-button" disabled={saving} onClick={()=>void confirmReceipt()}><Truck size={16}/> Confirmer la réception</button></div></div>}
+ </section>
+}
