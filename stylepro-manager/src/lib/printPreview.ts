@@ -35,11 +35,11 @@ export function openPrintPreview({
 
   const effectiveFormat: PrintPageFormat = format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
   const page = effectiveFormat === 'a4-landscape' ? 'A4 landscape' : effectiveFormat === 'a4' ? 'A4 portrait' : 'auto'
-  const sheetWidth = effectiveFormat === 'auto' ? '100%' : effectiveFormat === 'thermal' ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
+  const isThermal = effectiveFormat === 'thermal'
+  const sheetWidth = effectiveFormat === 'auto' ? '100%' : isThermal ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
   const previewWidth = effectiveFormat === 'auto' ? 'min(100%, 1000px)' : `min(${sheetWidth},calc(100% - 32px))`
   const previewMinHeight = isThermal ? '0' : effectiveFormat === 'auto' ? 'auto' : effectiveFormat === 'a4-landscape' ? '210mm' : '297mm'
-  const pageMargin = effectiveFormat === 'thermal' ? '3mm' : '12mm'
-  const isThermal = effectiveFormat === 'thermal'
+  const pageMargin = isThermal ? '3mm' : '12mm'
   const pageLabel = isThermal ? 'APERÇU THERMIQUE · 80 MM' : effectiveFormat === 'a4-landscape' ? 'APERÇU A4 · PAYSAGE' : effectiveFormat === 'a4' ? 'APERÇU A4 · PORTRAIT' : 'APERÇU · FORMAT PILOTÉ PAR L’IMPRIMANTE'
 
   popup.document.open()
