@@ -2657,7 +2657,7 @@ body {
 }
 
 /* STYLEPRO THERMAL RECEIPT 80MM — explicit 80 mm selection only */
-@page invoiceA4 {
+@page invoiceSystem { size: auto; margin: 12mm; }\n\n.invoice-preview-overlay.print-system { page: invoiceSystem; }\n\n@page invoiceA4 {
   size: A4 portrait;
   margin: 12mm;
 }
