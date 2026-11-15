@@ -45,8 +45,8 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
  const completed=sales.filter(s=>['completed','paid','closed'].includes(s.status))
  const revenue=completed.reduce((a,s)=>a+Number(s.total||0),0)
  const expensesTotal=expenses.reduce((a,e)=>a+Number(e.amount||0),0)
- const cashPaid=payments.filter(p=>p.status==='completed'&&['cash','mixed'].includes(p.method)).reduce((a,p)=>a+Number(p.amount||0),0)
- const bankPaid=payments.filter(p=>p.status==='completed'&&!['cash','mixed'].includes(p.method)).reduce((a,p)=>a+Number(p.amount||0),0)
+ const cashPaid=payments.filter(p=>p.status==='received'&&['cash','mixed'].includes(p.method)).reduce((a,p)=>a+Number(p.amount||0),0)
+ const bankPaid=payments.filter(p=>p.status==='received'&&!['cash','mixed'].includes(p.method)).reduce((a,p)=>a+Number(p.amount||0),0)
  const openPurchases=purchases.reduce((a,p)=>a+Number(p.total||0),0)
  const estimatedResult=revenue-expensesTotal
  const expenseByType=useMemo(()=>Object.entries(expenses.reduce<Record<string,number>>((a,e)=>{a[e.expense_type]=(a[e.expense_type]||0)+Number(e.amount||0);return a},{})).sort((a,b)=>b[1]-a[1]),[expenses])
