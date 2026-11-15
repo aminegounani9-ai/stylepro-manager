@@ -18,6 +18,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
  const [locations,setLocations]=useState<Location[]>([])
  const [variants,setVariants]=useState<Variant[]>([])
  const [orders,setOrders]=useState<Order[]>([])
+ const [currentDate]=useState(today)
  const [lines,setLines]=useState<Record<string,Line[]>>({})
  const [loading,setLoading]=useState(false)
  const [saving,setSaving]=useState(false)
@@ -63,7 +64,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
  useEffect(()=>{const timer=window.setTimeout(()=>{void load()},0);return()=>window.clearTimeout(timer)},[load])
 
  const totals=useMemo(()=>draftLines.reduce((a,x)=>a+Math.max(0,Number(x.quantity)||0)*Math.max(0,Number(x.unit_cost)||0)-Math.max(0,Number(x.discount)||0),0),[draftLines])
- const visible=orders.filter(o=>{const matches=[o.order_number,o.status,o.supplier_invoice_number||'',suppliers.find(s=>s.id===o.supplier_id)?.name||''].join(' ').toLowerCase().includes(search.toLowerCase());const late=['ordered','part_received'].includes(o.status)&&!!o.expected_date&&o.expected_date<today();const statusMatches=statusFilter==='all'||(statusFilter==='late'?late:statusFilter==='open'?['draft','ordered','part_received'].includes(o.status):o.status===statusFilter);return matches&&statusMatches})
+ const visible=orders.filter(o=>{const matches=[o.order_number,o.status,o.supplier_invoice_number||'',suppliers.find(s=>s.id===o.supplier_id)?.name||''].join(' ').toLowerCase().includes(search.toLowerCase());const late=['ordered','part_received'].includes(o.status)&&!!o.expected_date&&o.expected_date<currentDate;const statusMatches=statusFilter==='all'||(statusFilter==='late'?late:statusFilter==='open'?['draft','ordered','part_received'].includes(o.status):o.status===statusFilter);return matches&&statusMatches})
  const supplierName=(id:string|null)=>suppliers.find(s=>s.id===id)?.name||'Fournisseur non renseigné'
 
  async function addSupplier(){
