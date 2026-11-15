@@ -34,10 +34,11 @@ export function openPrintPreview({
   if (!popup) return false
 
   const effectiveFormat: PrintPageFormat = format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
-  const page = effectiveFormat === 'auto' ? 'auto' : effectiveFormat === 'thermal' ? '80mm auto' : effectiveFormat === 'a4-landscape' ? 'A4 landscape' : 'A4 portrait'
-  const sheetWidth = effectiveFormat === 'auto' ? '210mm' : effectiveFormat === 'thermal' ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
+  const page = effectiveFormat === 'a4-landscape' ? 'A4 landscape' : effectiveFormat === 'a4' ? 'A4 portrait' : 'auto'
+  const sheetWidth = effectiveFormat === 'thermal' ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
   const pageMargin = effectiveFormat === 'thermal' ? '3mm' : '12mm'
   const isThermal = effectiveFormat === 'thermal'
+  const pageLabel = isThermal ? 'APERÇU THERMIQUE · 80 MM' : effectiveFormat === 'a4-landscape' ? 'APERÇU A4 · PAYSAGE' : effectiveFormat === 'a4' ? 'APERÇU A4 · PORTRAIT' : 'APERÇU · FORMAT PILOTÉ PAR L’IMPRIMANTE'
 
   popup.document.open()
   popup.document.write(`<!doctype html>
@@ -54,7 +55,7 @@ export function openPrintPreview({
   .preview-actions{display:flex;gap:8px;flex-wrap:wrap}
   .preview-actions button{border:1px solid #ffffff55;border-radius:8px;padding:9px 13px;background:#ffffff16;color:#fff;font-weight:700;cursor:pointer}
   .preview-actions .primary{background:#b58b54;border-color:#b58b54;color:#172233}
-  .preview-sheet{width:min(${sheetWidth},calc(100% - 32px));min-height:${isThermal ? 'auto' : format === 'a4-landscape' ? '210mm' : '297mm'};margin:24px auto;padding:${pageMargin};background:#fff;box-shadow:0 8px 32px #17223320}
+  .preview-sheet{box-sizing:border-box;width:min(${sheetWidth},calc(100% - 32px));min-height:${isThermal ? '0' : effectiveFormat === 'a4-landscape' ? '210mm' : '297mm'};margin:24px auto;padding:${pageMargin};background:#fff;box-shadow:0 8px 32px #17223320;overflow-wrap:anywhere}
   .document-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:18px;border-bottom:2px solid #b58b54}
   .document-store{font-size:${isThermal ? '12px' : '17px'};font-weight:800;color:#24354b}
   .document-title{margin:5px 0 4px;font-size:${isThermal ? '13px' : '22px'};letter-spacing:.3px;color:#24354b}
@@ -71,11 +72,11 @@ export function openPrintPreview({
   .document-content .summary-card strong{display:block;margin-top:5px;font-size:14px;color:#24354b}
   .document-footer{margin-top:22px;padding-top:9px;border-top:1px solid #d8dce2;color:#687383;font-size:9px;display:flex;justify-content:space-between;gap:10px}
   ${isThermal ? '.preview-sheet{padding:3mm}.document-brand{margin-bottom:8px;padding-bottom:6px}.document-content table{font-size:7px}.document-content th,.document-content td{padding:3px 2px}.document-content .summary-grid{grid-template-columns:1fr}.document-content .summary-card{padding:5px}.document-content .summary-card strong{font-size:10px}' : ''}
-  @page{size:${page};margin:${pageMargin}}
+  @page{${page === 'auto' ? '' : `size:${page};`}margin:${pageMargin}}
   @media print{
     html,body{background:#fff!important}
     .preview-toolbar{display:none!important}
-    .preview-sheet{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
+    .preview-sheet{width:${isThermal ? '74mm' : 'auto'};max-width:100%;min-height:0;margin:0;padding:${isThermal ? '0' : '0'};box-shadow:none}
     .document-content{print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .document-content thead{display:table-header-group}
     .document-content tr{break-inside:avoid;page-break-inside:avoid}
@@ -83,13 +84,13 @@ export function openPrintPreview({
   }
   @media(max-width:700px){
     .preview-toolbar{align-items:flex-start;flex-direction:column}
-    .preview-sheet{width:min(${sheetWidth},calc(100% - 16px));margin:8px auto;padding:12px;overflow-wrap:anywhere}
+    .preview-sheet{width:min(${sheetWidth},calc(100% - 16px));margin:8px auto;padding:${isThermal ? '3mm' : '12px'};overflow-wrap:anywhere}
   }
 </style>
 </head>
 <body>
   <div class="preview-toolbar">
-    <strong>Aperçu du document · ${escapePrintHtml(title)}</strong>
+    <strong>${pageLabel} · ${escapePrintHtml(title)}</strong>
     <div class="preview-actions">
       <button class="primary" id="print-document" type="button">Imprimer / Enregistrer en PDF</button>
       <button id="close-preview" type="button">Fermer</button>
