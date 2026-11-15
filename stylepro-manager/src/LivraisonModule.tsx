@@ -51,7 +51,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   const [selected, setSelected] = useState<Delivery | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [detailLoading, setDetailLoading] = useState(false)
-  const [deliveryPrintFormat, setDeliveryPrintFormat] = useState<'a4' | 'thermal'>('a4')
+  const [deliveryPrintFormat, setDeliveryPrintFormat] = useState<'system' | 'thermal'>('system')
   const [showReturn, setShowReturn] = useState(false)
   const [showDispatchConfirm, setShowDispatchConfirm] = useState(false)
   const [dispatchSources, setDispatchSources] = useState<Record<string, string>>({})
@@ -408,7 +408,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     <h2 style="text-align:right">Total du bon : ${escapePrintHtml(money(total))}</h2>
     ${selected.notes ? `<p><strong>Observations :</strong> ${escapePrintHtml(selected.notes)}</p>` : ''}
     <p style="margin-top:28px"><strong>Signature du destinataire :</strong> ____________________________________</p>`
-    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: deliveryPrintFormat === 'thermal' ? 'thermal' : 'a4' })
+    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: deliveryPrintFormat === 'thermal' ? 'thermal' : 'auto' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon.')
   }
 
@@ -486,8 +486,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       </>}
       <div className="livraison-modal-footer">
         <label className="livraison-print-format">Format d'impression
-          <select value={deliveryPrintFormat} onChange={e => setDeliveryPrintFormat(e.target.value as 'a4' | 'thermal')}>
-            <option value="a4">A4 — feuille classique</option>
+          <select value={deliveryPrintFormat} onChange={e => setDeliveryPrintFormat(e.target.value as 'system' | 'thermal')}>
+            <option value="system">Selon l’imprimante</option>
             <option value="thermal">Ticket thermique — 80 mm</option>
           </select>
         </label>
