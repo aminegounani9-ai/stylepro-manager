@@ -7759,3 +7759,124 @@ body { min-height: 100svh; }
     word-break: break-word !important;
   }
 }
+
+
+/* A4 sales invoice: dedicated page sizing and readable professional layout. */
+.invoice-preview-overlay.print-a4 .invoice-preview-dialog {
+  width: min(900px, 100%);
+}
+.invoice-preview-overlay.print-a4 .receipt-print-area {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 28px;
+  font-size: 11px;
+}
+.invoice-preview-overlay.print-a4 .receipt-header {
+  margin-bottom: 18px;
+}
+.invoice-preview-overlay.print-a4 .receipt-header h1 {
+  font-size: 23px;
+}
+.invoice-preview-overlay.print-a4 .receipt-header h2 {
+  margin: 12px 0 7px;
+  font-size: 16px;
+}
+.invoice-preview-overlay.print-a4 .receipt-header p {
+  margin: 4px 0;
+  font-size: 10px;
+}
+.invoice-preview-overlay.print-a4 .receipt-items-table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 10px;
+}
+.invoice-preview-overlay.print-a4 .receipt-items-table th,
+.invoice-preview-overlay.print-a4 .receipt-items-table td {
+  padding: 7px 6px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.invoice-preview-overlay.print-a4 .receipt-items-table th:nth-child(1) { width: 38%; }
+.invoice-preview-overlay.print-a4 .receipt-items-table th:nth-child(2) { width: 8%; }
+.invoice-preview-overlay.print-a4 .receipt-items-table th:nth-child(3) { width: 18%; }
+.invoice-preview-overlay.print-a4 .receipt-items-table th:nth-child(4) { width: 14%; }
+.invoice-preview-overlay.print-a4 .receipt-items-table th:nth-child(5) { width: 22%; }
+.invoice-preview-overlay.print-a4 .receipt-financial-summary {
+  width: min(390px, 100%);
+  margin-top: 18px;
+  font-size: 11px;
+}
+.invoice-preview-overlay.print-a4 .receipt-total {
+  font-size: 16px;
+  padding: 9px 0;
+}
+.invoice-preview-overlay.print-a4 .receipt-footer {
+  margin-top: 22px;
+  font-size: 10px;
+}
+@media print {
+  @page invoiceA4 {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  .invoice-preview-overlay.print-a4 {
+    page: invoiceA4 !important;
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .invoice-preview-overlay.print-a4 .invoice-preview-dialog {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-print-area {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 10px !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-header { margin-bottom: 14px !important; }
+  .invoice-preview-overlay.print-a4 .receipt-header h1 { font-size: 21px !important; }
+  .invoice-preview-overlay.print-a4 .receipt-header h2 { font-size: 14px !important; }
+  .invoice-preview-overlay.print-a4 .receipt-items-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    font-size: 9px !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-items-table th,
+  .invoice-preview-overlay.print-a4 .receipt-items-table td {
+    padding: 6px 5px !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-financial-summary {
+    width: 92mm !important;
+    max-width: 100% !important;
+    margin: 16px 0 0 auto !important;
+    font-size: 10px !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-total {
+    font-size: 14px !important;
+    padding: 8px 0 !important;
+  }
+  .invoice-preview-overlay.print-a4 .receipt-footer {
+    margin-top: 20px !important;
+    font-size: 9px !important;
+  }
+}
