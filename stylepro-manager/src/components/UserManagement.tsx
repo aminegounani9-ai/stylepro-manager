@@ -4,7 +4,7 @@ import { UserPlus, RefreshCw, ShieldCheck, UserRound, UserX, UserCheck, Save, Ch
 import { supabase } from '../lib/supabase'
 
 type Role = 'admin' | 'manager' | 'cashier' | 'stock_manager'
-type ModuleKey = 'dashboard' | 'catalogue' | 'sales' | 'web_orders' | 'stock' | 'returns' | 'clients' | 'expenses' | 'atelier' | 'deliveries' | 'promotions' | 'labels' | 'users' | 'settings'
+type ModuleKey = 'dashboard' | 'catalogue' | 'sales' | 'web_orders' | 'stock' | 'returns' | 'clients' | 'expenses' | 'atelier' | 'deliveries' | 'promotions' | 'labels' | 'purchases' | 'users' | 'settings'
 type Permission = { module_key: ModuleKey; can_view: boolean; can_add: boolean; can_edit: boolean; can_delete: boolean }
 type Member = { user_id: string; role: Role; created_at: string; full_name: string; email: string; is_active: boolean; permissions: Permission[] }
 type StoreOption = { id: string; name: string; currency: string }
