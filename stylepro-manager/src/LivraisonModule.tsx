@@ -17,6 +17,7 @@ type ReturnRecord = { id: string; return_number: number | string; delivery_id: s
 type DraftLine = { key: string; variant_id: string; quantity: string; unit_price: string; location_id: string }
 type ReturnLine = { delivery_item_id: string; quantity: string; condition: 'new' | 'damaged' | 'defective'; location_id: string; storage_position_id: string }
 type Props = { storeId: string; userId: string; storeName?: string }
+type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 
 const BOUTIQUE = '5f2ccda1-58c1-4282-997b-309698834ad7'
 const RESERVE = 'd67f391c-a873-4b56-a8db-0e709117eae6'
@@ -46,6 +47,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   const [recipientPhone, setRecipientPhone] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [address, setAddress] = useState('')
+  const [shippingRates, setShippingRates] = useState<ShippingRate[]>([])
+  const [selectedWilaya, setSelectedWilaya] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([{ key: 'line-1', variant_id: '', quantity: '1', unit_price: '', location_id: BOUTIQUE }])
   const [selected, setSelected] = useState<Delivery | null>(null)
@@ -119,6 +122,19 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   }, [storeId])
 
   useEffect(() => {
+    let active = true
+    const loadShippingRates = async () => {
+      const { data, error: ratesError } = await supabase.from('store_shipping_rates').select('wilaya_code,wilaya_name,delivery_price').eq('store_id', storeId).eq('is_active', true).order('wilaya_code')
+      if (!active) return
+      if (ratesError) setError(ratesError.message)
+      else setShippingRates((data ?? []) as ShippingRate[])
+    }
+    if (storeId) void loadShippingRates()
+    return () => { active = false }
+  }, [storeId])
+
+  // Keep the delivery detail dialog usable on touch devices without scrolling the page behind it.
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Load deliveries for the selected store.
     void loadData()
   }, [loadData])
@@ -161,7 +177,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   }
 
   function resetForm() {
-    setRecipientName(''); setRecipientPhone(''); setCustomerId(''); setAddress(''); setNotes('')
+    setRecipientName(''); setRecipientPhone(''); setCustomerId(''); setAddress(''); setNotes(''); setSelectedWilaya('')
     setLines([{ key: 'line-' + Date.now(), variant_id: '', quantity: '1', unit_price: '', location_id: BOUTIQUE }])
   }
 
@@ -194,7 +210,9 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       const { data: delivery, error: deliveryError } = await supabase.from('deliveries').insert({
         store_id: storeId, created_by: userId, customer_id: customerId || null,
         recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() || null,
-        delivery_address: address.trim() || null, notes: notes.trim() || null, status: 'draft',
+        delivery_address: address.trim() || null,
+        notes: [notes.trim(), (() => { const rate = shippingRates.find(item => item.wilaya_code === selectedWilaya); return rate ? `Livraison: ${rate.wilaya_code} - ${rate.wilaya_name} | Tarif: ${Number(rate.delivery_price)} DZD` : '' })()].filter(Boolean).join(' · ') || null,
+        status: 'draft',
       }).select('id').single()
       if (deliveryError) throw deliveryError
       if (!delivery?.id) throw new Error('Le brouillon a été créé sans identifiant retourné.')
@@ -437,6 +455,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
           <label>Destinataire *<input required value={recipientName} onChange={e => setRecipientName(e.target.value)} placeholder="Nom du destinataire" /></label>
           <label>Client enregistré<select value={customerId} onChange={e => { setCustomerId(e.target.value); const c = customers.find(x => x.id === e.target.value); if (c) { setRecipientName(c.full_name); setRecipientPhone(c.phone || '') } }}><option value="">Saisie libre</option>{customers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></label>
           <label>Téléphone<input value={recipientPhone} onChange={e => setRecipientPhone(e.target.value)} placeholder="05 / 06 / 07…" /></label>
+          <label>Wilaya de livraison<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)}><option value="">Choisir une wilaya</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>
+          {selectedWilaya && (() => { const rate = shippingRates.find(item => item.wilaya_code === selectedWilaya); return rate ? <div className="livraison-hint">Frais de livraison : <strong>{money(Number(rate.delivery_price))}</strong></div> : null })()}
           <label className="full">Adresse de livraison<input value={address} onChange={e => setAddress(e.target.value)} placeholder="Adresse complète" /></label>
           <label className="full">Notes<textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></label>
         </div>
