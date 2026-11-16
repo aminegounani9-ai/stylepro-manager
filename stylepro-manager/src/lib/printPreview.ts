@@ -6,6 +6,7 @@ type PrintPreviewOptions = {
   subtitle?: string
   content: string
   format?: PrintPageFormat
+  popup?: Window | null
 }
 
 export function escapePrintHtml(value: unknown): string {
@@ -29,9 +30,10 @@ export function openPrintPreview({
   subtitle = '',
   content,
   format = 'auto',
+  popup: suppliedPopup,
 }: PrintPreviewOptions): boolean {
-  const popup = window.open('', '_blank')
-  if (!popup) return false
+  const popup = suppliedPopup === undefined ? window.open('', '_blank') : suppliedPopup
+  if (!popup || popup.closed) return false
 
   const effectiveFormat: PrintPageFormat = format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
   const page = effectiveFormat === 'a4-landscape' ? 'A4 landscape' : effectiveFormat === 'a4' ? 'A4 portrait' : 'auto'
