@@ -59,7 +59,7 @@ begin
   on conflict (store_id, wilaya_code) do nothing;
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.seed_store_shipping_rates() from public, anon, authenticated;
 
