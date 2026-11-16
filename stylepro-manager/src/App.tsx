@@ -76,6 +76,7 @@ import SyncStatus from './components/SyncStatus'
 import AtelierModule from './AtelierModule'
 import LivraisonModule from './LivraisonModule'
 import UserManagement from './components/UserManagement'
+import StorePrintSettings from './StorePrintSettings'
 import OperationsReports from './OperationsReports'
 import ExpensesModule from './ExpensesModule'
 import FinancialDashboard from './FinancialDashboard'
@@ -1089,6 +1090,10 @@ export default function App() {
   const [storeName, setStoreName] = useState('')
   const [stores, setStores] = useState<StoreRow[]>([])
   const [storeId, setStoreId] = useState('')
+  useEffect(() => {
+    if (storeId) localStorage.setItem('stylepro-active-store-id', storeId)
+    else localStorage.removeItem('stylepro-active-store-id')
+  }, [storeId])
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentView, setCurrentView] = useState<
   | 'dashboard'
@@ -6577,6 +6582,8 @@ const loadPromotions = useCallback(async () => {
                   </div>
                   <div className="secure-label"><ShieldCheck size={17} /> Compte sécurisé</div>
                 </div>
+
+                <StorePrintSettings key={storeId} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Boutique'} canEdit={currentRole === 'admin' || currentRole === 'manager' || isGlobalAdmin} />
 
                 <section className="panel appearance-panel">
                   <div className="panel-title">
