@@ -7,6 +7,7 @@ type Variant = { id: string; sku: string; size: string | null; color: string | n
 type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; category: string | null; brand: string | null; variants: Variant[] }
 type StorefrontData = { store: { id: string; name: string; currency: string }; products: Product[] }
 type CartLine = { variant: Variant; product: Product; quantity: number }
+type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 
 export default function Storefront() {
   const storeId = window.location.pathname.split('/').filter(Boolean)[1] || ''
@@ -20,6 +21,8 @@ export default function Storefront() {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [shippingRates, setShippingRates] = useState<ShippingRate[]>([])
+  const [selectedWilaya, setSelectedWilaya] = useState('')
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -36,6 +39,14 @@ export default function Storefront() {
         if (rpcError) throw rpcError
         if (!result?.store) throw new Error('Cette boutique est introuvable ou indisponible.')
         setData(result as StorefrontData)
+        const { data: rates, error: ratesError } = await supabase
+          .from('store_shipping_rates')
+          .select('wilaya_code,wilaya_name,delivery_price')
+          .eq('store_id', storeId)
+          .eq('is_active', true)
+          .order('wilaya_code')
+        if (ratesError) throw ratesError
+        setShippingRates((rates ?? []) as ShippingRate[])
       } catch (reason: unknown) {
         if (alive) setError(reason instanceof Error ? reason.message : 'Impossible de charger la boutique.')
       } finally {
@@ -53,6 +64,9 @@ export default function Storefront() {
   ), [data, category, search])
   const total = cart.reduce((sum, line) => sum + Number(line.variant.sale_price) * line.quantity, 0)
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0)
+  const selectedRate = shippingRates.find(rate => rate.wilaya_code === selectedWilaya)
+  const shippingPrice = Number(selectedRate?.delivery_price ?? 0)
+  const orderTotal = total + shippingPrice
 
   function add(product: Product, variant: Variant) {
     setCart(current => {
@@ -67,7 +81,7 @@ export default function Storefront() {
     setCart(current => current.map(line => line.variant.id === id ? { ...line, quantity: Math.max(0, Math.min(line.variant.available, line.quantity + delta)) } : line).filter(line => line.quantity > 0))
   }
   async function shareOrder() {
-    if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim() || cart.length === 0) {
+    if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim() || !selectedRate || cart.length === 0) {
       setNotice('Renseignez votre nom, téléphone, adresse et panier.')
       return
     }
@@ -76,7 +90,7 @@ export default function Storefront() {
       p_store_id: storeId,
       p_customer_name: customerName.trim(),
       p_customer_phone: customerPhone.trim(),
-      p_customer_note: null,
+      p_customer_note: `Livraison: ${selectedRate.wilaya_code} - ${selectedRate.wilaya_name} | Tarif: ${shippingPrice} ${data?.store.currency || 'DZD'}`,
       p_delivery_address: deliveryAddress.trim(),
       p_items: cart.map(line => ({ variant_id: line.variant.id, quantity: line.quantity })),
     })
@@ -114,6 +128,6 @@ export default function Storefront() {
     <section id="about" className="shop-about"><div><span className="shop-eyebrow">VOTRE BOUTIQUE EN LIGNE</span><h2>Un choix simple.<br/><em>Un style qui vous ressemble.</em></h2></div><p>Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.</p></section>
     <footer className="shop-footer"><a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={18}/></span><span>{data.store.name}<small>MERCI POUR VOTRE VISITE</small></span></a><span>© {new Date().getFullYear()} {data.store.name}. Tous droits réservés.</span><span>Powered by StylePro Manager</span></footer>
     {notice && <div className="shop-toast">{notice}</div>}
-    {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">VOTRE SÉLECTION</span><h2>Mon panier ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || 'Standard'} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>Votre nom<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Nom et prénom"/></label><label>Téléphone<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>Adresse de livraison<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Adresse complète, commune, wilaya…" autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>Total estimé</span><strong>{total.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()}>Envoyer ma demande <ArrowRight size={17}/></button><small>Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l'équipe.</small></div></> : <div className="shop-empty">Votre panier est vide.</div>}</aside></div>}
+    {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">VOTRE SÉLECTION</span><h2>Mon panier ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || 'Standard'} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>Votre nom<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Nom et prénom"/></label><label>Téléphone<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>Wilaya de livraison<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)} required><option value="">Choisir une wilaya</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>{selectedRate && <div className="shop-shipping-price"><span><Truck size={15}/> Livraison vers {selectedRate.wilaya_name}</span><strong>{shippingPrice.toLocaleString('fr-DZ')} {data.store.currency}</strong></div>}<label>Adresse de livraison<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Adresse complète, commune…" autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>Total avec livraison</span><strong>{orderTotal.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()}>Envoyer ma demande <ArrowRight size={17}/></button><small>Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l'équipe.</small></div></> : <div className="shop-empty">Votre panier est vide.</div>}</aside></div>}
   </div>
 }
