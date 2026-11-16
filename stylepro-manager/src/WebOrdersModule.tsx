@@ -34,7 +34,18 @@ export default function WebOrdersModule({storeId,storeName='StylePro Manager',on
   setCreating(order.id);setError('')
   const r=await supabase.rpc('create_delivery_from_web_order',{p_order_id:order.id})
   if(r.error){setError(r.error.message);setCreating('');return}
-  setOrders(v=>v.map(o=>o.id===order.id?{...o,status:'confirmed',delivery_id:r.data?.delivery_id||o.delivery_id}:o))
+  const deliveryId=r.data?.delivery_id as string|undefined
+  const rate=shippingInfo(order.customer_note)
+  if(deliveryId && rate){
+   const {data:delivery,error:readError}=await supabase.from('deliveries').select('notes').eq('store_id',storeId).eq('id',deliveryId).maybeSingle()
+   if(readError){setError('BL créé, mais lecture des frais de livraison impossible : '+readError.message);setCreating('');return}
+   const tariffNote=`Livraison: ${rate.code} - ${rate.wilaya} | Tarif: ${rate.price} ${rate.currency}`
+   if(!(delivery?.notes||'').includes(tariffNote)){
+    const {error:noteError}=await supabase.from('deliveries').update({notes:[delivery?.notes,tariffNote].filter(Boolean).join(' · ')}).eq('store_id',storeId).eq('id',deliveryId)
+    if(noteError){setError('BL créé, mais ajout du tarif au bon impossible : '+noteError.message);setCreating('');return}
+   }
+  }
+  setOrders(v=>v.map(o=>o.id===order.id?{...o,status:'confirmed',delivery_id:deliveryId||o.delivery_id}:o))
   setCreating('')
   onOpenDelivery()
  }
