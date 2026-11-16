@@ -30,7 +30,7 @@ create policy store_print_profiles_manager_write
 grant select, insert, update, delete on public.store_print_profiles to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('store-logos', 'store-logos', true, 1048576, array['image/png','image/jpeg','image/webp'])
+values ('store-logos', 'store-logos', true, 5242880, array['image/png','image/jpeg','image/webp'])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
