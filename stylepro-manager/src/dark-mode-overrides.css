@@ -29,3 +29,29 @@ html[dir="rtl"] .app :is(input,select,textarea) { text-align:right; }
 html[dir="rtl"] .app :is(.header-actions,.panel-title,.module-heading) { direction:rtl; }
 html[dir="rtl"] .app table { direction:rtl; }
 html[dir="rtl"] .app :is(.primary-button,.secondary-button,.text-button) { direction:rtl; }
+
+/* Concrete surface classes used by the current module implementations. */
+.app.dark :is(
+  .cash-register-session-banner,.cash-register-float-card,.cash-register-closed-banner,
+  .cash-register-summary,.cash-register-history,.expenses-hero,.expenses-stat,
+  .expenses-form,.financial-card,.purchase-kpis,.purchase-form,.purchase-history-row,
+  .stock-barcode-card,.stock-insights-row,.web-order-card,.livraison-card,
+  .livraison-kpi,.livraison-modal,.livraison-return-panel,.livraison-return-history
+) {
+  background:var(--surface,#141f31) !important;
+  color:var(--text,#f1f5fb) !important;
+  border-color:var(--border,#2b3950) !important;
+}
+.app.dark :is(.purchases-module,.stock-insights-module,.cash-register-panel,.expenses-page,.financial-page,.livraison-page,.web-orders-panel,.atelier-module) {
+  color:var(--text,#f1f5fb);
+}
+.app.dark :is(.cash-register-panel,.expenses-page,.financial-page,.purchases-module,.stock-insights-module,.web-orders-panel,.livraison-page,.atelier-module) :is(.cash-register-eyebrow,.expenses-kicker,.financial-kicker,.stock-eyebrow,.livraison-eyebrow,.atelier-eyebrow,.stock-helper,.financial-muted,.financial-footnote,.cash-register-footnote,.expenses-footnote,.atelier-footnote) {
+  color:var(--muted,#b0bdd0) !important;
+}
+.app.dark :is(.purchases-module,.stock-insights-module,.cash-register-panel,.expenses-page,.financial-page,.livraison-page,.web-orders-panel) table :is(th,td) {
+  color:var(--text,#f1f5fb);
+  border-color:var(--border,#2b3950);
+}
+.app.dark :is(.expenses-table,.livraison-table) thead th { background:#1b2940; color:#e7edf7; }
+.app.dark .livraison-modal-backdrop { background:rgba(0,0,0,.72); }
+.app.dark :is(.cash-register-alert,.expenses-note,.livraison-alert,.web-order-note) { color:var(--text,#f1f5fb); }
