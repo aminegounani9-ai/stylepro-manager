@@ -13,9 +13,6 @@ type Rate = {
 
 type Props = { storeId: string; canEdit: boolean; currency?: string }
 
-const money = (value: number, currency: string) =>
-  new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 2 }).format(value) + ' ' + currency
-
 export default function StoreShippingRates({ storeId, canEdit, currency = 'DZD' }: Props) {
   const [rates, setRates] = useState<Rate[]>([])
   const [draft, setDraft] = useState<Record<string, string>>({})
