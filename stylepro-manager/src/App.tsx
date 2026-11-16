@@ -1326,22 +1326,7 @@ export default function App() {
   const [customerSales, setCustomerSales] = useState<{customer_id: string; total: number; returned_total: number; created_at: string}[]>([])
   const [customerSalesLoading, setCustomerSalesLoading] = useState(false)
 
-  type ReceiptPreview = {
-    sale_number: number
-    created_at: string
-    total: number
-    currency: string
-    status: string
-    customer_name: string
-    customer_phone: string
-    subtotal: number
-    discount_total: number
-    payments: { method: string; amount: number; status: string }[]
-    items: { name: string; sku: string; size: string; color: string; quantity: number; unit_price: number; discount: number }[]
-  }
-  const [receiptPreview, setReceiptPreview] = useState<ReceiptPreview | null>(null)
   const [receiptLoading, setReceiptLoading] = useState(false)
-  const [invoicePrintFormat, setInvoicePrintFormat] = useState<'system' | 'a4' | 'thermal'>('a4')
 
   async function openInvoicePreview(saleId?: string, saleNumber?: number) {
     if (!storeId) return
@@ -1414,7 +1399,7 @@ export default function App() {
 
       const variantMap = new Map(variantRows.map(v => [v.id, v]))
       const productMap = new Map((products ?? []).map(p => [p.id, p]))
-      setReceiptPreview({
+      const receipt = {
         sale_number: Number(sale.sale_number),
         created_at: sale.created_at,
         total: Number(sale.total),
@@ -1442,7 +1427,46 @@ export default function App() {
             discount: Number(item.discount || 0),
           }
         })
+      }
+      const thermal = printSize === '80mm'
+      const rows = receipt.items.map(item => {
+        const details = [item.size, item.color].filter(Boolean).join(' / ')
+        const lineTotal = item.quantity * item.unit_price - item.discount
+        return thermal
+          ? `<tr><td><strong>${escapePrintHtml(item.name)}</strong><br><small>Réf. : ${escapePrintHtml(item.sku || '—')} · ${escapePrintHtml(details || 'Standard')}</small><br><small>PU : ${escapePrintHtml(item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))}${item.discount > 0 ? ' · Remise : ' + escapePrintHtml(item.discount.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2})) : ''}</small></td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">${escapePrintHtml(lineTotal.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))}</td></tr>`
+          : `<tr><td><strong>${escapePrintHtml(item.name)}</strong><br><small>${escapePrintHtml(item.sku || '—')} · ${escapePrintHtml(details || 'Standard')}</small></td><td>${item.quantity}</td><td>${escapePrintHtml(item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td><td>${escapePrintHtml(item.discount.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td><td>${escapePrintHtml(lineTotal.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td></tr>`
+      }).join('')
+      const table = thermal
+        ? `<table><thead><tr><th>Article</th><th>Qté</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`
+        : `<table><thead><tr><th>Article / variante</th><th>Qté</th><th>Prix unitaire</th><th>Remise</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`
+      const payments = receipt.payments.map(payment => {
+        const method = payment.method === 'cash' ? 'Espèces' : payment.method === 'card' ? 'Carte bancaire' : payment.method === 'transfer' ? 'Virement' : payment.method === 'mixed' ? 'Paiement mixte' : payment.method
+        return `<div class="summary-card"><span>${escapePrintHtml(method)}</span><strong>${escapePrintHtml(payment.amount.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</strong></div>`
+      }).join('')
+      const content = `<div class="summary-grid">
+        <div class="summary-card"><span>Facture de vente</span><strong>#${receipt.sale_number}</strong></div>
+        <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(receipt.status)}</strong></div>
+      </div>
+      <p><strong>Date :</strong> ${escapePrintHtml(new Date(receipt.created_at).toLocaleString('fr-DZ'))}</p>
+      <p><strong>Client :</strong> ${escapePrintHtml(receipt.customer_name)}${receipt.customer_phone ? ' · ' + escapePrintHtml(receipt.customer_phone) : ''}</p>
+      ${table}
+      <table><tbody>
+        <tr><td>Sous-total</td><td style="text-align:right;font-weight:700">${escapePrintHtml(receipt.subtotal.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td></tr>
+        <tr><td>Remises</td><td style="text-align:right;font-weight:700">- ${escapePrintHtml(receipt.discount_total.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td></tr>
+        <tr><td><strong>Net à payer</strong></td><td style="text-align:right;font-size:16px;font-weight:800">${escapePrintHtml(receipt.total.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</td></tr>
+      </tbody></table>
+      <h3>Règlement</h3>
+      ${payments ? '<div class="summary-grid">' + payments + '</div>' : '<p>Aucun détail de paiement disponible.</p>'}
+      <p style="text-align:center;margin-top:24px"><strong>Merci pour votre achat !</strong></p>
+      ${thermal ? '' : '<p style="margin-top:28px"><strong>Signature :</strong> ____________________________________</p>'}`
+      const opened = openPrintPreview({
+        title: 'Bon de vente',
+        storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager',
+        subtitle: `Facture #${receipt.sale_number} · ${new Date(receipt.created_at).toLocaleString('fr-DZ')} · ${receipt.currency}`,
+        content,
+        format: thermal ? 'thermal' : 'auto',
       })
+      if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon de vente.')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Impossible de charger la facture.')
     } finally {
@@ -5395,94 +5419,6 @@ const loadPromotions = useCallback(async () => {
                   )}
                   </>}
                 </section>
-                {receiptPreview && (
-                  <div className={`invoice-preview-overlay ${invoicePrintFormat === "thermal" ? "print-thermal" : invoicePrintFormat === "a4" ? "print-a4" : "print-system"}`}>
-                    <section className="invoice-preview-dialog">
-                      <div className="invoice-preview-actions no-print">
-                        <strong>Aperçu de la facture #{receiptPreview.sale_number}</strong>
-                        <div className="invoice-preview-actions-controls">
-                          <label className="invoice-format-control">
-                            Format d’impression
-                            <select value={invoicePrintFormat} onChange={e => setInvoicePrintFormat(e.target.value as "system" | "thermal")}>
-                              <option value="a4">Facture A4</option>
-                              <option value="system">Selon l’imprimante</option>
-                              <option value="thermal">Ticket thermique — 80 mm</option>
-                            </select>
-                          </label>
-                          <button type="button" className="primary-button" onClick={() => window.print()}>
-                            <Printer size={16} /> Imprimer cette facture
-                          </button>
-                          <button type="button" className="secondary-button" onClick={() => setReceiptPreview(null)}>
-                            Fermer
-                          </button>
-                        </div>
-                      </div>
-                      <article className="receipt-print-area">
-                        <header className="receipt-header">
-                          <h1>{stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}</h1>
-                          <p>Facture de vente</p>
-                          <h2>Facture N° {receiptPreview.sale_number}</h2>
-                          <p>Date : {new Date(receiptPreview.created_at).toLocaleString('fr-DZ')}</p>
-                          <p>Client : {receiptPreview.customer_name}{receiptPreview.customer_phone ? ` · ${receiptPreview.customer_phone}` : ''}</p>
-                          <p>Statut : {receiptPreview.status}</p>
-                        </header>
-                        <table className={`receipt-items-table ${invoicePrintFormat === "thermal" ? "receipt-items-table-thermal" : ""}`}>
-                          {invoicePrintFormat === "thermal" ? (
-                            <colgroup><col style={{width:'64%'}} /><col style={{width:'12%'}} /><col style={{width:'24%'}} /></colgroup>
-                          ) : null}
-                          <thead>
-                            {invoicePrintFormat === "thermal"
-                              ? <tr><th>Article</th><th>Qté</th><th>Total</th></tr>
-                              : <tr><th>Article</th><th>Qté</th><th>Prix unitaire</th><th>Remise</th><th>Total</th></tr>}
-                          </thead>
-                          <tbody>
-                            {receiptPreview.items.map((item, index) => (
-                              <tr key={`${item.sku}-${index}`}>
-                                <td>
-                                  <strong>{item.name}</strong>
-                                  {item.sku && <div className="receipt-item-reference">Réf. : {item.sku}</div>}
-                                  {(item.size || item.color) && <div>{[item.size, item.color].filter(Boolean).join(' / ')}</div>}
-                                  {invoicePrintFormat === "thermal" && (
-                                    <div className="receipt-thermal-details">
-                                      PU : {item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                                      {item.discount > 0 ? ` · Remise : ${item.discount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : ''}
-                                    </div>
-                                  )}
-                                </td>
-                                <td>{item.quantity}</td>
-                                {invoicePrintFormat !== "thermal" && <>
-                                  <td>{item.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                                  <td>{item.discount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                                </>}
-                                <td>{(item.quantity * item.unit_price - item.discount).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        <section className="receipt-financial-summary" aria-label="Récapitulatif financier">
-                          <div><span>Sous-total</span><strong>{receiptPreview.subtotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong></div>
-                          <div><span>Remises</span><strong>- {receiptPreview.discount_total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong></div>
-                          <div className="receipt-total">
-                            <span>Net à payer</span>
-                            <strong>{receiptPreview.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong>
-                          </div>
-                          <div className="receipt-payment-heading">Règlement</div>
-                          {receiptPreview.payments.length ? receiptPreview.payments.map((payment, index) => (
-                            <div key={`${payment.method}-${index}`}>
-                              <span>{payment.method === 'cash' ? 'Espèces' : payment.method === 'card' ? 'Carte bancaire' : payment.method === 'transfer' ? 'Virement' : payment.method === 'mixed' ? 'Paiement mixte' : payment.method}</span>
-                              <strong>{payment.amount.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {receiptPreview.currency}</strong>
-                            </div>
-                          )) : <p className="receipt-payment-missing">Aucun détail de paiement disponible pour cette facture.</p>}
-                        </section>
-                        <footer className="receipt-footer">
-                          <p>Merci pour votre achat !</p>
-                          <small>Document généré par StylePro Manager</small>
-                        </footer>
-                      </article>
-                    </section>
-                  </div>
-                )}
-
                 <div className="pos-scanner-tools">
   <label className="field">
     Scanner USB / recherche
