@@ -18,6 +18,7 @@ type DraftLine = { key: string; variant_id: string; quantity: string; unit_price
 type ReturnLine = { delivery_item_id: string; quantity: string; condition: 'new' | 'damaged' | 'defective'; location_id: string; storage_position_id: string }
 type Props = { storeId: string; userId: string; storeName?: string }
 type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
+type DeliveryItemSummary = { delivery_id: string; variant_id: string; quantity: number; unit_price: number }
 
 const BOUTIQUE = '5f2ccda1-58c1-4282-997b-309698834ad7'
 const RESERVE = 'd67f391c-a873-4b56-a8db-0e709117eae6'
@@ -29,6 +30,7 @@ const deliveryTariff = (notes: string | null) => { const match = notes?.match(/L
 
 export default function LivraisonModule({ storeId, userId, storeName = 'StylePro Manager' }: Props) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
+  const [deliveryItems, setDeliveryItems] = useState<DeliveryItemSummary[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [variants, setVariants] = useState<Variant[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -88,6 +90,9 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       const rows = results.map(result => result.data || [])
       await Promise.all(tables.map((table, index) => cache(table, rows[index] as Array<Record<string, unknown>>)))
       setDeliveries(rows[0] as Delivery[])
+      const { data: itemRows, error: itemRowsError } = await supabase.from('delivery_items').select('delivery_id,variant_id,quantity,unit_price').eq('store_id', storeId)
+      if (itemRowsError) throw itemRowsError
+      setDeliveryItems((itemRows ?? []) as DeliveryItemSummary[])
       setProducts(rows[1] as Product[])
       setVariants(rows[2] as Variant[])
       setCustomers(rows[3] as Customer[])
@@ -108,6 +113,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         ])
         if (!deliveries.length && !products.length && !variants.length) throw e
         setDeliveries(deliveries); setProducts(products); setVariants(variants); setCustomers(customers)
+        const cachedItems = await cached<DeliveryItemSummary>('delivery_items').catch(() => [])
+        setDeliveryItems(cachedItems)
         setPositions(positions); setReturns(returns)
         const totals: Record<string, number> = {}
         for (const m of movements) {
@@ -168,6 +175,38 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     partial: deliveries.filter(d => d.status === 'partially_returned').length,
     returned: deliveries.filter(d => d.status === 'returned').length,
   }), [deliveries])
+
+  const deliveryAnalytics = useMemo(() => {
+    const completed = deliveries.filter(d => ['confirmed', 'dispatched', 'partially_returned', 'returned'].includes(d.status))
+    const completedIds = new Set(completed.map(d => d.id))
+    const fees = completed.reduce((sum, d) => sum + (deliveryTariff(d.notes)?.price || 0), 0)
+    const itemTotals = new Map<string, number>()
+    let deliveredQuantity = 0
+    let merchandiseValue = 0
+    for (const item of deliveryItems) {
+      if (!completedIds.has(item.delivery_id)) continue
+      const quantity = Math.max(0, Number(item.quantity || 0))
+      deliveredQuantity += quantity
+      merchandiseValue += quantity * Number(item.unit_price || 0)
+      itemTotals.set(item.variant_id, (itemTotals.get(item.variant_id) || 0) + quantity)
+    }
+    const topProducts = [...itemTotals.entries()].map(([variantId, quantity]) => {
+      const variant = variants.find(v => v.id === variantId)
+      const product = variant ? products.find(p => p.id === variant.product_id) : undefined
+      return { name: product?.name || 'Article supprimé', variant: variant?.sku || '', quantity }
+    }).sort((a, b) => b.quantity - a.quantity).slice(0, 5)
+    const wilayaTotals = new Map<string, { name: string; count: number; fees: number }>()
+    for (const delivery of completed) {
+      const tariff = deliveryTariff(delivery.notes)
+      if (!tariff) continue
+      const current = wilayaTotals.get(tariff.code) || { name: tariff.wilaya, count: 0, fees: 0 }
+      current.count += 1
+      current.fees += tariff.price
+      wilayaTotals.set(tariff.code, current)
+    }
+    const topWilayas = [...wilayaTotals.entries()].map(([code, value]) => ({ code, ...value })).sort((a, b) => b.count - a.count).slice(0, 5)
+    return { fees, deliveredQuantity, merchandiseValue, completedCount: completed.length, topProducts, topWilayas }
+  }, [deliveries, deliveryItems, variants, products])
 
   const variantById = (id: string) => variants.find(v => v.id === id)
   const productById = (id: string) => products.find(p => p.id === id)
@@ -452,6 +491,20 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     <div className="livraison-dashboard">
       <Kpi icon={<ClipboardList />} label="Bons enregistrés" value={stats.total} /><Kpi icon={<Clock3 />} label="Brouillons" value={stats.drafts} /><Kpi icon={<Package />} label="Sorties confirmées" value={stats.confirmed} /><Kpi icon={<RotateCcw />} label="Retours partiels" value={stats.partial} /><Kpi icon={<CheckCircle2 />} label="Retours complets" value={stats.returned} />
     </div>
+
+    <section className="livraison-analytics">
+      <div className="livraison-analytics-heading"><div><span className="livraison-eyebrow">APERÇU COMMERCIAL</span><h2>Tableau de bord des livraisons</h2><p>Indicateurs calculés à partir des bons dont la sortie est confirmée.</p></div><span className="livraison-analytics-period">{deliveryAnalytics.completedCount} livraison(s) confirmée(s)</span></div>
+      <div className="livraison-analytics-kpis">
+        <Kpi icon={<Truck />} label="Frais de livraison" value={deliveryAnalytics.fees} />
+        <Kpi icon={<Package />} label="Articles livrés" value={deliveryAnalytics.deliveredQuantity} />
+        <Kpi icon={<ClipboardList />} label="Valeur des articles" value={deliveryAnalytics.merchandiseValue} />
+        <Kpi icon={<CheckCircle2 />} label="Bons confirmés" value={deliveryAnalytics.completedCount} />
+      </div>
+      <div className="livraison-analytics-grid">
+        <div className="livraison-analytics-panel"><h3><Package size={17}/> Articles les plus livrés</h3>{deliveryAnalytics.topProducts.length ? <ol>{deliveryAnalytics.topProducts.map((item, index) => <li key={item.variant + item.name}><span className="livraison-rank">{index + 1}</span><span className="livraison-analytics-name"><strong>{item.name}</strong><small>{item.variant || 'Toutes variantes'}</small></span><b>{item.quantity} unité(s)</b></li>)}</ol> : <p className="livraison-analytics-empty">Les statistiques apparaîtront après confirmation des premières sorties.</p>}</div>
+        <div className="livraison-analytics-panel"><h3><MapPin size={17}/> Wilayas les plus desservies</h3>{deliveryAnalytics.topWilayas.length ? <ol>{deliveryAnalytics.topWilayas.map((item, index) => <li key={item.code}><span className="livraison-rank">{index + 1}</span><span className="livraison-analytics-name"><strong>{item.name}</strong><small>Code {item.code}</small></span><b>{item.count} BL · {money(item.fees)}</b></li>)}</ol> : <p className="livraison-analytics-empty">Aucune livraison confirmée avec tarif de wilaya enregistré.</p>}</div>
+      </div>
+    </section>
 
     {showCreate && <section className="livraison-card">
       <div className="livraison-section-heading"><div><span className="livraison-eyebrow">NOUVELLE EXPÉDITION</span><h2>Créer un bon de livraison</h2></div><button className="livraison-icon-btn" onClick={() => setShowCreate(false)}><X /></button></div>
