@@ -49,6 +49,7 @@ export default function StorePrintSettings({
     setLoading(false)
   }, [storeId])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Load settings from Supabase when the selected store changes.
   useEffect(() => { void load() }, [load])
 
   function update<K extends keyof PrintProfile>(key: K, value: PrintProfile[K]) {
