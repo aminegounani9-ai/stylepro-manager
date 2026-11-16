@@ -39,6 +39,7 @@ export default function StoreShippingRates({ storeId, canEdit, currency = 'DZD' 
     setLoading(false)
   }, [storeId])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Load settings from Supabase when the selected store changes.
   useEffect(() => { void load() }, [load])
 
   const filtered = useMemo(() => rates.filter(rate =>
