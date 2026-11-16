@@ -1,0 +1,12 @@
+.store-print-settings .store-print-logo-row{display:flex;align-items:center;gap:18px;padding:14px 0 20px;border-bottom:1px solid var(--border-color,#e5e0d7)}
+.store-print-logo-preview{width:112px;height:88px;flex:0 0 112px;border:1px dashed var(--border-color,#cfc7b9);border-radius:12px;background:var(--surface-soft,#f5f1e9);display:flex;align-items:center;justify-content:center;color:var(--muted,#7c8490);overflow:hidden}
+.store-print-logo-preview img{width:100%;height:100%;object-fit:contain;padding:8px}
+.store-print-logo-actions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;flex-direction:column}
+.store-print-logo-actions small{color:var(--muted,#7c8490)}
+.store-print-upload{position:relative;display:inline-flex;align-items:center;gap:7px;overflow:hidden;cursor:pointer}
+.store-print-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.store-print-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.store-print-fields .field>span{display:flex;align-items:center;gap:6px}
+.store-print-address{grid-column:1/-1}
+.store-print-address textarea{width:100%;resize:vertical}
+@media(max-width:640px){.store-print-fields{grid-template-columns:1fr}.store-print-address{grid-column:auto}.store-print-logo-row{align-items:flex-start}}
