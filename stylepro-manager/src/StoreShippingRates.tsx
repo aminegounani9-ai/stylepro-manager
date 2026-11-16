@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { MapPinned, RefreshCw, Save, Truck } from 'lucide-react'
+import { ChevronDown, ChevronUp, MapPinned, RefreshCw, Save, Truck } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './store-shipping-rates.css'
 
@@ -21,6 +21,7 @@ export default function StoreShippingRates({ storeId, canEdit, currency = 'DZD' 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
+  const [expanded, setExpanded] = useState(false)
 
   const load = useCallback(async () => {
     if (!storeId) { setRates([]); setLoading(false); return }
@@ -87,17 +88,21 @@ export default function StoreShippingRates({ storeId, canEdit, currency = 'DZD' 
         <div><span>Tarif en devise boutique</span><strong>{currency}</strong></div>
         <div><span>Accès</span><strong>{canEdit ? 'Modification Manager' : 'Consultation'}</strong></div>
       </div>
-      <div className="shipping-rates-toolbar">
+      <button type="button" className="shipping-rates-toggle" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
+        <span><MapPinned size={17}/>{expanded ? 'Masquer la liste des wilayas' : 'Afficher les tarifs des 58 wilayas'}<small>{configured} tarifs renseignés sur 58</small></span>
+        {expanded ? <ChevronUp size={19}/> : <ChevronDown size={19}/>}
+      </button>
+      {expanded && <div className="shipping-rates-toolbar">
         <label><MapPinned size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Rechercher une wilaya ou un code…"/></label>
         <span>{filtered.length} / 58 wilayas</span>
-      </div>
+      </div>}
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
       {loading ? <div className="shipping-rates-empty">Chargement des tarifs…</div> : rates.length !== 58 ? (
         <div className="shipping-rates-empty">Le tableau n’est pas complet ({rates.length}/58). Vérifiez que la migration des tarifs a été appliquée dans Supabase.</div>
       ) : (
         <>
-          <div className="shipping-rates-table-wrap"><table className="shipping-rates-table">
+          {expanded && <div className="shipping-rates-table-wrap"><table className="shipping-rates-table">
             <thead><tr><th>Code</th><th>Wilaya</th><th>Tarif de livraison</th><th>Statut</th></tr></thead>
             <tbody>{filtered.map(rate => <tr key={rate.wilaya_code}>
               <td><span className="shipping-wilaya-code">{rate.wilaya_code}</span></td>
@@ -105,8 +110,8 @@ export default function StoreShippingRates({ storeId, canEdit, currency = 'DZD' 
               <td><label className="shipping-rate-input"><input type="number" min="0" step="0.01" value={draft[rate.wilaya_code] ?? ''} disabled={!canEdit} onChange={event => setDraft(current => ({ ...current, [rate.wilaya_code]: event.target.value }))}/><span>{currency}</span></label></td>
               <td><span className={Number(draft[rate.wilaya_code] || 0) > 0 ? 'shipping-rate-status configured' : 'shipping-rate-status'}>{Number(draft[rate.wilaya_code] || 0) > 0 ? 'Configuré' : 'À définir'}</span></td>
             </tr>)}</tbody>
-          </table></div>
-          {canEdit && <div className="shipping-rates-actions"><span>Les tarifs non renseignés restent à 0 jusqu’à votre configuration.</span><button type="button" className="primary-button" onClick={() => void saveAll()} disabled={saving || loading}><Save size={16}/>{saving ? 'Enregistrement…' : 'Enregistrer les tarifs'}</button></div>}
+          </table></div>}
+          {expanded && canEdit && <div className="shipping-rates-actions"><span>Les tarifs non renseignés restent à 0 jusqu’à votre configuration.</span><button type="button" className="primary-button" onClick={() => void saveAll()} disabled={saving || loading}><Save size={16}/>{saving ? 'Enregistrement…' : 'Enregistrer les tarifs'}</button></div>}
         </>
       )}
     </section>
