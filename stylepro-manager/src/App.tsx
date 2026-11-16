@@ -1094,6 +1094,17 @@ export default function App() {
     if (storeId) localStorage.setItem('stylepro-active-store-id', storeId)
     else localStorage.removeItem('stylepro-active-store-id')
   }, [storeId])
+  useEffect(() => {
+    let active = true
+    if (!storeId) return () => { active = false }
+    void supabase.from('store_print_profiles')
+      .select('store_id,logo_path,logo_url,phone,address,whatsapp')
+      .eq('store_id', storeId).maybeSingle()
+      .then(({ data, error }) => {
+        if (active && !error && data) localStorage.setItem('stylepro-store-print-profile:' + storeId, JSON.stringify(data))
+      })
+    return () => { active = false }
+  }, [storeId])
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentView, setCurrentView] = useState<
   | 'dashboard'
