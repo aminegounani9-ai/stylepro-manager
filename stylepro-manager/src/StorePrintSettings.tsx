@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ImagePlus, MapPin, MessageCircle, Phone, Save, Trash2, Upload } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './store-print-settings.css'
+import StoreShippingRates from './StoreShippingRates'
 
 type PrintProfile = {
   store_id: string
@@ -151,6 +152,7 @@ export default function StorePrintSettings({
           {canEdit ? <button type="submit" className="primary-button" disabled={saving || uploading}><Save size={16} /> {saving ? 'Enregistrement…' : 'Enregistrer les informations'}</button> : <p className="muted">Seuls les administrateurs et managers peuvent modifier ces informations.</p>}
         </form>
       )}
+      <StoreShippingRates storeId={storeId} canEdit={canEdit} />
     </section>
   )
 }
