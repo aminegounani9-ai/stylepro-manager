@@ -122,7 +122,7 @@ export default function StorePrintSettings({
   }
 
   return (
-    <section className="panel store-print-settings">
+    <section id="settings-store" className="panel store-print-settings">
       <div className="panel-title">
         <ImagePlus size={21} />
         <div><h2>Identité de la boutique & impression</h2><p>Logo et coordonnées qui apparaîtront sur les bons, factures et rapports de cette boutique.</p></div>
