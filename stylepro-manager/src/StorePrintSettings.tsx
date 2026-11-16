@@ -61,8 +61,8 @@ export default function StorePrintSettings({
       setError('Formats acceptés : PNG, JPG ou WEBP.')
       return
     }
-    if (file.size > 1024 * 1024) {
-      setError('Le logo doit faire 1 Mo maximum.')
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Le logo doit faire 5 Mo maximum.')
       return
     }
     setUploading(true)
@@ -133,7 +133,7 @@ export default function StorePrintSettings({
             </div>
             <div className="store-print-logo-actions">
               <strong>{storeName}</strong>
-              <small>Logo PNG, JPG ou WEBP · 1 Mo maximum</small>
+              <small>Logo PNG, JPG ou WEBP · 5 Mo maximum</small>
               {canEdit && <label className="secondary-button store-print-upload">
                 <Upload size={15} /> {uploading ? 'Chargement…' : 'Importer le logo'}
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={event => { void uploadLogo(event.target.files?.[0]); event.currentTarget.value = '' }} />
