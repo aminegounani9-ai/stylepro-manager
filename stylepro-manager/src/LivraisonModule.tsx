@@ -495,9 +495,9 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     <section className="livraison-analytics">
       <div className="livraison-analytics-heading"><div><span className="livraison-eyebrow">APERÇU COMMERCIAL</span><h2>Tableau de bord des livraisons</h2><p>Indicateurs calculés à partir des bons dont la sortie est confirmée.</p></div><span className="livraison-analytics-period">{deliveryAnalytics.completedCount} livraison(s) confirmée(s)</span></div>
       <div className="livraison-analytics-kpis">
-        <Kpi icon={<Truck />} label="Frais de livraison" value={deliveryAnalytics.fees} />
+        <Kpi icon={<Truck />} label="Frais de livraison" value={money(deliveryAnalytics.fees)} />
         <Kpi icon={<Package />} label="Articles livrés" value={deliveryAnalytics.deliveredQuantity} />
-        <Kpi icon={<ClipboardList />} label="Valeur des articles" value={deliveryAnalytics.merchandiseValue} />
+        <Kpi icon={<ClipboardList />} label="Valeur des articles" value={money(deliveryAnalytics.merchandiseValue)} />
         <Kpi icon={<CheckCircle2 />} label="Bons confirmés" value={deliveryAnalytics.completedCount} />
       </div>
       <div className="livraison-analytics-grid">
@@ -587,6 +587,6 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   </div>
 }
 
-function Kpi({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
+function Kpi({ icon, label, value }: { icon: ReactNode; label: string; value: number | string }) {
   return <div className="livraison-kpi"><div className="livraison-kpi-icon">{icon}</div><div><small>{label}</small><strong>{value}</strong></div></div>
 }
