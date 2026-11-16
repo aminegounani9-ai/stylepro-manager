@@ -119,3 +119,87 @@
   .cash-register-history table { min-width: 0; }
   .cash-register-history th, .cash-register-history td { padding: 5px; font-size: 9px; }
 }
+
+
+/* MOBILE REFINEMENT — Caisse & clôture */
+@media screen and (max-width: 760px) {
+  .cash-register-panel {
+    width:100%; min-width:0; padding:12px 10px; gap:12px;
+    border-radius:13px; box-shadow:none;
+  }
+  .cash-register-heading { gap:9px; padding-bottom:11px; align-items:flex-start; }
+  .cash-register-icon { flex-basis:36px; width:36px; height:36px; border-radius:10px; }
+  .cash-register-icon svg { width:18px; height:18px; }
+  .cash-register-heading-copy { flex:1 1 0; }
+  .cash-register-eyebrow { font-size:8px; letter-spacing:.8px; }
+  .cash-register-heading h3 { font-size:15px; line-height:1.3; margin:2px 0 3px; }
+  .cash-register-heading p { font-size:10px; line-height:1.4; }
+  .cash-register-refresh { flex-basis:32px; width:32px; height:32px; }
+  .cash-register-workspace { gap:10px; }
+  .cash-register-session-banner { padding:9px 10px; gap:7px; }
+  .cash-register-session-status { flex-wrap:wrap; gap:6px; font-size:9px; }
+  .cash-register-session-time { font-size:9px; line-height:1.35; }
+  .cash-register-float-card { grid-template-columns:minmax(0,1fr); gap:4px; padding:11px; }
+  .cash-register-float-card strong { grid-column:1; grid-row:auto; font-size:19px; overflow-wrap:anywhere; }
+  .cash-register-float-card>span { font-size:10px; }
+  .cash-register-float-card small { font-size:9px; }
+  .cash-register-closed-banner { padding:10px; gap:8px; flex-wrap:wrap; }
+  .cash-register-closed-icon { width:32px; height:32px; flex-basis:32px; }
+  .cash-register-closed-banner strong { font-size:11px; }
+  .cash-register-closed-banner small { font-size:9px; line-height:1.35; }
+  .cash-register-closed-pill { font-size:8px; padding:4px 7px; }
+  .cash-register-form { grid-template-columns:minmax(0,1fr); gap:10px; padding:11px; border-radius:11px; }
+  .cash-register-form-title { grid-column:1; gap:7px; padding-bottom:8px; }
+  .cash-register-form-title strong { font-size:11px; }
+  .cash-register-form-title small { font-size:9px; }
+  .cash-register-form label { grid-template-columns:minmax(0,1fr) auto; gap:5px; font-size:10px; }
+  .cash-register-form label input { grid-column:1/-1; min-height:39px; padding:8px 10px; font-size:16px; }
+  .cash-register-optional { font-size:7px; }
+  .cash-register-action,
+  .cash-register-print-actions .cash-register-action {
+    grid-column:1; width:100%; min-height:37px; padding:8px 10px;
+    border-radius:9px; font-size:11px; line-height:1.25;
+  }
+  .cash-register-summary { gap:10px; padding:11px; border-radius:11px; }
+  .cash-register-summary-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:7px; }
+  .cash-register-summary-heading h4 { font-size:13px; }
+  .cash-register-result-pill { padding:5px 7px; font-size:8px; white-space:nowrap; }
+  .cash-register-print-actions { grid-column:1/-1; width:100%; }
+  .cash-register-print-actions .cash-register-action { width:100%; }
+  .cash-register-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .cash-register-metrics>div,
+  .cash-register-cash-balance>div { min-width:0; padding:8px; gap:4px; border-radius:8px; }
+  .cash-register-metrics span,
+  .cash-register-cash-balance>div>span { font-size:9px; line-height:1.35; overflow-wrap:anywhere; }
+  .cash-register-metrics strong { font-size:11px; line-height:1.3; overflow-wrap:anywhere; }
+  .cash-register-cash-balance { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .cash-register-cash-balance>div>strong { font-size:11px; overflow-wrap:anywhere; }
+  .cash-register-cash-balance .cash-register-diff-balanced,
+  .cash-register-cash-balance .cash-register-diff-warning { grid-column:1/-1; flex-wrap:wrap; }
+  .cash-register-cash-balance .cash-register-diff-balanced span,
+  .cash-register-cash-balance .cash-register-diff-warning span { font-size:10px; }
+  .cash-register-profit-title { font-size:11px; line-height:1.35; }
+  .cash-register-history { margin-top:10px; padding-top:12px; min-width:0; }
+  .cash-register-history-heading { align-items:flex-start; flex-direction:column; gap:4px; }
+  .cash-register-history-heading h4 { font-size:13px; }
+  .cash-register-history-heading > span { font-size:9px; }
+  .cash-register-history .table-wrap { width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .cash-register-history table { width:max-content; min-width:690px; border-collapse:separate; border-spacing:0; }
+  .cash-register-history th,
+  .cash-register-history td { padding:7px 8px; font-size:10px; line-height:1.3; white-space:nowrap; }
+  .cash-register-history th { font-size:9px; }
+  .cash-register-history-open,
+  .cash-register-history-closed { padding:3px 6px; font-size:9px; }
+  .cash-register-footnote { gap:6px; padding-top:9px; font-size:9px; line-height:1.45; }
+  .cash-register-footnote svg { width:13px; height:13px; }
+}
+@media screen and (max-width: 390px) {
+  .cash-register-panel { padding:10px 8px; }
+  .cash-register-summary-heading { grid-template-columns:minmax(0,1fr); }
+  .cash-register-metrics,
+  .cash-register-cash-balance { grid-template-columns:minmax(0,1fr); }
+  .cash-register-cash-balance .cash-register-diff-balanced,
+  .cash-register-cash-balance .cash-register-diff-warning { grid-column:1; }
+  .cash-register-heading h3 { font-size:14px; }
+  .cash-register-action { min-height:36px; font-size:10px; }
+}
