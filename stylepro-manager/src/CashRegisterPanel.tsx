@@ -195,7 +195,7 @@ export default function CashRegisterPanel({
       <p><strong>État de clôture :</strong> ${difference === 0 ? 'Équilibrée' : difference > 0 ? 'Excédent' : 'Manquant'}</p>
       <p>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, des dépenses sorties du tiroir et des remboursements espèces.</p>
       <p>Le bénéfice net affiché est une estimation calculée à partir des coûts d’achat et des dépenses enregistrées. Il ne remplace pas une comptabilité certifiée.</p>`
-    const opened = openPrintPreview({ title: 'Rapport de clôture de caisse', storeName, subtitle: `Clôture · ${new Date().toLocaleString('fr-DZ')} · Devise : ${currency}`, content, format: 'a4' })
+    const opened = openPrintPreview({ title: 'Rapport de clôture de caisse', storeName, subtitle: `Clôture · ${new Date().toLocaleString('fr-DZ')} · Devise : ${currency}`, content, format: 'auto' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
   }
   return (
