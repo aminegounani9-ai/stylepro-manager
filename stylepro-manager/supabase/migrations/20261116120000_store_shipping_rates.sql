@@ -32,7 +32,7 @@ with check (private.has_store_role(store_id, array['admin','manager']::text[]));
 grant select on public.store_shipping_rates to anon, authenticated;
 grant insert, update, delete on public.store_shipping_rates to authenticated;
 
-create or replace function public.seed_store_shipping_rates()
+create or replace function private.seed_store_shipping_rates()
 returns trigger
 language plpgsql
 security definer
@@ -59,12 +59,14 @@ begin
   on conflict (store_id, wilaya_code) do nothing;
   return new;
 end;
-$$;
+$;
+
+revoke all on function private.seed_store_shipping_rates() from public, anon, authenticated;
 
 drop trigger if exists seed_store_shipping_rates_after_store_insert on public.stores;
 create trigger seed_store_shipping_rates_after_store_insert
 after insert on public.stores
-for each row execute function public.seed_store_shipping_rates();
+for each row execute function private.seed_store_shipping_rates();
 
 -- Backfill all existing boutiques without changing any existing tariff.
 insert into public.store_shipping_rates (store_id, wilaya_code, wilaya_name)
