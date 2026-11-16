@@ -25,6 +25,7 @@ const money = (n: number) => new Intl.NumberFormat('fr-DZ', { style: 'currency',
 const dateLabel = (s: string) => new Date(s).toLocaleDateString('fr-DZ')
 const statusLabel = (s: string) => ({ draft: 'Brouillon', confirmed: 'Sortie confirmée', dispatched: 'Expédiée', partially_returned: 'Retour partiel', returned: 'Retournée', failed: 'Échec' }[s] || s)
 const statusClass = (s: string) => ({ draft: 'draft', confirmed: 'confirmed', dispatched: 'confirmed', partially_returned: 'partial', returned: 'returned', failed: 'failed' }[s] || 'draft')
+const deliveryTariff = (notes: string | null) => { const match = notes?.match(/Livraison:\s*(\d{2})\s*-\s*([^|]+)\|\s*Tarif:\s*([0-9.]+)\s*(.*)/i); return match ? { code: match[1], wilaya: match[2].trim(), price: Number(match[3]), currency: match[4].trim() || 'DZD' } : null }
 
 export default function LivraisonModule({ storeId, userId, storeName = 'StylePro Manager' }: Props) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
@@ -408,6 +409,9 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
 
   const selectedReturns = returns.filter(r => r.delivery_id === selected?.id)
   const total = items.reduce((s, item) => s + Number(item.quantity) * Number(item.unit_price), 0)
+  const selectedTariff = deliveryTariff(selected?.notes || null)
+  const draftTariff = shippingRates.find(rate => rate.wilaya_code === selectedWilaya)
+  const grandTotal = total + (selectedTariff?.price || 0)
 
   function printDelivery() {
     if (!selected) return
@@ -432,7 +436,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     <p><strong>Adresse :</strong> ${escapePrintHtml(selected.delivery_address || '—')}</p>
     <p><strong>Date :</strong> ${escapePrintHtml(dateLabel(selected.created_at))}</p>
     ${table}
-    <h2 style="text-align:right">Total du bon : ${escapePrintHtml(money(total))}</h2>
+    <h2 style="text-align:right">Total articles : ${escapePrintHtml(money(total))}</h2>
+    ${deliveryTariff(selected.notes) ? `<p style="text-align:right"><strong>Livraison ${escapePrintHtml(deliveryTariff(selected.notes)?.wilaya || '')} : ${escapePrintHtml(money(deliveryTariff(selected.notes)?.price || 0))}</strong></p><h2 style="text-align:right">Total avec livraison : ${escapePrintHtml(money(total + (deliveryTariff(selected.notes)?.price || 0)))}</h2>` : ''}
     ${selected.notes ? `<p><strong>Observations :</strong> ${escapePrintHtml(selected.notes)}</p>` : ''}
     ${thermal ? '' : '<p style="margin-top:28px"><strong>Signature du destinataire :</strong> ____________________________________</p>'}`
     const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: thermal ? 'thermal' : 'auto' })
@@ -473,7 +478,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
             <button type="button" className="livraison-icon-btn danger" onClick={() => setLines(current => current.length > 1 ? current.filter(x => x.key !== line.key) : current)}><Trash2 size={17} /></button>
           </div>
         })}</div>
-        <div className="livraison-form-footer"><button type="button" className="livraison-btn secondary" onClick={() => setLines(current => [...current, { key: 'line-' + Date.now(), variant_id: '', quantity: '1', unit_price: '', location_id: BOUTIQUE }])}><Plus size={16} /> Ajouter une ligne</button><div className="livraison-total">Total du bon <strong>{money(lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0))}</strong></div><button className="livraison-btn primary" disabled={saving}>{saving ? <RefreshCw className="spin" size={16} /> : <ClipboardList size={16} />} Enregistrer en brouillon</button></div>
+        <div className="livraison-form-footer"><button type="button" className="livraison-btn secondary" onClick={() => setLines(current => [...current, { key: 'line-' + Date.now(), variant_id: '', quantity: '1', unit_price: '', location_id: BOUTIQUE }])}><Plus size={16} /> Ajouter une ligne</button><div className="livraison-total">Total avec livraison <strong>{money(lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0) + Number(draftTariff?.delivery_price || 0))}</strong>{draftTariff && <small>Dont livraison {draftTariff.wilaya_name} : {money(Number(draftTariff.delivery_price))}</small>}</div><button className="livraison-btn primary" disabled={saving}>{saving ? <RefreshCw className="spin" size={16} /> : <ClipboardList size={16} />} Enregistrer en brouillon</button></div>
         <p className="livraison-hint">Le brouillon ne déduit pas le stock. La déduction intervient uniquement après confirmation de la sortie.</p>
       </form>
     </section>}
@@ -493,7 +498,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       <div className="livraison-detail-top"><div><User size={16} /><span><small>Destinataire</small><strong>{selected.recipient_name || '—'}</strong></span></div><div><Phone size={16} /><span><small>Téléphone</small><strong>{selected.recipient_phone || '—'}</strong></span></div><div><MapPin size={16} /><span><small>Adresse</small><strong>{selected.delivery_address || '—'}</strong></span></div><div><Clock3 size={16} /><span><small>Date</small><strong>{dateLabel(selected.created_at)}</strong></span></div></div>
       {detailLoading ? <div className="livraison-empty"><RefreshCw className="spin" /> Chargement du détail…</div> : <>
         <div className="livraison-table-wrap"><table className="livraison-table"><thead><tr><th>Article</th><th>SKU / Variante</th><th>Qté</th><th>Prix unit.</th><th>Total</th><th>Sortie / Retour</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td>{item.product?.name || 'Article'}</td><td>{item.variant?.sku || '—'} {item.variant?.size || ''} {item.variant?.color || ''}</td><td>{item.quantity}</td><td>{money(item.unit_price)}</td><td>{money(item.quantity * item.unit_price)}</td><td>{item.allocations.map(a => <small key={a.id} className="allocation-note">{a.location_id === RESERVE ? 'Réserve' : 'Boutique'} : {a.quantity_dispatched} sorti / {a.quantity_returned} retourné</small>)}</td></tr>)}</tbody></table></div>
-        <div className="livraison-detail-total"><span>Total du bon</span><strong>{money(total)}</strong></div>
+        <div className="livraison-detail-total"><span>Total avec livraison{selectedTariff ? ` · ${selectedTariff.wilaya}` : ''} </span><strong>{money(grandTotal)}</strong></div>
         {selected.notes && <p className="livraison-hint">Notes : {selected.notes}</p>}
         {selectedReturns.length > 0 && <div className="livraison-return-history"><h3>Historique des retours</h3>{selectedReturns.map(r => <div key={r.id}><strong>Retour #{r.return_number}</strong><span>{dateLabel(r.created_at)} · {r.reason || 'Sans motif'}</span></div>)}</div>}
         {showDispatchConfirm && selected.status === 'draft' && <form className="livraison-return-panel" onSubmit={event => { event.preventDefault(); void confirmDispatch(selected) }}><div className="livraison-section-heading compact"><h3>Choisir la source de sortie</h3><button type="button" className="livraison-icon-btn" onClick={() => setShowDispatchConfirm(false)}><X size={16} /></button></div><p className="livraison-hint">Pour chaque article, choisissez le stock à déduire : Boutique ou Réserve. La confirmation vérifie le stock et applique toutes les sorties en une seule opération.</p>
