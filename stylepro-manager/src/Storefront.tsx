@@ -103,6 +103,7 @@ export default function Storefront() {
     setCustomerName('')
     setCustomerPhone('')
     setDeliveryAddress('')
+    setSelectedWilaya('')
     setNotice(`Commande #${result.order_number} envoyée avec succès !`)
   }
 
