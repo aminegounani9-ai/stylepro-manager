@@ -1,0 +1,31 @@
+/* Consistent dark surfaces for every operational module. */
+.app.dark { color-scheme: dark; }
+.app.dark :is(.panel,.panel-card,.module-card,.stat-card,.metric-card,.kpi-card,.dashboard-card,.financial-hero,.financial-kpi,.cash-register-card,.cash-register-metric,.web-order-card,.purchase-card,.stock-insights-card,.atelier-card,.atelier-hero,.atelier-production-row,.atelier-model-card,.atelier-inline-form,.livraison-analytics,.expense-card,.expenses-card,.purchase-summary-card,.stock-summary-card,.report-card) {
+  background-color: var(--surface,#141f31) !important;
+  color: var(--text,#f1f5fb) !important;
+  border-color: var(--border,#2b3950) !important;
+}
+.app.dark :is(.financial-page,.cash-register-panel,.expenses-page,.purchases-page,.stock-insights-page,.web-orders-panel,.atelier-module,.livraison-page,.operations-reports,.reports-page) { color: var(--text,#f1f5fb); }
+.app.dark .livraison-page {
+  --lv-bg:#0c1321; --lv-card:#141f31; --lv-ink:#f1f5fb; --lv-muted:#b0bdd0;
+  --lv-line:#2b3950; --lv-navy:#202d42; background:var(--bg,#0c1321);
+}
+.app.dark :is(.financial-hero,.financial-chart-card,.financial-table-card,.financial-summary,.cash-register-cash-balance,.cash-register-metrics>div,.expenses-summary,.purchase-summary,.stock-insights-kpis>div,.web-order-stats>div,.livraison-analytics-grid>div,.livraison-analytics-kpis>div) {
+  background:var(--surface,#141f31) !important; color:var(--text,#f1f5fb) !important; border-color:var(--border,#2b3950) !important;
+}
+.app.dark :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  color:var(--text,#f1f5fb); background-color:var(--input-bg,#101a2b); border-color:var(--border,#2b3950);
+}
+.app.dark :is(input,select,textarea)::placeholder { color:var(--muted,#b0bdd0); opacity:.9; }
+.app.dark :is(table,th,td) { border-color:var(--border,#2b3950); }
+.app.dark :is(th,thead) { background-color:#1b2940; color:#e7edf7; }
+.app.dark :is(.muted,.text-muted,.financial-subtitle,.cash-register-hint,.expenses-hint,.stock-insights-hint,.web-order-meta,.atelier-module small,.livraison-page small) { color:var(--muted,#b0bdd0); }
+.app.dark :is(.financial-page,.cash-register-panel,.expenses-page,.purchases-page,.stock-insights-page,.web-orders-panel,.atelier-module,.livraison-page) :is(h1,h2,h3,h4,label,strong) { color:var(--text,#f1f5fb); }
+.app.dark :is(button.secondary-button,.icon-button,.tab-button,.filter-button) { color:var(--text,#f1f5fb); background:var(--soft,#202d42); border-color:var(--border,#2b3950); }
+.app.dark .atelier-module :is(input:not([type="checkbox"]),select,textarea) { color:var(--text); background:var(--input-bg); border-color:var(--border); }
+html[dir="rtl"] .app { direction:rtl; }
+html[dir="rtl"] .app :is(.field,.form-group,.panel-title,.module-heading) { text-align:right; }
+html[dir="rtl"] .app :is(input,select,textarea) { text-align:right; }
+html[dir="rtl"] .app :is(.header-actions,.panel-title,.module-heading) { direction:rtl; }
+html[dir="rtl"] .app table { direction:rtl; }
+html[dir="rtl"] .app :is(.primary-button,.secondary-button,.text-button) { direction:rtl; }
