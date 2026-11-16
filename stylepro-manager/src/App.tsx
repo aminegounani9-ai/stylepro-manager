@@ -1330,6 +1330,11 @@ export default function App() {
 
   async function openInvoicePreview(saleId?: string, saleNumber?: number) {
     if (!storeId) return
+    const previewWindow = window.open('', '_blank')
+    if (!previewWindow) {
+      setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon de vente.')
+      return
+    }
     setReceiptLoading(true)
     setError('')
     try {
@@ -1464,6 +1469,7 @@ export default function App() {
         subtitle: `Facture #${receipt.sale_number} · ${new Date(receipt.created_at).toLocaleString('fr-DZ')} · ${receipt.currency}`,
         content,
         format: thermal ? 'thermal' : 'auto',
+        popup: previewWindow,
       })
       if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon de vente.')
     } catch (e) {
