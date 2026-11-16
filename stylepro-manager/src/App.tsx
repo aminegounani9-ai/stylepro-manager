@@ -1473,6 +1473,7 @@ export default function App() {
       })
       if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon de vente.')
     } catch (e) {
+      if (!previewWindow.closed) previewWindow.close()
       setError(e instanceof Error ? e.message : 'Impossible de charger la facture.')
     } finally {
       setReceiptLoading(false)
