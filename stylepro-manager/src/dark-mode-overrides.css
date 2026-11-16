@@ -55,3 +55,147 @@ html[dir="rtl"] .app :is(.primary-button,.secondary-button,.text-button) { direc
 .app.dark :is(.expenses-table,.livraison-table) thead th { background:#1b2940; color:#e7edf7; }
 .app.dark .livraison-modal-backdrop { background:rgba(0,0,0,.72); }
 .app.dark :is(.cash-register-alert,.expenses-note,.livraison-alert,.web-order-note) { color:var(--text,#f1f5fb); }
+
+
+/* FINAL DARK THEME PASS — shared semantic tokens used by legacy and new modules. */
+.app.dark {
+  color-scheme: dark;
+  --bg:#0b1220;
+  --surface:#151f30;
+  --surface-secondary:#1b2940;
+  --card-bg:#151f30;
+  --text:#f3f6fc;
+  --text-primary:#f3f6fc;
+  --muted:#bac6d8;
+  --text-muted:#bac6d8;
+  --text-secondary:#bac6d8;
+  --border:#35445b;
+  --border-color:#35445b;
+  --input-bg:#101a2b;
+  --soft:#202e45;
+  --primary:#dfc49a;
+  --primary-hover:#ecd7b5;
+  --shadow:0 12px 34px rgba(0,0,0,.28);
+  --lv-bg:#0b1220;
+  --lv-card:#151f30;
+  --lv-ink:#f3f6fc;
+  --lv-muted:#bac6d8;
+  --lv-line:#35445b;
+  --lv-navy:#202e45;
+  background:var(--bg);
+  color:var(--text);
+}
+.app.dark :is(
+  .atelier-module,.cash-register-panel,.expenses-page,.financial-page,
+  .purchases-module,.stock-insights-module,.web-orders-panel,.livraison-page,
+  .operations-reports,.returns-history,.returns-module,.pos-panel,
+  .catalogue-module,.inventory-module,.settings-panel,.store-settings,
+  .store-print-settings
+) {
+  color:var(--text);
+  background-color:transparent;
+}
+.app.dark :is(
+  .atelier-card,.atelier-hero,.atelier-production-row,.atelier-model-card,
+  .atelier-inline-form,.cash-register-panel,.cash-register-session-banner,
+  .cash-register-float-card,.cash-register-closed-banner,.cash-register-form,
+  .cash-register-summary,.cash-register-metrics>div,.cash-register-history,
+  .expenses-hero,.expenses-stat,.expenses-form,.expenses-table-wrap,
+  .financial-hero,.financial-card,.financial-kpis>div,.financial-grid>section,
+  .purchase-kpis,.purchase-form,.purchase-history-row,.purchase-history-list>div,
+  .stock-insights-kpis>article,.stock-insights-card,.stock-barcode-card,
+  .stock-count-editor,.stock-insights-row,.web-order-stats>div,.web-order-card,
+  .web-order-empty,.livraison-card,.livraison-kpi,.livraison-dashboard,
+  .livraison-analytics,.livraison-analytics-panel,.livraison-analytics-kpis .livraison-kpi,
+  .livraison-modal,.livraison-detail-top>div,.livraison-return-panel,
+  .livraison-return-history,.returns-history-kpis article,.returns-exchange-note,
+  .returns-exchange-next,.pos-cart,.pos-products,.pos-product,.pos-payment-panel,
+  .pos-summary,.pos-filter-panel,.pos-scanner-tools,.sales-history,
+  .label-summary-item,.label-print-summary,.promotion-product-option
+) {
+  background:var(--card-bg) !important;
+  color:var(--text) !important;
+  border-color:var(--border) !important;
+  box-shadow:none;
+}
+.app.dark :is(
+  .atelier-module,.cash-register-panel,.expenses-page,.financial-page,
+  .purchases-module,.stock-insights-module,.web-orders-panel,.livraison-page,
+  .operations-reports,.returns-history,.pos-panel
+) :is(h1,h2,h3,h4,h5,h6,p,label,small,strong,span,li,dt,dd,legend,summary) {
+  color:var(--text);
+}
+.app.dark :is(
+  .atelier-module,.cash-register-panel,.expenses-page,.financial-page,
+  .purchases-module,.stock-insights-module,.web-orders-panel,.livraison-page,
+  .operations-reports,.returns-history,.pos-panel
+) :is(.muted,.eyebrow,.atelier-eyebrow,.cash-register-eyebrow,.expenses-kicker,
+.financial-kicker,.stock-eyebrow,.stock-helper,.stock-insights-footnote,
+.financial-muted,.financial-footnote,.cash-register-footnote,.expenses-footnote,
+.web-order-meta,.livraison-eyebrow,.livraison-hint,.allocation-note,
+.returns-history-head p,.returns-history-empty,.field-hint,.help-text) {
+  color:var(--muted) !important;
+}
+.app.dark :is(input,select,textarea,[contenteditable="true"]) {
+  color:var(--text) !important;
+  background:var(--input-bg) !important;
+  border-color:var(--border) !important;
+  caret-color:var(--primary);
+}
+.app.dark :is(input,select,textarea,[contenteditable="true"])::placeholder {
+  color:#aebbd0 !important;
+  opacity:1;
+}
+.app.dark select option { color:#f3f6fc; background:#101a2b; }
+.app.dark :is(table,thead,tbody,tr,th,td) { border-color:var(--border) !important; }
+.app.dark :is(th,thead th) { color:#edf2fa !important; background:#202e45 !important; }
+.app.dark :is(td,tbody td) { color:#e8eef7 !important; background:transparent; }
+.app.dark tbody tr:hover { background:#202e45 !important; }
+.app.dark :is(.cash-register-form,.expenses-form,.purchase-form,.atelier-inline-form,.stock-count-editor,.livraison-return-panel) {
+  background:#1a273b !important;
+}
+.app.dark :is(.cash-register-session-banner,.cash-register-float-card,.cash-register-closed-banner) {
+  background:#1b3040 !important;
+  border-color:#34536a !important;
+}
+.app.dark :is(.cash-register-session-status,.cash-register-float-card strong,.cash-register-form-title) { color:#b9e4c9 !important; }
+.app.dark :is(.cash-register-session-time,.cash-register-float-card>span,.cash-register-float-card small) { color:#c4d4e2 !important; }
+.app.dark :is(.cash-register-result-pill.is-balanced,.active-pill,.web-order-status.completed,.purchase-status.received,.livraison-status.confirmed,.returns-type-exchange) {
+  background:#173d32 !important; color:#b8f0d2 !important; border-color:#28624f !important;
+}
+.app.dark :is(.cash-register-result-pill.is-unbalanced,.error,.alert.error,.web-order-status.cancelled,.purchase-status.cancelled,.livraison-status.failed) {
+  background:#45232c !important; color:#ffc5c9 !important; border-color:#75404a !important;
+}
+.app.dark :is(.web-order-status.confirmed,.purchase-status.ordered,.livraison-status.confirmed,.returns-type-exchange) {
+  color:#c5dcff;
+}
+.app.dark :is(.web-order-status.preparing,.purchase-status.part_received,.livraison-status.partial,.returns-type-refund) {
+  background:#3a3020 !important; color:#ffdda0 !important; border-color:#665334 !important;
+}
+.app.dark :is(.web-order-status.shipped,.purchase-status.draft,.livraison-status.draft,.livraison-status.returned,.inactive-pill) {
+  background:#29364b !important; color:#d6e1f1 !important; border-color:#43536b !important;
+}
+.app.dark :is(.stock-danger,.stock-warning,.stock-suggest,.pos-stock-warning,.pos-payment-warning) { filter:brightness(1.25); }
+.app.dark :is(.stock-insights-error,.web-order-error,.livraison-alert.error,.cash-register-alert-error) {
+  background:#45232c !important; color:#ffc5c9 !important; border-color:#75404a !important;
+}
+.app.dark :is(.livraison-alert.success,.cash-register-alert-success,.success) {
+  background:#173d32 !important; color:#b8f0d2 !important; border-color:#28624f !important;
+}
+.app.dark :is(button.secondary-button,.icon-button,.tab-button,.filter-button,.returns-mode-switch button) {
+  color:var(--text) !important; background:var(--soft) !important; border-color:var(--border) !important;
+}
+.app.dark :is(button:disabled,input:disabled,select:disabled,textarea:disabled) { opacity:.58; }
+.app.dark :is(.livraison-modal-backdrop) { background:rgba(0,0,0,.78) !important; }
+.app.dark :is(.livraison-analytics-period,.livraison-rank,.stock-card-title>b) {
+  color:#e8d3b2 !important; background:#303347 !important; border-color:#55516a !important;
+}
+.app.dark :is(.returns-mode-switch button.active) {
+  background:#3b3327 !important; color:#f3d9ad !important; border-color:#987b52 !important;
+}
+.app.dark .qr-copies-btn { color:var(--text); background:var(--soft); }
+.app.dark .label-summary-item span { color:var(--muted) !important; }
+.app.dark .label-summary-item strong { color:var(--text) !important; }
+.app.dark :is(.dashboard-chart-panel,.dashboard-recent-sales,.dashboard-mini-stat) {
+  background:var(--card-bg) !important; color:var(--text) !important; border-color:var(--border) !important;
+}
