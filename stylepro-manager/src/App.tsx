@@ -6594,9 +6594,22 @@ const loadPromotions = useCallback(async () => {
                   <div className="secure-label"><ShieldCheck size={17} /> Compte sécurisé</div>
                 </div>
 
+                <nav className="settings-quick-nav" aria-label="Rubriques des paramètres">
+                  <a href="#settings-store">Boutique & livraison</a>
+                  <a href="#settings-appearance">Apparence</a>
+                  <a href="#settings-notifications">Notifications</a>
+                  <a href="#settings-language">Langue</a>
+                  {hasModuleView('users') && <a href="#settings-users">Utilisateurs</a>}
+                  <a href="#settings-account">Compte</a>
+                </nav>
+
+                <div className="settings-section-heading">
+                  <span className="settings-section-number">01</span>
+                  <div><h2>Configuration de la boutique</h2><p>Identité, coordonnées et paramètres de livraison.</p></div>
+                </div>
                 <StorePrintSettings key={storeId} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Boutique'} canEdit={currentRole === 'admin' || currentRole === 'manager' || isGlobalAdmin} />
 
-                <section className="panel appearance-panel">
+                <section id="settings-appearance" className="panel appearance-panel">
                   <div className="panel-title">
                     <Settings size={21} />
                     <div>
@@ -6638,7 +6651,7 @@ const loadPromotions = useCallback(async () => {
                   <p className="appearance-note">Vos préférences sont enregistrées automatiquement dans ce navigateur.</p>
                 </section>
 
-                <section className="panel settings-preferences">
+                <section id="settings-notifications" className="panel settings-preferences">
                   <div className="panel-title">
                     <Activity size={21} />
                     <div>
@@ -6661,7 +6674,7 @@ const loadPromotions = useCallback(async () => {
                   )}
                 </section>
 
-                <section className="panel settings-preferences">
+                <section id="settings-language" className="panel settings-preferences">
                   <div className="panel-title">
                     <Globe2 size={21} />
                     <div>
@@ -6679,9 +6692,9 @@ const loadPromotions = useCallback(async () => {
                   <p className="appearance-note">Le sens de lecture RTL est activé automatiquement pour l'arabe.</p>
                 </section>
 
-                {hasModuleView('users') && <UserManagement key={storeId} user={user} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || ''} stores={stores} />}
+                {hasModuleView('users') && <div id="settings-users" className="settings-users-section"><div className="settings-section-heading"><span className="settings-section-number">05</span><div><h2>Gestion des accès</h2><p>Comptes, rôles et autorisations des utilisateurs.</p></div></div><UserManagement key={storeId} user={user} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || ''} stores={stores} /></div>}
 
-                <section className="panel settings-account">
+                <section id="settings-account" className="panel settings-account">
                   <div className="panel-title">
                     <ShieldCheck size={21} />
                     <div>
