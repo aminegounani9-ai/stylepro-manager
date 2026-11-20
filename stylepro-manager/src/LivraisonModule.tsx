@@ -24,6 +24,18 @@ const BOUTIQUE = '5f2ccda1-58c1-4282-997b-309698834ad7'
 const RESERVE = 'd67f391c-a873-4b56-a8db-0e709117eae6'
 const money = (n: number) => new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD', maximumFractionDigits: 0 }).format(Number(n || 0))
 const dateLabel = (s: string) => new Date(s).toLocaleDateString('fr-DZ')
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (error && typeof error === 'object') {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+    const message = typeof value.message === 'string' ? value.message : ''
+    const details = typeof value.details === 'string' ? value.details : ''
+    const hint = typeof value.hint === 'string' ? value.hint : ''
+    const code = typeof value.code === 'string' ? value.code : ''
+    const combined = [message, details, hint, code ? 'Code ' + code : ''].filter(Boolean).join(' · ')
+    if (combined) return combined
+  }
+  return error instanceof Error ? error.message : fallback
+}
 const statusLabel = (s: string) => ({ draft: 'Brouillon', confirmed: 'Sortie confirmée', dispatched: 'Expédiée', partially_returned: 'Retour partiel', returned: 'Retournée', failed: 'Échec' }[s] || s)
 const statusClass = (s: string) => ({ draft: 'draft', confirmed: 'confirmed', dispatched: 'confirmed', partially_returned: 'partial', returned: 'returned', failed: 'failed' }[s] || 'draft')
 const deliveryTariff = (notes: string | null) => { const match = notes?.match(/Livraison:\s*(\d{2})\s*-\s*([^|]+)\|\s*Tarif:\s*([0-9.]+)\s*(.*)/i); return match ? { code: match[1], wilaya: match[2].trim(), price: Number(match[3]), currency: match[4].trim() || 'DZD' } : null }
@@ -288,7 +300,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       setNotice('Brouillon enregistré. Aucun stock n’a été déduit.')
       setShowCreate(false); resetForm(); await loadData()
     } catch (e) {
-      const originalMessage = e instanceof Error ? e.message : 'Enregistrement impossible.'
+      const originalMessage = getErrorMessage(e, 'Enregistrement impossible.')
       // Compensate only rows created by this attempt, in child-to-parent order.
       // No stock movements are written while a delivery remains a draft.
       if (createdDeliveryId) {
@@ -360,7 +372,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         await loadData()
         if (selected?.id === delivery.id) await openDetails(delivery)
       }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Confirmation impossible.') }
+    } catch (e) { setError(getErrorMessage(e, 'Confirmation impossible.')) }
     finally { setSaving(false) }
   }
 
@@ -378,7 +390,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       }) as Item[]
       setItems(loadedItems)
       setDispatchSources(Object.fromEntries(loadedItems.map(item => [item.id, item.allocations[0]?.location_id || BOUTIQUE])))
-    } catch (e) { setError(e instanceof Error ? e.message : 'Détail impossible à charger.') }
+    } catch (e) { setError(getErrorMessage(e, 'Détail impossible à charger.')) }
     finally { setDetailLoading(false) }
   }
 
@@ -442,7 +454,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       if (rpcError) throw rpcError
       setNotice('Retour enregistré. Les articles neufs ont été réintégrés selon la destination choisie.')
       setShowReturn(false); await loadData(); await openDetails(selected)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Retour impossible.') }
+    } catch (e) { setError(getErrorMessage(e, 'Retour impossible.')) }
     finally { setReturnSaving(false) }
   }
 
@@ -523,7 +535,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
           const v = variantById(line.variant_id)
           const qty = Number(line.quantity || 0)
           return <div className="livraison-line" key={line.key}><div className="line-number">{index + 1}</div>
-            <label className="product-field">Article / variante<select required value={line.variant_id} onChange={e => { const selectedVariant = variantById(e.target.value); updateLine(line.key, { variant_id: e.target.value, unit_price: selectedVariant ? String(selectedVariant.sale_price) : '' }) }}><option value="">Choisir un article</option>{variants.map(item => <option key={item.id} value={item.id}>{productById(item.product_id)?.name || 'Article'} — {item.sku} {item.size || ''} {item.color || ''}</option>)}</select>{v && <small>SKU {v.sku} · Disponible : {available(v.id, line.location_id)}</small>}</label>
+            <label className="product-field">Article / variante<select required value={line.variant_id} onChange={e => { const selectedVariant = variantById(e.target.value); updateLine(line.key, { variant_id: e.target.value, unit_price: selectedVariant ? String(selectedVariant.sale_price) : '' }) }}><option value="">Choisir un article</option>{variants.map(item => <option key={item.id} value={item.id}>{productById(item.product_id)?.name || 'Article'} — {item.sku} {item.size || ''} {item.color || ''}</option>)}</select>{v && <div className="livraison-stock-breakdown" aria-live="polite"><small>SKU {v.sku}</small><div><span className="livraison-stock-pill boutique">Boutique <strong>{available(v.id, BOUTIQUE)}</strong></span><span className="livraison-stock-pill reserve">Réserve <strong>{available(v.id, RESERVE)}</strong></span><span className="livraison-stock-total">Total <strong>{available(v.id, BOUTIQUE) + available(v.id, RESERVE)}</strong></span></div></div>}</label>
             <label>Source prévue (modifiable à la confirmation)<select value={line.location_id} onChange={e => updateLine(line.key, { location_id: e.target.value })}><option value={BOUTIQUE}>Boutique</option><option value={RESERVE}>Réserve</option></select></label>
             <label>Quantité<input type="number" min="1" step="1" required value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label>
             <label>Prix unitaire (DA)<input type="number" min="0" step="1" required value={line.unit_price} onChange={e => updateLine(line.key, { unit_price: e.target.value })} /></label>
