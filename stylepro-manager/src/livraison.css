@@ -58,3 +58,13 @@
 .livraison-analytics-empty{font-size:11px;color:var(--lv-muted);padding:10px 0;margin:0}
 @media(max-width:850px){.livraison-analytics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.livraison-analytics{padding:13px}.livraison-analytics-heading{flex-direction:column}.livraison-analytics-grid{grid-template-columns:1fr}.livraison-analytics-kpis{gap:7px}.livraison-analytics-kpis .livraison-kpi{padding:10px}.livraison-analytics-kpis .livraison-kpi strong{font-size:14px}}
+
+.livraison-stock-breakdown{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.livraison-stock-breakdown>small{font-size:10px;color:var(--lv-muted);font-weight:600}
+.livraison-stock-breakdown>div{display:flex;flex-wrap:wrap;gap:6px}
+.livraison-stock-pill,.livraison-stock-total{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:7px;font-size:10px;font-weight:700;white-space:nowrap}
+.livraison-stock-pill strong,.livraison-stock-total strong{font-size:11px}
+.livraison-stock-pill.boutique{background:#e5eee6;color:#356b48}
+.livraison-stock-pill.reserve{background:#e8edf5;color:#405b80}
+.livraison-stock-total{background:#eee8dc;color:#66543b}
+@media(max-width:700px){.livraison-stock-breakdown>div{gap:4px}.livraison-stock-pill,.livraison-stock-total{padding:5px 6px;font-size:9px}}
