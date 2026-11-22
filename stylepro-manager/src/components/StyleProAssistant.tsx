@@ -89,7 +89,7 @@ export default function StyleProAssistant({ storeId, storeName, userId, language
         throw new Error(detail)
       }
       if (!data?.reply || typeof data.reply !== 'string') throw new Error('Réponse vide. Réessayez.')
-      setMessages(current => [...current, { role: 'assistant', content: data.reply }].slice(-16))
+      setMessages(current => [...current, { role: 'assistant' as const, content: String(data.reply) }].slice(-16))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Une erreur est survenue.')
     } finally {
