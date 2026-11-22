@@ -180,9 +180,52 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("sales").select("sale_number,total,status,created_at,completed_at,currency").eq("store_id", storeId).gte("created_at", since).order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       const completed = (data || []).filter((r: Row) => r.status === "completed");
+      const [itemsResult, paymentsResult] = await Promise.all([
+        admin.from("sale_items").select("variant_id,quantity,unit_price,discount").eq("store_id", storeId).gte("created_at", since).limit(3000),
+        admin.from("payments").select("amount,method,status").eq("store_id", storeId).eq("status", "received").gte("created_at", since).limit(1500),
+      ]);
+      if (itemsResult.error) throw itemsResult.error;
+      if (paymentsResult.error) throw paymentsResult.error;
+      const soldVariantIds = [...new Set((itemsResult.data || []).map((item: Row) => String(item.variant_id)))];
+      const { data: soldVariants, error: soldVariantsError } = soldVariantIds.length
+        ? await admin.from("product_variants").select("id,product_id,sku,size,color").eq("store_id", storeId).in("id", soldVariantIds)
+        : { data: [], error: null };
+      if (soldVariantsError) throw soldVariantsError;
+      const soldProductIds = [...new Set((soldVariants || []).map((item: Row) => String(item.product_id)))];
+      const { data: soldProducts, error: soldProductsError } = soldProductIds.length
+        ? await admin.from("products").select("id,name").eq("store_id", storeId).in("id", soldProductIds)
+        : { data: [], error: null };
+      if (soldProductsError) throw soldProductsError;
+      const soldVariantMap = new Map((soldVariants || []).map((item: Row) => [String(item.id), item]));
+      const soldProductMap = new Map((soldProducts || []).map((item: Row) => [String(item.id), String(item.name)]));
+      const soldSummary = new Map<string, { name: string; sku: string; size: string; color: string; quantity: number; revenue: number }>();
+      for (const item of itemsResult.data || []) {
+        const variant = soldVariantMap.get(String(item.variant_id)) as Row | undefined;
+        if (!variant) continue;
+        const key = String(item.variant_id);
+        const entry = soldSummary.get(key) || {
+          name: soldProductMap.get(String(variant.product_id)) || "Article",
+          sku: String(variant.sku || ""), size: String(variant.size || ""), color: String(variant.color || ""),
+          quantity: 0, revenue: 0,
+        };
+        const qty = Number(item.quantity || 0);
+        entry.quantity += qty;
+        entry.revenue += Math.max(0, qty * Number(item.unit_price || 0) - Number(item.discount || 0));
+        soldSummary.set(key, entry);
+      }
+      const paymentSummary: Record<string, number> = {};
+      for (const payment of paymentsResult.data || []) {
+        const method = String(payment.method || "Autre");
+        paymentSummary[method] = (paymentSummary[method] || 0) + Number(payment.amount || 0);
+      }
       context.ventes_30_jours = {
         nombre_factures_terminees: completed.length,
         chiffre_affaires: money(completed.reduce((s: number, r: Row) => s + Number(r.total || 0), 0), currency),
+        derniers_reglements_par_mode: Object.fromEntries(Object.entries(paymentSummary).map(([method, amount]) => [method, money(amount, currency)])),
+        articles_plus_vendus: [...soldSummary.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 12).map(item => ({
+          article: item.name, sku: item.sku, taille: item.size, couleur: item.color,
+          quantite_vendue: item.quantity, chiffre_affaires: money(item.revenue, currency),
+        })),
         dernieres_ventes: compact((data || []).slice(0, 12).map((r: Row) => ({ facture: r.sale_number, total: money(r.total, String(r.currency || currency)), statut: r.status, date: r.completed_at || r.created_at })), 12)
       };
     })());
