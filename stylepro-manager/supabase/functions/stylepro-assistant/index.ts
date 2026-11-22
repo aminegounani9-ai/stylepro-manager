@@ -304,13 +304,7 @@ ${JSON.stringify(context)}`;
     });
     if (!response.ok) {
       const detail = await response.text();
-      let providerError = "";
-      try {
-        const parsed = JSON.parse(detail);
-        providerError = String(parsed?.error?.message || parsed?.error?.status || "");
-      } catch {
-        // Do not expose raw provider responses or credentials to the client.
-      }
+      // Keep provider details in server logs only; never expose them to the client.
       console.error("Gemini API error", response.status, detail.slice(0, 500));
 
       if (response.status === 400 || response.status === 401) {
@@ -329,7 +323,7 @@ ${JSON.stringify(context)}`;
     }
     const result = await response.json();
     const reply = safeText(
-      result?.candidates?.[0]?.content?.parts?.map((part: Row) => safeText(part.text, 4500)).filter(Boolean).join("\\n"),
+      result?.candidates?.[0]?.content?.parts?.map((part: Row) => safeText(part.text, 4500)).filter(Boolean).join("\n"),
       4500
     );
     if (!reply) return json({ error: "L’assistant n’a pas généré de réponse. Réessayez." }, 502);
