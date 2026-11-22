@@ -73,6 +73,7 @@ async function cachedRows<T>(
 }
 import MobileScanner from './MobileScanner'
 import SyncStatus from './components/SyncStatus'
+import StyleProAssistant from './components/StyleProAssistant'
 import AtelierModule from './AtelierModule'
 import LivraisonModule from './LivraisonModule'
 import UserManagement from './components/UserManagement'
@@ -4518,6 +4519,7 @@ const loadPromotions = useCallback(async () => {
     '--primary-hover': accentColors[accent].hover,
   } as CSSProperties}
 >
+      {user && storeId && <StyleProAssistant storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Votre boutique'} userId={user.id} language={language} currentView={currentView} />}
       <header className="topbar">
         {user && (
           <button
