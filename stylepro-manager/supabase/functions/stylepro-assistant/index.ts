@@ -303,8 +303,32 @@ ${JSON.stringify(context)}`;
     });
     if (!response.ok) {
       const detail = await response.text();
+      let gatewayError: Row = {};
+      try {
+        const parsed = JSON.parse(detail);
+        gatewayError = (parsed?.error && typeof parsed.error === "object" ? parsed.error : parsed) as Row;
+      } catch {
+        // Keep the raw response only in server logs; never expose provider details to the client.
+      }
+      const errorType = String(gatewayError.type || gatewayError.code || "");
       console.error("AI Gateway error", response.status, detail.slice(0, 500));
-      return json({ error: response.status === 401 || response.status === 403 ? "Clé AI Gateway invalide ou non autorisée." : "Le service IA est momentanément indisponible. Réessayez dans un instant." }, 502);
+
+      if (errorType === "customer_verification_required") {
+        return json({
+          error: "Vercel AI Gateway demande une vérification du compte : ajoutez une carte bancaire valide dans votre compte Vercel pour activer les crédits gratuits, puis réessayez.",
+          action_url: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card"
+        }, 402);
+      }
+      if (response.status === 401) {
+        return json({ error: "La clé AI Gateway est invalide, expirée ou révoquée. Créez une nouvelle clé AI Gateway et remplacez le secret AI_GATEWAY_API_KEY dans Supabase." }, 502);
+      }
+      if (response.status === 403) {
+        return json({ error: "La requête AI Gateway est refusée. Vérifiez les autorisations de la clé, l'équipe Vercel et la vérification du compte." }, 502);
+      }
+      if (response.status === 402) {
+        return json({ error: "Le solde ou le budget AI Gateway est insuffisant. Vérifiez les crédits et les limites de dépenses dans Vercel." }, 402);
+      }
+      return json({ error: "Le service IA est momentanément indisponible. Réessayez dans un instant." }, 502);
     }
     const result = await response.json();
     const reply = safeText(result?.choices?.[0]?.message?.content, 4500);
