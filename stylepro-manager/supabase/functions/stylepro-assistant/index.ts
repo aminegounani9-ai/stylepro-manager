@@ -180,8 +180,11 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("sales").select("id,sale_number,total,status,created_at,completed_at,currency").eq("store_id", storeId).gte("created_at", since).order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       const completed = (data || []).filter((r: Row) => r.status === "completed");
+      const completedSaleIds = (completed || []).map((sale: Row) => String(sale.id));
       const [itemsResult, paymentsResult] = await Promise.all([
-        admin.from("sale_items").select("sale_id,variant_id,quantity,unit_price,discount").eq("store_id", storeId).gte("created_at", since).in("sale_id", (completed || []).map((sale: Row) => String(sale.id))).limit(3000),
+        completedSaleIds.length
+          ? admin.from("sale_items").select("sale_id,variant_id,quantity,unit_price,discount").eq("store_id", storeId).gte("created_at", since).in("sale_id", completedSaleIds).limit(3000)
+          : Promise.resolve({ data: [], error: null }),
         admin.from("payments").select("amount,method,status").eq("store_id", storeId).eq("status", "received").gte("created_at", since).limit(1500),
       ]);
       if (itemsResult.error) throw itemsResult.error;
