@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
               stock_total: can("stock") ? stock?.total ?? 0 : undefined,
               stock_par_emplacement: can("stock") ? stock?.locations || {} : undefined,
             };
-          }), 260),
+          }), 900),
           mouvements_limites_a_10000: truncated
         };
       })());
