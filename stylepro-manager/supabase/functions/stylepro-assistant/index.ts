@@ -45,10 +45,10 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const gatewayKey = Deno.env.get("AI_GATEWAY_API_KEY");
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
   const authHeader = req.headers.get("Authorization");
   if (!supabaseUrl || !anonKey || !serviceKey || !authHeader) return json({ error: "Configuration serveur ou session manquante." }, 500);
-  if (!gatewayKey) return json({ error: "Assistant IA non configuré : ajoutez AI_GATEWAY_API_KEY dans les secrets Supabase pour activer les réponses." }, 503);
+  if (!geminiKey) return json({ error: "Assistant IA non configuré : ajoutez GEMINI_API_KEY dans les secrets Supabase." }, 503);
 
   try {
     const caller = createClient(supabaseUrl, anonKey, {
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     if (!storeId || !question) return json({ error: "Boutique ou question manquante." }, 400);
 
     const history = Array.isArray(body.history) ? body.history.slice(-8).map((item: Row) => ({
-      role: item?.role === "assistant" ? "assistant" : "user",
+      role: item?.role === "assistant" ? "model" : "user",
       content: safeText(item?.content, 1400),
     })).filter((item: {content:string}) => item.content) : [];
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -286,52 +286,52 @@ Longueur: vise moins de 100 mots sauf si une procédure exige un peu plus.
 Contexte vérifié JSON:
 ${JSON.stringify(context)}`;
 
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
       method: "POST",
-      headers: { "Authorization": `Bearer ${gatewayKey}`, "Content-Type": "application/json" },
+      headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-3.1-flash-lite",
-        temperature: 0.2,
-        max_tokens: 520,
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...history,
-          { role: "user", content: question }
-        ]
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
+          ...history.map((item: { role: string; content: string }) => ({
+            role: item.role,
+            parts: [{ text: item.content }],
+          })),
+          { role: "user", parts: [{ text: question }] }
+        ],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 650 }
       }),
       signal: AbortSignal.timeout(25000),
     });
     if (!response.ok) {
       const detail = await response.text();
-      let gatewayError: Row = {};
+      let providerError = "";
       try {
         const parsed = JSON.parse(detail);
-        gatewayError = (parsed?.error && typeof parsed.error === "object" ? parsed.error : parsed) as Row;
+        providerError = String(parsed?.error?.message || parsed?.error?.status || "");
       } catch {
-        // Keep the raw response only in server logs; never expose provider details to the client.
+        // Do not expose raw provider responses or credentials to the client.
       }
-      const errorType = String(gatewayError.type || gatewayError.code || "");
-      console.error("AI Gateway error", response.status, detail.slice(0, 500));
+      console.error("Gemini API error", response.status, detail.slice(0, 500));
 
-      if (errorType === "customer_verification_required") {
-        return json({
-          error: "Vercel AI Gateway demande une vérification du compte : ajoutez une carte bancaire valide dans votre compte Vercel pour activer les crédits gratuits, puis réessayez.",
-          action_url: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card"
-        }, 402);
-      }
-      if (response.status === 401) {
-        return json({ error: "La clé AI Gateway est invalide, expirée ou révoquée. Créez une nouvelle clé AI Gateway et remplacez le secret AI_GATEWAY_API_KEY dans Supabase." }, 502);
+      if (response.status === 400 || response.status === 401) {
+        return json({ error: "La clé Gemini est invalide ou la configuration de l’API Gemini est incorrecte. Vérifiez GEMINI_API_KEY dans Supabase et l’activation de Gemini API dans Google AI Studio." }, 502);
       }
       if (response.status === 403) {
-        return json({ error: "La requête AI Gateway est refusée. Vérifiez les autorisations de la clé, l'équipe Vercel et la vérification du compte." }, 502);
+        return json({ error: "Google refuse l’accès à Gemini. Vérifiez les restrictions de la clé et l’accès à Gemini API dans Google AI Studio." }, 502);
       }
-      if (response.status === 402) {
-        return json({ error: "Le solde ou le budget AI Gateway est insuffisant. Vérifiez les crédits et les limites de dépenses dans Vercel." }, 402);
+      if (response.status === 429) {
+        return json({ error: "La limite gratuite de Gemini est momentanément atteinte. Attendez le renouvellement de la quota puis réessayez." }, 429);
       }
-      return json({ error: "Le service IA est momentanément indisponible. Réessayez dans un instant." }, 502);
+      if (response.status === 404) {
+        return json({ error: "Le modèle Gemini demandé n’est pas disponible pour cette clé. Vérifiez les modèles accessibles dans Google AI Studio." }, 502);
+      }
+      return json({ error: "Le service Gemini est momentanément indisponible. Réessayez dans un instant." }, 502);
     }
     const result = await response.json();
-    const reply = safeText(result?.choices?.[0]?.message?.content, 4500);
+    const reply = safeText(
+      result?.candidates?.[0]?.content?.parts?.map((part: Row) => safeText(part.text, 4500)).filter(Boolean).join("\\n"),
+      4500
+    );
     if (!reply) return json({ error: "L’assistant n’a pas généré de réponse. Réessayez." }, 502);
     return json({ reply });
   } catch (error) {
