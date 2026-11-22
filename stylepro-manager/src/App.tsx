@@ -4519,7 +4519,7 @@ const loadPromotions = useCallback(async () => {
     '--primary-hover': accentColors[accent].hover,
   } as CSSProperties}
 >
-      {user && storeId && <StyleProAssistant storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Votre boutique'} userId={user.id} language={language} currentView={currentView} />}
+      {user && storeId && <StyleProAssistant key={`${storeId}:${user.id}`} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Votre boutique'} userId={user.id} language={language} currentView={currentView} />}
       <header className="topbar">
         {user && (
           <button
