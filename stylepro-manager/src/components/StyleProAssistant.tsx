@@ -12,11 +12,10 @@ type Props = {
   currentView: string
 }
 
-const suggestions = [
-  'Comment enregistrer une vente ?',
-  'Quel est mon stock faible ?',
-  'Explique-moi la clôture de caisse',
-]
+const suggestions: Record<'fr' | 'ar', string[]> = {
+  fr: ['Comment enregistrer une vente ?', 'Quel est mon stock faible ?', 'Explique-moi la clôture de caisse'],
+  ar: ['كيفاش نسجل عملية بيع؟', 'وش من articles راهم في stock faible؟', 'كيفاش ندير clôture ta3 caisse؟'],
+}
 
 export default function StyleProAssistant({ storeId, storeName, userId, language, currentView }: Props) {
   const [open, setOpen] = useState(false)
@@ -130,12 +129,12 @@ export default function StyleProAssistant({ storeId, storeName, userId, language
                 <strong>Salam ! Comment je peux t’aider ?</strong>
                 <p>Je connais les modules StylePro et les données autorisées de cette boutique. Pose ta question dans ta langue.</p>
                 <div className="stylepro-ai-suggestions">
-                  {suggestions.map(item => <button type="button" key={item} onClick={() => void sendMessage(item)}>{item}</button>)}
+                  {suggestions[language].map(item => <button type="button" key={item} onClick={() => void sendMessage(item)}>{item}</button>)}
                 </div>
               </div>
             )}
             {messages.map((item, index) => (
-              <div className={`stylepro-ai-message ${item.role}`} key={`${index}-${item.role}`}>
+              <div className={`stylepro-ai-message ${item.role}`} key={`${index}-${item.role}`} dir="auto">
                 {item.role === 'assistant' && <span className="stylepro-ai-message-avatar"><Bot size={14} /></span>}
                 <div className="stylepro-ai-bubble">{item.content}</div>
               </div>
