@@ -187,12 +187,12 @@ Deno.serve(async (req) => {
     })());
     if (can("expenses")) fetchTasks.push((async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-      const { data, error } = await admin.from("expenses").select("amount,expense_date,expense_type,payment_source,description").eq("store_id", storeId).gte("expense_date", since).order("expense_date", { ascending: false }).limit(150);
+      const { data, error } = await admin.from("expenses").select("amount,expense_date,expense_type,payment_source").eq("store_id", storeId).gte("expense_date", since).order("expense_date", { ascending: false }).limit(150);
       if (error) throw error;
       context.depenses_30_jours = {
         nombre: data?.length || 0,
         total: money((data || []).reduce((s: number, r: Row) => s + Number(r.amount || 0), 0), currency),
-        dernieres: compact((data || []).slice(0, 12).map((r: Row) => ({ montant: money(r.amount, currency), date: r.expense_date, type: r.expense_type, source: r.payment_source, description: safeText(r.description, 100) })), 12)
+        dernieres: compact((data || []).slice(0, 12).map((r: Row) => ({ montant: money(r.amount, currency), date: r.expense_date, type: r.expense_type, source: r.payment_source })), 12)
       };
     })());
     if (can("returns")) fetchTasks.push((async () => {
@@ -206,9 +206,9 @@ Deno.serve(async (req) => {
       context.achats = { bons_recents: compact((data || []).slice(0, 15).map((r: Row) => ({ numero: r.order_number, statut: r.status, total: money(r.total, currency), date: r.order_date, livraison_prevue: r.expected_date, facture_fournisseur: r.supplier_invoice_number, echeance: r.due_date })), 15) };
     })());
     if (can("deliveries")) fetchTasks.push((async () => {
-      const { data, error } = await admin.from("deliveries").select("delivery_number,status,recipient_name,created_at,dispatched_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(40);
+      const { data, error } = await admin.from("deliveries").select("delivery_number,status,created_at,dispatched_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(40);
       if (error) throw error;
-      context.livraisons = { bons_recents: compact((data || []).slice(0, 12).map((r: Row) => ({ numero: r.delivery_number, statut: r.status, destinataire: r.recipient_name, date: r.created_at, sortie: r.dispatched_at })), 12) };
+      context.livraisons = { bons_recents: compact((data || []).slice(0, 12).map((r: Row) => ({ numero: r.delivery_number, statut: r.status, date: r.created_at, sortie: r.dispatched_at })), 12) };
     })());
     if (can("web_orders")) fetchTasks.push((async () => {
       const { data, error } = await admin.from("web_orders").select("order_number,status,subtotal,currency,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(50);
