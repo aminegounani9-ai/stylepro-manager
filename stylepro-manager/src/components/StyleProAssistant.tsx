@@ -12,9 +12,6 @@ type Props = {
   currentView: string
 }
 
-const welcome = (name: string) =>
-  `Salam ! Ana assistant ta3 ${name}. Nقدر نعاونك في المبيعات، المخزون، المشتريات، التوصيلات وباقي modules. اسقسي واش حبيت ونرد عليك باختصار وبنفس لغتك.`
-
 const suggestions = [
   'Comment enregistrer une vente ?',
   'Quel est mon stock faible ?',
@@ -32,16 +29,19 @@ export default function StyleProAssistant({ storeId, storeName, userId, language
   const storageKey = `stylepro-ai-chat:${storeId}:${userId}`
 
   useEffect(() => {
+    let saved: ChatMessage[] = []
     try {
       const raw = localStorage.getItem(storageKey)
-      const saved = raw ? JSON.parse(raw) as ChatMessage[] : []
-      setMessages(Array.isArray(saved) ? saved.filter(item =>
+      const parsed = raw ? JSON.parse(raw) as ChatMessage[] : []
+      saved = Array.isArray(parsed) ? parsed.filter(item =>
         item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string'
-      ).slice(-16) : [])
-    } catch {
-      setMessages([])
-    }
-    setError('')
+      ).slice(-16) : []
+    } catch { /* start with an empty conversation */ }
+    const timer = window.setTimeout(() => {
+      setMessages(saved)
+      setError('')
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [storageKey])
 
   useEffect(() => {
