@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     const can = (key: ModuleKey) => hasPermission(role, permissions, key) && (enabledModules.size === 0 || enabledModules.get(key) !== false);
     const currency = String(store.currency || "DZD");
     const context: Record<string, unknown> = {
-      boutique: { nom: store.name, devise: currency, fuseau: store.timezone, langue_parametree: setting?.language || "fr" },
+      boutique: { nom: store.name, devise: currency, fuseau: store.timezone, langue_parametree: setting?.language || "fr", ecran_actuel: safeText(body.current_view, 40) },
       logiciel: {
         nom: "StylePro Manager",
         modules: {
@@ -223,7 +223,7 @@ Deno.serve(async (req) => {
     if (can("sales")) fetchTasks.push((async () => {
       const { data, error } = await admin.from("cash_register_sessions").select("status,opened_at,closed_at,opening_float,expected_cash,closing_cash_count,cash_difference,total_sales,net_profit").eq("store_id", storeId).order("opened_at", { ascending: false }).limit(10);
       if (error) throw error;
-      context.caisse = { sessions_recentes: compact((data || []).slice(0, 6).map((r: Row) => ({ statut: r.status, ouverture: r.opened_at, fermeture: r.closed_at, fond_initial: money(r.opening_float, currency), ventes: money(r.total_sales, currency), solde_attendu: money(r.expected_cash, currency), montant_compte: r.closing_cash_count == null ? null : money(r.closing_cash_count, currency), ecart: r.cash_difference == null ? null : money(r.cash_difference, currency), resultat_net_indicatif: r.net_profit == null ? null : money(r.net_profit, currency) })), 6) };
+      context.caisse = { sessions_recentes: compact((data || []).slice(0, 6).map((r: Row) => ({ statut: r.status, ouverture: r.opened_at, fermeture: r.closed_at, fond_initial: money(r.opening_float, currency), ventes: money(r.total_sales, currency), solde_attendu: money(r.expected_cash, currency), montant_compte: r.closing_cash_count == null ? null : money(r.closing_cash_count, currency), ecart: r.cash_difference == null ? null : money(r.cash_difference, currency), resultat_net_indicatif: !can("expenses") || r.net_profit == null ? undefined : money(r.net_profit, currency) })), 6) };
     })());
     await Promise.all(fetchTasks);
 
