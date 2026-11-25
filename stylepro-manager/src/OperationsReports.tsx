@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, FileText, Printer, PackageCheck, WalletCards, CalendarDays } from 'lucide-react'
+import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 
 type Sale = { id: string; sale_number: number; total: number; status: string; created_at: string; completed_at?: string | null }
 type Expense = { amount: number; expense_date: string }
 type ReturnRecord = { sale_id: string; total: number; created_at: string }
 type LowStock = { id: string; sku: string; current: number; minimum: number }
+type Reservation = { id: string; reservation_number: number; item_description: string; quantity: number; quantity_reserve: number; quantity_boutique: number; total_amount: number; status: string; created_at: string }
+type ReservationPayment = { reservation_id: string; amount: number; created_at: string }
 
 type Props = {
+  storeId: string
   sales: Sale[]
   expenses: Expense[]
   returns: ReturnRecord[]
@@ -29,11 +33,36 @@ const csvCell = (value: unknown) => {
   const safe = /^[=+@-]/.test(text) ? "'" + text : text
   return '"' + safe.replace(/"/g, '""') + '"'
 }
-export default function OperationsReports({ sales, expenses, returns, lowStock, currency, storeName }: Props) {
+export default function OperationsReports({ storeId, sales, expenses, returns, lowStock, currency, storeName }: Props) {
   const today = localDateKey(new Date())
   const [dateFrom, setDateFrom] = useState(today)
   const [dateTo, setDateTo] = useState(today)
+  const [reservations, setReservations] = useState<Reservation[]>([])
+  const [reservationPayments, setReservationPayments] = useState<ReservationPayment[]>([])
+  const [reservationLoading, setReservationLoading] = useState(false)
   const validRange = dateFrom <= dateTo
+
+  useEffect(() => {
+    if (!storeId) return
+    let active = true
+    const loadReservations = async () => {
+      setReservationLoading(true)
+      const [reservationResult, paymentResult] = await Promise.all([
+        supabase.from('customer_reservations').select('id,reservation_number,item_description,quantity,quantity_reserve,quantity_boutique,total_amount,status,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(3000),
+        supabase.from('customer_reservation_payments').select('reservation_id,amount,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(10000),
+      ])
+      if (!active) return
+      if (reservationResult.error || paymentResult.error) {
+        console.error('Chargement des réservations dans les rapports impossible', reservationResult.error || paymentResult.error)
+      } else {
+        setReservations((reservationResult.data || []) as Reservation[])
+        setReservationPayments((paymentResult.data || []) as ReservationPayment[])
+      }
+      setReservationLoading(false)
+    }
+    void loadReservations()
+    return () => { active = false }
+  }, [storeId])
 
   const report = useMemo(() => {
     if (!validRange) return { daySales: [], dayReturns: [], dayExpenses: [], grossSales: 0, returned: 0, netSales: 0, costs: 0, netAfterExpenses: 0 }
@@ -77,6 +106,22 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
     return buckets
   }, [dateFrom, dateTo, report, validRange])
   const trendMax = Math.max(1, ...dailyTrend.map(item => item.sales))
+  const inReportRange = (value: string) => {
+    const key = localDateKey(new Date(value))
+    return key >= dateFrom && key <= dateTo
+  }
+  const reportReservations = reservations.filter(row => inReportRange(row.created_at))
+  const reportReservationIds = new Set(reportReservations.map(row => row.id))
+  const paidByReservation = reservationPayments.reduce<Record<string, number>>((map, payment) => {
+    map[payment.reservation_id] = (map[payment.reservation_id] || 0) + Number(payment.amount || 0)
+    return map
+  }, {})
+  const reservationAdvances = reservationPayments.filter(payment => reportReservationIds.has(payment.reservation_id) && inReportRange(payment.created_at))
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+  const activeReservations = reportReservations.filter(row => !['cancelled', 'delivered'].includes(row.status))
+  const reservationOutstanding = activeReservations.reduce((sum, row) => sum + Math.max(0, Number(row.total_amount) - (paidByReservation[row.id] || 0)), 0)
+  const reserveUnits = activeReservations.reduce((sum, row) => sum + Number(row.quantity_reserve || 0), 0)
+  const boutiqueUnits = activeReservations.reduce((sum, row) => sum + Number(row.quantity_boutique || 0), 0)
 
   function setPreset(days: number) {
     const end = new Date()
@@ -95,6 +140,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
       ...report.daySales.map(sale => ['Vente', localDateKey(new Date(sale.completed_at || sale.created_at)), sale.sale_number, sale.total, currency, 'Facture complétée']),
       ...report.dayReturns.map((item, index) => ['Retour', localDateKey(new Date(item.created_at)), index + 1, item.total, currency, 'Retour enregistré']),
       ...report.dayExpenses.map((item, index) => ['Dépense', item.expense_date, index + 1, item.amount, currency, 'Dépense enregistrée']),
+      ...reportReservations.map(row => ['Réservation', localDateKey(new Date(row.created_at)), row.reservation_number, row.total_amount, currency, row.item_description + '; Qté ' + row.quantity + '; Réserve ' + row.quantity_reserve + '; Boutique ' + row.quantity_boutique + '; Statut ' + row.status + '; Avances ' + (paidByReservation[row.id] || 0)]),
       ...lowStock.map(item => ['Alerte stock', today, item.sku, Math.max(0, item.minimum - item.current), 'unité(s)', `Stock actuel: ${item.current}; minimum: ${item.minimum}`]),
       [],
       ['TOTAL VENTES', '', '', report.grossSales, currency, ''],
@@ -118,6 +164,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
       ...report.daySales.map(sale => `<tr><td>Vente</td><td>${escapePrintHtml(localDateKey(new Date(sale.completed_at || sale.created_at)))}</td><td>#${escapePrintHtml(sale.sale_number)}</td><td>${escapePrintHtml(formatMoney(Number(sale.total), currency))}</td></tr>`),
       ...report.dayReturns.map((item, index) => `<tr><td>Retour</td><td>${escapePrintHtml(localDateKey(new Date(item.created_at)))}</td><td>${index + 1}</td><td>-${escapePrintHtml(formatMoney(Number(item.total), currency))}</td></tr>`),
       ...report.dayExpenses.map((item, index) => `<tr><td>Dépense</td><td>${escapePrintHtml(item.expense_date)}</td><td>${index + 1}</td><td>-${escapePrintHtml(formatMoney(Number(item.amount), currency))}</td></tr>`),
+      ...reportReservations.map(row => `<tr><td>Réservation</td><td>${escapePrintHtml(localDateKey(new Date(row.created_at)))}</td><td>#${escapePrintHtml(row.reservation_number)} · ${escapePrintHtml(row.item_description)} · Réserve ${row.quantity_reserve} / Boutique ${row.quantity_boutique} · ${escapePrintHtml(row.status)}</td><td>${escapePrintHtml(formatMoney(Number(row.total_amount), currency))}</td></tr>`),
     ].join('')
     const stockRows = lowStock.map(item => `<tr><td>${escapePrintHtml(item.sku)}</td><td>${item.current}</td><td>${item.minimum}</td><td>${Math.max(0, item.minimum - item.current)}</td></tr>`).join('')
     const content = `<table><thead><tr><th>Indicateur</th><th>Montant</th></tr></thead><tbody>
@@ -130,7 +177,7 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
     <p><strong>Activité :</strong> ${report.daySales.length} vente(s) · ${report.dayReturns.length} retour(s) · ${report.dayExpenses.length} dépense(s)</p>
     <h2>Journal des opérations</h2>
     <table><thead><tr><th>Opération</th><th>Date</th><th>Référence</th><th>Montant</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Aucune opération pour cette période.</td></tr>'}</tbody></table>
-    <h2>Alertes de stock</h2>
+    <h2>Réservations & arrhes</h2><p>${reportReservations.length} bon(s) · Avances encaissées sur la période : ${escapePrintHtml(formatMoney(reservationAdvances, currency))} · Solde actif : ${escapePrintHtml(formatMoney(reservationOutstanding, currency))} · Quantités réservées actives : Réserve ${reserveUnits}, Boutique ${boutiqueUnits}</p><h2>Alertes de stock</h2>
     <table><thead><tr><th>Référence</th><th>Stock actuel</th><th>Seuil minimum</th><th>Manque</th></tr></thead><tbody>${stockRows || '<tr><td colspan="4">Aucune alerte de stock chargée.</td></tr>'}</tbody></table>
     <p>Rapport calculé à partir des enregistrements chargés dans StylePro Manager. Le solde indicatif n'est ni un bénéfice net comptable certifié ni un comptage physique de caisse.</p>`
     const opened = openPrintPreview({ title: 'Rapport de gestion', storeName, subtitle: `Période : ${dateFrom} → ${dateTo} · Devise : ${currency}`, content, format: 'a4' })
@@ -163,6 +210,20 @@ export default function OperationsReports({ sales, expenses, returns, lowStock, 
       <div><span>Dépenses</span><strong>{formatMoney(report.costs, currency)}</strong><small>{report.dayExpenses.length} dépense(s)</small></div>
       <div className="operations-report-total"><span>Solde indicatif</span><strong>{formatMoney(report.netAfterExpenses, currency)}</strong><small>Hors comptage physique de caisse</small></div>
     </div>
+    <section className="operations-reservations-report">
+      <div className="operations-reorder-heading"><div><h3>Réservations & bons d’arrhes</h3><p>Suivi des avances et des quantités retirées des emplacements source.</p></div><span>{reservationLoading ? 'Actualisation…' : reportReservations.length + ' bon(s)'}</span></div>
+      <div className="operations-report-kpis">
+        <div><span>Bons sur la période</span><strong>{reportReservations.length}</strong><small>Créés entre les deux dates</small></div>
+        <div><span>Avances encaissées</span><strong>{formatMoney(reservationAdvances, currency)}</strong><small>Paiements reçus pendant la période</small></div>
+        <div><span>Solde à percevoir</span><strong>{formatMoney(reservationOutstanding, currency)}</strong><small>Bons actifs de la période</small></div>
+        <div><span>Qté depuis Réserve</span><strong>{reserveUnits}</strong><small>Unités encore réservées</small></div>
+        <div><span>Qté depuis Boutique</span><strong>{boutiqueUnits}</strong><small>Unités encore réservées</small></div>
+      </div>
+      <div className="operations-reservations-table-wrap"><table><thead><tr><th>Bon</th><th>Article</th><th>Qté totale</th><th>Réserve</th><th>Boutique</th><th>Montant</th><th>Avances</th><th>Statut</th></tr></thead><tbody>
+        {reportReservations.map(row => <tr key={row.id}><td>#{row.reservation_number}<small>{localDateKey(new Date(row.created_at))}</small></td><td>{row.item_description}</td><td>{row.quantity}</td><td>{row.quantity_reserve}</td><td>{row.quantity_boutique}</td><td>{formatMoney(Number(row.total_amount), currency)}</td><td>{formatMoney(paidByReservation[row.id] || 0, currency)}</td><td>{row.status}</td></tr>)}
+        {!reportReservations.length && <tr><td colSpan={8}>{reservationLoading ? 'Chargement…' : 'Aucune réservation sur cette période.'}</td></tr>}
+      </tbody></table></div>
+    </section>
     <div className="operations-trend">
       <div className="operations-reorder-heading"><FileText size={18}/><strong>Évolution de l'activité</strong><span>{dailyTrend.length} période(s)</span></div>
       {dailyTrend.length === 0 || !report.daySales.length && !report.dayReturns.length && !report.dayExpenses.length
