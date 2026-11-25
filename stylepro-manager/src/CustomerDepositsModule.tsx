@@ -34,7 +34,7 @@ type Props = {
   onCustomersChange?: (customers: Customer[]) => void
 }
 const money = (value: number, currency: string) => new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + ' ' + currency
-const methodLabel = (method: string) => ({ cash: 'Espèces', card: 'Carte', transfer: 'Virement', other: 'Autre' }[method] || method)
+const methodLabel = (method: string) => ({ cash: 'Espèces', card: 'Carte', transfer: 'Virement', other: 'Autre' } as Record<string, string>)[method] || method
 const statusLabel = (status: Reservation['status']) => ({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' }[status])
 const today = () => new Date().toLocaleDateString('en-CA')
 
@@ -285,7 +285,7 @@ export default function CustomerDepositsModule({ storeId, storeName, currency = 
         <p><strong>Nom :</strong> ${escapePrintHtml(row.customer_name)} &nbsp; <strong>Téléphone :</strong> ${escapePrintHtml(row.customer_phone || '—')}</p>
         <h3>Article réservé</h3>
         <table><thead><tr><th>Désignation</th><th>Qté</th><th>Taille</th><th>Couleur</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody><tr><td>${escapePrintHtml(row.item_description)}</td><td>${row.quantity}</td><td>${escapePrintHtml(row.size || '—')}</td><td>${escapePrintHtml(row.color || '—')}</td><td>${escapePrintHtml(money(row.unit_price, currency))}</td><td>${escapePrintHtml(money(row.total_amount, currency))}</td></tr></tbody></table>
-        <div class="deposit-receipt-summary"><div><span>Montant total</span><strong>${escapePrintHtml(money(row.total_amount, currency))}</strong></div><div><span>Avance reçue</span><strong>${escapePrintHtml(money(row.paid, currency))}</strong></div><div><span>Reste à payer</span><strong>${escapePrintHtml(money(row.remaining, currency))}</strong></div></div>
+        <div class="summary-grid"><div class="summary-card"><span>Montant total</span><strong>${escapePrintHtml(money(row.total_amount, currency))}</strong></div><div class="summary-card"><span>Avance reçue</span><strong>${escapePrintHtml(money(row.paid, currency))}</strong></div><div class="summary-card"><span>Reste à payer</span><strong>${escapePrintHtml(money(row.remaining, currency))}</strong></div></div>
         ${row.expected_date ? '<p><strong>Date prévue de retrait :</strong> ' + escapePrintHtml(new Date(row.expected_date + 'T00:00:00').toLocaleDateString('fr-DZ')) + '</p>' : ''}
         ${row.notes ? '<p><strong>Remarque :</strong> ' + escapePrintHtml(row.notes) + '</p>' : ''}
         <h3>Historique des règlements</h3><table><thead><tr><th>Date</th><th>Mode</th><th>Montant</th></tr></thead><tbody>${paymentRows || '<tr><td colspan="3">Aucun règlement enregistré.</td></tr>'}</tbody></table>
