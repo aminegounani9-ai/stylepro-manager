@@ -8036,3 +8036,16 @@ body { min-height: 100svh; }
 .settings-users-section{grid-column:1/-1;display:grid;gap:16px;min-width:0}
 .settings-users-section>.settings-section-heading{margin-bottom:0}
 @media(max-width:760px){.settings-quick-nav{position:static;gap:7px;padding:9px}.settings-quick-nav a{flex:1 1 auto;justify-content:center;padding:0 10px}.settings-page .panel{padding:16px}}
+
+
+/* Customer reservation source allocation and dashboard report */
+.operations-reservations-report{margin:22px 0;padding:18px;border:1px solid var(--border-color,#e4e0d8);border-radius:16px;background:var(--surface-color,#fff)}
+.operations-reservations-report .operations-reorder-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.operations-reservations-report .operations-reorder-heading h3{margin:0 0 4px}
+.operations-reservations-report .operations-reorder-heading p{margin:0;color:var(--text-muted,#78817c);font-size:13px}
+.operations-reservations-table-wrap{width:100%;overflow:auto;border:1px solid var(--border-color,#e4e0d8);border-radius:12px}
+.operations-reservations-table-wrap table{width:100%;min-width:760px;border-collapse:collapse}
+.operations-reservations-table-wrap th,.operations-reservations-table-wrap td{padding:11px 12px;border-bottom:1px solid var(--border-color,#e4e0d8);text-align:left;white-space:nowrap}
+.operations-reservations-table-wrap td small{display:block;color:var(--text-muted,#78817c);margin-top:3px}
+.customer-deposit-form .customer-deposit-field small{display:block;margin-top:5px;color:var(--text-muted,#78817c);font-size:12px}
+@media(max-width:760px){.operations-reservations-report{padding:12px}.operations-reservations-report .operations-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.operations-reservations-table-wrap table{min-width:720px}}
