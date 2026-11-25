@@ -47,12 +47,16 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
     let active = true
     const loadReservations = async () => {
       setReservationLoading(true)
+      setReservations([])
+      setReservationPayments([])
       const [reservationResult, paymentResult] = await Promise.all([
         supabase.from('customer_reservations').select('id,reservation_number,item_description,quantity,quantity_reserve,quantity_boutique,total_amount,status,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(3000),
         supabase.from('customer_reservation_payments').select('reservation_id,amount,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(10000),
       ])
       if (!active) return
       if (reservationResult.error || paymentResult.error) {
+        setReservations([])
+        setReservationPayments([])
         console.error('Chargement des réservations dans les rapports impossible', reservationResult.error || paymentResult.error)
       } else {
         setReservations((reservationResult.data || []) as Reservation[])
