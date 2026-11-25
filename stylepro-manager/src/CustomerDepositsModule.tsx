@@ -6,6 +6,7 @@ import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 import './customer-deposits.css'
 
 type Customer = { id: string; full_name: string; phone: string | null }
+type StockLocation = { id: string; name: string }
 type Variant = { id: string; product_id: string; sku: string; size: string | null; color: string | null; sale_price: number }
 type Reservation = {
   id: string
@@ -14,6 +15,8 @@ type Reservation = {
   variant_id: string | null
   item_description: string
   quantity: number
+  quantity_reserve: number
+  quantity_boutique: number
   size: string | null
   color: string | null
   unit_price: number
@@ -44,6 +47,8 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
   const [reservations, setReservations] = useState<ReservationView[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [variants, setVariants] = useState<Variant[]>([])
+  const [stockLocations, setStockLocations] = useState<StockLocation[]>([])
+  const [sourceStock, setSourceStock] = useState({ reserve: 0, boutique: 0 })
   const [products, setProducts] = useState<Record<string, string>>({})
   const [todayDate] = useState(today)
   const [loading, setLoading] = useState(true)
@@ -58,7 +63,8 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
   const [customerPhone, setCustomerPhone] = useState('')
   const [variantId, setVariantId] = useState('')
   const [itemDescription, setItemDescription] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [quantityReserve, setQuantityReserve] = useState('0')
+  const [quantityBoutique, setQuantityBoutique] = useState('0')
   const [size, setSize] = useState('')
   const [color, setColor] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
@@ -76,12 +82,13 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     setLoading(true)
     setError('')
     try {
-      const [customerResult, reservationResult, paymentResult, variantResult, productResult] = await Promise.all([
+      const [customerResult, reservationResult, paymentResult, variantResult, productResult, locationResult] = await Promise.all([
         supabase.from('customers').select('id,full_name,phone').eq('store_id', storeId).order('full_name').limit(2000),
-        supabase.from('customer_reservations').select('id,reservation_number,customer_id,variant_id,item_description,quantity,size,color,unit_price,total_amount,expected_date,status,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('customer_reservations').select('id,reservation_number,customer_id,variant_id,item_description,quantity,quantity_reserve,quantity_boutique,size,color,unit_price,total_amount,expected_date,status,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(1000),
         supabase.from('customer_reservation_payments').select('id,reservation_id,amount,method,reference,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(5000),
         supabase.from('product_variants').select('id,product_id,sku,size,color,sale_price').eq('store_id', storeId).eq('active', true).order('sku').limit(1000),
         supabase.from('products').select('id,name').eq('store_id', storeId).eq('active', true).order('name').limit(500),
+        supabase.from('stock_locations').select('id,name').eq('store_id', storeId).order('name'),
       ])
       if (customerResult.error) throw customerResult.error
       if (reservationResult.error) throw reservationResult.error
@@ -97,6 +104,8 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
       onCustomersChange?.(customerRows)
       setPayments(paymentRows)
       setVariants((variantResult.data || []) as Variant[])
+      if (locationResult.error) throw locationResult.error
+      setStockLocations((locationResult.data || []) as StockLocation[])
       setProducts(Object.fromEntries((productResult.data || []).map(product => [String(product.id), String(product.name)])))
       setReservations(reservationRows.map(row => {
         const customer = customerMap.get(row.customer_id)
@@ -105,6 +114,8 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
           ...row,
           reservation_number: Number(row.reservation_number),
           quantity: Number(row.quantity),
+          quantity_reserve: Number(row.quantity_reserve || 0),
+          quantity_boutique: Number(row.quantity_boutique || 0),
           unit_price: Number(row.unit_price),
           total_amount: Number(row.total_amount),
           customer_name: customer?.full_name || 'Client introuvable',
@@ -125,7 +136,9 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     return () => window.clearTimeout(timer)
   }, [load])
 
-  const quantityValue = Math.max(0, Number(quantity) || 0)
+  const reserveQuantityValue = Math.max(0, Number(quantityReserve) || 0)
+  const boutiqueQuantityValue = Math.max(0, Number(quantityBoutique) || 0)
+  const quantityValue = reserveQuantityValue + boutiqueQuantityValue
   const priceValue = Math.max(0, Number(unitPrice) || 0)
   const totalValue = Math.round(quantityValue * priceValue * 100) / 100
   const advanceValue = Math.max(0, Number(advance) || 0)
@@ -148,7 +161,9 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     setCustomerPhone('')
     setVariantId('')
     setItemDescription('')
-    setQuantity('1')
+    setQuantityReserve('0')
+    setQuantityBoutique('0')
+    setSourceStock({ reserve: 0, boutique: 0 })
     setSize('')
     setColor('')
     setUnitPrice('')
@@ -158,25 +173,42 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     setNotes('')
   }
 
-  function chooseVariant(id: string) {
+  async function chooseVariant(id: string) {
     setVariantId(id)
+    setQuantityReserve('0')
+    setQuantityBoutique('0')
+    setSourceStock({ reserve: 0, boutique: 0 })
     const variant = variants.find(row => row.id === id)
     if (!variant) return
     setItemDescription(products[variant.product_id] || '')
     setSize(variant.size || '')
     setColor(variant.color || '')
     setUnitPrice(String(variant.sale_price || ''))
+    const reserveLocation = stockLocations.find(location => location.name.trim().toLocaleLowerCase('fr') === 'réserve')
+    const boutiqueLocation = stockLocations.find(location => location.name.trim().toLocaleLowerCase('fr') === 'boutique')
+    const { data, error: movementError } = await supabase.from('stock_movements')
+      .select('location_id,quantity_delta').eq('store_id', storeId).eq('variant_id', id)
+    if (movementError) {
+      setError('Impossible de lire le stock disponible : ' + movementError.message)
+      return
+    }
+    const totals = (data || []).reduce((acc, movement) => {
+      if (movement.location_id === reserveLocation?.id) acc.reserve += Number(movement.quantity_delta || 0)
+      if (movement.location_id === boutiqueLocation?.id) acc.boutique += Number(movement.quantity_delta || 0)
+      return acc
+    }, { reserve: 0, boutique: 0 })
+    setSourceStock({ reserve: Math.max(0, totals.reserve), boutique: Math.max(0, totals.boutique) })
   }
 
   async function createReservation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canAdd) return
-    if (!customerName.trim() || customerPhone.trim().length < 5 || !itemDescription.trim()) {
-      setError('Renseignez le nom, le téléphone du client et la désignation de l’article.')
+    if (!customerName.trim() || customerPhone.trim().length < 5 || !itemDescription.trim() || !variantId) {
+      setError('Renseignez le client et sélectionnez un article du catalogue.')
       return
     }
-    if (!Number.isSafeInteger(quantityValue) || quantityValue < 1 || priceValue <= 0 || totalValue <= 0) {
-      setError('Vérifiez la quantité et le prix unitaire.')
+    if (!Number.isSafeInteger(reserveQuantityValue) || !Number.isSafeInteger(boutiqueQuantityValue) || quantityValue < 1 || reserveQuantityValue > sourceStock.reserve || boutiqueQuantityValue > sourceStock.boutique || priceValue <= 0 || totalValue <= 0) {
+      setError('Vérifiez les quantités : elles doivent être entières et ne pas dépasser le stock disponible dans chaque source.')
       return
     }
     if (advanceValue <= 0 || advanceValue > totalValue) {
@@ -195,12 +227,14 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         if (!cashSession) throw new Error('Ouvrez votre caisse dans Ventes / Caisse avant d’enregistrer une avance en espèces.')
         cashSessionId = cashSession.id
       }
-      const { data, error: rpcError } = await supabase.rpc('create_customer_reservation', {
+      const { data, error: rpcError } = await supabase.rpc('create_customer_reservation_from_stock', {
         p_store_id: storeId,
         p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
         p_item_description: itemDescription.trim(),
         p_quantity: quantityValue,
+        p_quantity_reserve: reserveQuantityValue,
+        p_quantity_boutique: boutiqueQuantityValue,
         p_unit_price: priceValue,
         p_total_amount: totalValue,
         p_advance_amount: advanceValue,
@@ -303,7 +337,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         <h3>Informations du client</h3>
         <p><strong>Nom :</strong> ${escapePrintHtml(row.customer_name)} &nbsp; <strong>Téléphone :</strong> ${escapePrintHtml(row.customer_phone || '—')}</p>
         <h3>Article réservé</h3>
-        <table><thead><tr><th>Désignation</th><th>Qté</th><th>Taille</th><th>Couleur</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody><tr><td>${escapePrintHtml(row.item_description)}</td><td>${row.quantity}</td><td>${escapePrintHtml(row.size || '—')}</td><td>${escapePrintHtml(row.color || '—')}</td><td>${escapePrintHtml(money(row.unit_price, currency))}</td><td>${escapePrintHtml(money(row.total_amount, currency))}</td></tr></tbody></table>
+        <table><thead><tr><th>Désignation</th><th>Qté</th><th>Réserve</th><th>Boutique</th><th>Taille</th><th>Couleur</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody><tr><td>${escapePrintHtml(row.item_description)}</td><td>${row.quantity}</td><td>${row.quantity_reserve}</td><td>${row.quantity_boutique}</td><td>${escapePrintHtml(row.size || '—')}</td><td>${escapePrintHtml(row.color || '—')}</td><td>${escapePrintHtml(money(row.unit_price, currency))}</td><td>${escapePrintHtml(money(row.total_amount, currency))}</td></tr></tbody></table>
         <div class="summary-grid"><div class="summary-card"><span>Montant total</span><strong>${escapePrintHtml(money(row.total_amount, currency))}</strong></div><div class="summary-card"><span>Avance reçue</span><strong>${escapePrintHtml(money(row.paid, currency))}</strong></div><div class="summary-card"><span>Reste à payer</span><strong>${escapePrintHtml(money(row.remaining, currency))}</strong></div></div>
         ${row.expected_date ? '<p><strong>Date prévue de retrait :</strong> ' + escapePrintHtml(new Date(row.expected_date + 'T00:00:00').toLocaleDateString('fr-DZ')) + '</p>' : ''}
         ${row.notes ? '<p><strong>Remarque :</strong> ' + escapePrintHtml(row.notes) + '</p>' : ''}
@@ -344,7 +378,9 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         <label className="customer-deposit-field"><span>Numéro de téléphone *</span><input required minLength={5} maxLength={30} type="tel" value={customerPhone} onChange={event => { setCustomerPhone(event.target.value); setSelectedCustomer('') }} placeholder="05 / 06 / 07…"/></label>
         <label className="customer-deposit-field customer-deposit-full"><span>Article du catalogue (facultatif)</span><select value={variantId} onChange={event => chooseVariant(event.target.value)}><option value="">Article personnalisé / non catalogué</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{products[variant.product_id] || 'Article'} · {variant.sku}{variant.size ? ' · ' + variant.size : ''}{variant.color ? ' · ' + variant.color : ''}</option>)}</select></label>
         <label className="customer-deposit-field customer-deposit-full"><span>Désignation de l’article réservé *</span><input required maxLength={300} value={itemDescription} onChange={event => { setItemDescription(event.target.value); setVariantId('') }} placeholder="Ex. Veste noire / robe sur commande…"/></label>
-        <label className="customer-deposit-field"><span>Quantité *</span><input required type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)}/></label>
+        <label className="customer-deposit-field"><span>Quantité depuis Réserve *</span><input required type="number" min="0" max={sourceStock.reserve} step="1" value={quantityReserve} onChange={event => setQuantityReserve(event.target.value)}/><small>Disponible : {sourceStock.reserve}</small></label>
+        <label className="customer-deposit-field"><span>Quantité depuis Boutique *</span><input required type="number" min="0" max={sourceStock.boutique} step="1" value={quantityBoutique} onChange={event => setQuantityBoutique(event.target.value)}/><small>Disponible : {sourceStock.boutique}</small></label>
+        <div className="customer-deposit-total-box"><span>Quantité totale réservée</span><strong>{quantityValue}</strong><small>Réserve {reserveQuantityValue} + Boutique {boutiqueQuantityValue}</small></div>
         <label className="customer-deposit-field"><span>Taille</span><input maxLength={40} value={size} onChange={event => setSize(event.target.value)} placeholder="S, M, 42…"/></label>
         <label className="customer-deposit-field"><span>Couleur</span><input maxLength={60} value={color} onChange={event => setColor(event.target.value)} placeholder="Noir, bleu…"/></label>
         <label className="customer-deposit-field"><span>Prix unitaire ({currency}) *</span><input required type="number" min="0.01" step="0.01" value={unitPrice} onChange={event => setUnitPrice(event.target.value)} placeholder="0,00"/></label>
@@ -355,7 +391,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         <div className="customer-deposit-balance"><span>Reste à payer</span><strong>{money(remainingValue, currency)}</strong></div>
         <label className="customer-deposit-field customer-deposit-full"><span>Remarque / détails complémentaires</span><textarea rows={2} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Détails de la commande, délai, consignes…"/></label>
       </div>
-      <div className="customer-deposit-form-footer"><span><CheckCircle2 size={15}/> Le bon est sauvegardé dans la boutique et son acompte est historisé.</span><button type="submit" className="primary-button" disabled={saving || !customerName.trim() || !customerPhone.trim() || !itemDescription.trim()}>{saving ? 'Enregistrement…' : 'Créer le bon et enregistrer l’avance'}</button></div>
+      <div className="customer-deposit-form-footer"><span><CheckCircle2 size={15}/> Le stock est immédiatement déduit de Réserve / Boutique et l’avance est historisée.</span><button type="submit" className="primary-button" disabled={saving || !customerName.trim() || !customerPhone.trim() || !itemDescription.trim() || !variantId || quantityValue < 1}>{saving ? 'Enregistrement…' : 'Créer le bon et enregistrer l’avance'}</button></div>
     </form>}
 
     {paymentTarget && <form className="customer-deposit-payment-form" onSubmit={addPayment}>
@@ -388,6 +424,6 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         </tbody>
       </table>
     </div>
-    <footer className="customer-deposits-footnote"><Clock3 size={15}/><span>Un bon d’arrhes est une réservation avec avance, pas une vente finalisée : il ne diminue pas le stock et n’augmente pas le chiffre d’affaires. La vente et la sortie du stock restent enregistrées dans Ventes / Caisse lors de la remise effective de l’article.</span></footer>
+    <footer className="customer-deposits-footnote"><Clock3 size={15}/><span>La quantité réservée est immédiatement retirée du stock disponible de sa source. En cas d’annulation autorisée, les quantités sont automatiquement réintégrées. La réservation et ses avances restent distinctes du chiffre d’affaires des ventes.</span></footer>
   </section>
 }
