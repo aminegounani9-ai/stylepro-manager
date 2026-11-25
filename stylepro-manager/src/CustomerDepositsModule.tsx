@@ -6,7 +6,6 @@ import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 import './customer-deposits.css'
 
 type Customer = { id: string; full_name: string; phone: string | null }
-type StockLocation = { id: string; name: string }
 type Variant = { id: string; product_id: string; sku: string; size: string | null; color: string | null; sale_price: number }
 type Reservation = {
   id: string
@@ -47,7 +46,6 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
   const [reservations, setReservations] = useState<ReservationView[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [variants, setVariants] = useState<Variant[]>([])
-  const [stockLocations, setStockLocations] = useState<StockLocation[]>([])
   const [sourceStock, setSourceStock] = useState({ reserve: 0, boutique: 0 })
   const [products, setProducts] = useState<Record<string, string>>({})
   const [todayDate] = useState(today)
@@ -82,13 +80,12 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     setLoading(true)
     setError('')
     try {
-      const [customerResult, reservationResult, paymentResult, variantResult, productResult, locationResult] = await Promise.all([
+      const [customerResult, reservationResult, paymentResult, variantResult, productResult] = await Promise.all([
         supabase.from('customers').select('id,full_name,phone').eq('store_id', storeId).order('full_name').limit(2000),
         supabase.from('customer_reservations').select('id,reservation_number,customer_id,variant_id,item_description,quantity,quantity_reserve,quantity_boutique,size,color,unit_price,total_amount,expected_date,status,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(1000),
         supabase.from('customer_reservation_payments').select('id,reservation_id,amount,method,reference,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(5000),
         supabase.from('product_variants').select('id,product_id,sku,size,color,sale_price').eq('store_id', storeId).eq('active', true).order('sku').limit(1000),
         supabase.from('products').select('id,name').eq('store_id', storeId).eq('active', true).order('name').limit(500),
-        supabase.from('stock_locations').select('id,name').eq('store_id', storeId).order('name'),
       ])
       if (customerResult.error) throw customerResult.error
       if (reservationResult.error) throw reservationResult.error
@@ -104,8 +101,6 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
       onCustomersChange?.(customerRows)
       setPayments(paymentRows)
       setVariants((variantResult.data || []) as Variant[])
-      if (locationResult.error) throw locationResult.error
-      setStockLocations((locationResult.data || []) as StockLocation[])
       setProducts(Object.fromEntries((productResult.data || []).map(product => [String(product.id), String(product.name)])))
       setReservations(reservationRows.map(row => {
         const customer = customerMap.get(row.customer_id)
@@ -184,20 +179,19 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
     setSize(variant.size || '')
     setColor(variant.color || '')
     setUnitPrice(String(variant.sale_price || ''))
-    const reserveLocation = stockLocations.find(location => location.name.trim().toLocaleLowerCase('fr') === 'réserve')
-    const boutiqueLocation = stockLocations.find(location => location.name.trim().toLocaleLowerCase('fr') === 'boutique')
-    const { data, error: movementError } = await supabase.from('stock_movements')
-      .select('location_id,quantity_delta').eq('store_id', storeId).eq('variant_id', id)
-    if (movementError) {
-      setError('Impossible de lire le stock disponible : ' + movementError.message)
+    const { data, error: stockError } = await supabase.rpc('get_customer_reservation_source_stock', {
+      p_store_id: storeId,
+      p_variant_id: id,
+    })
+    if (stockError) {
+      setError('Impossible de lire le stock disponible : ' + stockError.message)
       return
     }
-    const totals = (data || []).reduce((acc, movement) => {
-      if (movement.location_id === reserveLocation?.id) acc.reserve += Number(movement.quantity_delta || 0)
-      if (movement.location_id === boutiqueLocation?.id) acc.boutique += Number(movement.quantity_delta || 0)
-      return acc
-    }, { reserve: 0, boutique: 0 })
-    setSourceStock({ reserve: Math.max(0, totals.reserve), boutique: Math.max(0, totals.boutique) })
+    const stockRow = Array.isArray(data) ? data[0] : data
+    setSourceStock({
+      reserve: Math.max(0, Number(stockRow?.quantity_reserve || 0)),
+      boutique: Math.max(0, Number(stockRow?.quantity_boutique || 0)),
+    })
   }
 
   async function createReservation(event: FormEvent<HTMLFormElement>) {
