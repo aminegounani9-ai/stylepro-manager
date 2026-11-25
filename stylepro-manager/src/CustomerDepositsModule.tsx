@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Banknote, CalendarDays, CheckCircle2, Clock3, CreditCard, FileText, PackageCheck, Plus, Printer, RefreshCw, Search, UserRound, Wallet, X } from 'lucide-react'
+import { Banknote, CheckCircle2, Clock3, FileText, PackageCheck, Plus, Printer, RefreshCw, Search, Wallet, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 import './customer-deposits.css'
@@ -28,7 +28,6 @@ type ReservationView = Reservation & { customer_name: string; customer_phone: st
 type Props = {
   storeId: string
   storeName: string
-  userId: string
   currency?: string
   canAdd: boolean
   canEdit: boolean
@@ -39,12 +38,13 @@ const methodLabel = (method: string) => ({ cash: 'Espèces', card: 'Carte', tran
 const statusLabel = (status: Reservation['status']) => ({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' }[status])
 const today = () => new Date().toLocaleDateString('en-CA')
 
-export default function CustomerDepositsModule({ storeId, storeName, userId, currency = 'DZD', canAdd, canEdit, onCustomersChange }: Props) {
+export default function CustomerDepositsModule({ storeId, storeName, currency = 'DZD', canAdd, canEdit, onCustomersChange }: Props) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [reservations, setReservations] = useState<ReservationView[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [variants, setVariants] = useState<Variant[]>([])
   const [products, setProducts] = useState<Record<string, string>>({})
+  const [todayDate] = useState(today)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -85,8 +85,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
       if (customerResult.error) throw customerResult.error
       if (reservationResult.error) throw reservationResult.error
       if (paymentResult.error) throw paymentResult.error
-      if (variantResult.error) throw variantResult.error
-      if (productResult.error) throw productResult.error
+      // Catalogue data is optional for users who only have Clients permissions.
       const customerRows = (customerResult.data || []) as Customer[]
       const reservationRows = (reservationResult.data || []) as Reservation[]
       const paymentRows = (paymentResult.data || []) as Payment[]
@@ -330,7 +329,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         <label className="customer-deposit-field"><span>Taille</span><input maxLength={40} value={size} onChange={event => setSize(event.target.value)} placeholder="S, M, 42…"/></label>
         <label className="customer-deposit-field"><span>Couleur</span><input maxLength={60} value={color} onChange={event => setColor(event.target.value)} placeholder="Noir, bleu…"/></label>
         <label className="customer-deposit-field"><span>Prix unitaire ({currency}) *</span><input required type="number" min="0.01" step="0.01" value={unitPrice} onChange={event => setUnitPrice(event.target.value)} placeholder="0,00"/></label>
-        <label className="customer-deposit-field"><span>Date prévue de retrait</span><input type="date" min={today()} value={expectedDate} onChange={event => setExpectedDate(event.target.value)}/></label>
+        <label className="customer-deposit-field"><span>Date prévue de retrait</span><input type="date" min={todayDate} value={expectedDate} onChange={event => setExpectedDate(event.target.value)}/></label>
         <div className="customer-deposit-total-box"><span>Montant total calculé</span><strong>{money(totalValue, currency)}</strong><small>{quantityValue || 0} × {money(priceValue, currency)}</small></div>
         <label className="customer-deposit-field"><span>Avance reçue *</span><input required type="number" min="0.01" max={totalValue || undefined} step="0.01" value={advance} onChange={event => setAdvance(event.target.value)} placeholder="Montant de l’arrhes"/></label>
         <label className="customer-deposit-field"><span>Mode de paiement *</span><select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="cash">Espèces</option><option value="card">Carte</option><option value="transfer">Virement</option><option value="other">Autre</option></select></label>
