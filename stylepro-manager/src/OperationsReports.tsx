@@ -115,12 +115,11 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
     return key >= dateFrom && key <= dateTo
   }
   const reportReservations = reservations.filter(row => inReportRange(row.created_at))
-  const reportReservationIds = new Set(reportReservations.map(row => row.id))
   const paidByReservation = reservationPayments.reduce<Record<string, number>>((map, payment) => {
     map[payment.reservation_id] = (map[payment.reservation_id] || 0) + Number(payment.amount || 0)
     return map
   }, {})
-  const reservationAdvances = reservationPayments.filter(payment => reportReservationIds.has(payment.reservation_id) && inReportRange(payment.created_at))
+  const reservationAdvances = reservationPayments.filter(payment => inReportRange(payment.created_at))
     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
   const activeReservations = reportReservations.filter(row => !['cancelled', 'delivered'].includes(row.status))
   const reservationOutstanding = activeReservations.reduce((sum, row) => sum + Math.max(0, Number(row.total_amount) - (paidByReservation[row.id] || 0)), 0)
