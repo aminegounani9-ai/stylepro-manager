@@ -9,6 +9,8 @@ type Expense = { id:string; description:string; amount:number; expense_date:stri
 type Payment = { amount:number; method:string; status:string; created_at:string }
 type Purchase = { id:string; order_number:string; status:string; total:number; due_date:string|null; supplier_id:string|null }
 type CashSession = { id:string; opened_at:string; closed_at:string|null; status:string; expected_cash:number|null; closing_cash_count:number|null; cash_difference:number|null; net_profit:number|null }
+type Reservation = { id:string; reservation_number:number; item_description:string; quantity:number; quantity_reserve:number; quantity_boutique:number; total_amount:number; status:string; created_at:string }
+type ReservationPayment = { reservation_id:string; amount:number; created_at:string }
 
 type Props = { storeId:string; storeName:string; currency?:string }
 const localDate = (d:Date) => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
@@ -22,6 +24,8 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
  const [payments,setPayments]=useState<Payment[]>([])
  const [purchases,setPurchases]=useState<Purchase[]>([])
  const [sessions,setSessions]=useState<CashSession[]>([])
+ const [reservations,setReservations]=useState<Reservation[]>([])
+ const [reservationPayments,setReservationPayments]=useState<ReservationPayment[]>([])
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
  const load=useCallback(async()=>{
@@ -29,15 +33,17 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
   setLoading(true);setError('')
   try {
    const from=period==='month'?monthStart(0):period==='quarter'?monthStart(2):monthStart(11)
-   const [s,e,p,o,c]=await Promise.all([
+   const [s,e,p,o,c,rp,rpay]=await Promise.all([
     supabase.from('sales').select('id,sale_number,total,status,created_at,currency').eq('store_id',storeId).gte('created_at',from+'T00:00:00').order('created_at',{ascending:false}).limit(5000),
     supabase.from('expenses').select('id,description,amount,expense_date,expense_type,payment_source,payee_name').eq('store_id',storeId).gte('expense_date',from).order('expense_date',{ascending:false}).limit(5000),
     supabase.from('payments').select('amount,method,status,created_at').eq('store_id',storeId).gte('created_at',from+'T00:00:00').limit(5000),
     supabase.from('purchase_orders').select('id,order_number,status,total,due_date,supplier_id').eq('store_id',storeId).in('status',['draft','ordered','part_received']).order('created_at',{ascending:false}).limit(500),
     supabase.from('cash_register_sessions').select('id,opened_at,closed_at,status,expected_cash,closing_cash_count,cash_difference,net_profit').eq('store_id',storeId).gte('opened_at',from+'T00:00:00').order('opened_at',{ascending:false}).limit(100),
+    supabase.from('customer_reservations').select('id,reservation_number,item_description,quantity,quantity_reserve,quantity_boutique,total_amount,status,created_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(3000),
+    supabase.from('customer_reservation_payments').select('reservation_id,amount,created_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(10000),
    ])
-   if(s.error)throw s.error;if(e.error)throw e.error;if(p.error)throw p.error;if(o.error)throw o.error;if(c.error)throw c.error
-   setSales((s.data||[]) as Sale[]);setExpenses((e.data||[]) as Expense[]);setPayments((p.data||[]) as Payment[]);setPurchases((o.data||[]) as Purchase[]);setSessions((c.data||[]) as CashSession[])
+   if(s.error)throw s.error;if(e.error)throw e.error;if(p.error)throw p.error;if(o.error)throw o.error;if(c.error)throw c.error;if(rp.error)throw rp.error;if(rpay.error)throw rpay.error
+   setSales((s.data||[]) as Sale[]);setExpenses((e.data||[]) as Expense[]);setPayments((p.data||[]) as Payment[]);setPurchases((o.data||[]) as Purchase[]);setSessions((c.data||[]) as CashSession[]);setReservations((rp.data||[]) as Reservation[]);setReservationPayments((rpay.data||[]) as ReservationPayment[])
   } catch(err){setError(err instanceof Error?err.message:'Impossible de charger les données financières.')}
   finally{setLoading(false)}
  },[storeId,period])
@@ -49,6 +55,12 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
  const bankPaid=payments.filter(p=>p.status==='received'&&!['cash','mixed'].includes(p.method)).reduce((a,p)=>a+Number(p.amount||0),0)
  const openPurchases=purchases.reduce((a,p)=>a+Number(p.total||0),0)
  const estimatedResult=revenue-expensesTotal
+ const activeReservations=reservations.filter(r=>['reserved','ready'].includes(r.status))
+ const paidByReservation=reservationPayments.reduce<Record<string,number>>((map,p)=>{map[p.reservation_id]=(map[p.reservation_id]||0)+Number(p.amount||0);return map},{})
+ const reservationOutstanding=activeReservations.reduce((sum,r)=>sum+Math.max(0,Number(r.total_amount)-(paidByReservation[r.id]||0)),0)
+ const reservationAdvancesInPeriod=reservationPayments.filter(p=>p.created_at>=monthStart(period==='month'?0:period==='quarter'?2:11)+'T00:00:00').reduce((sum,p)=>sum+Number(p.amount||0),0)
+ const reserveUnits=activeReservations.reduce((sum,r)=>sum+Number(r.quantity_reserve||0),0)
+ const boutiqueUnits=activeReservations.reduce((sum,r)=>sum+Number(r.quantity_boutique||0),0)
  const expenseByType=useMemo(()=>Object.entries(expenses.reduce<Record<string,number>>((a,e)=>{a[e.expense_type]=(a[e.expense_type]||0)+Number(e.amount||0);return a},{})).sort((a,b)=>b[1]-a[1]),[expenses])
  const daily=(()=>{
   const count=period==='month'?new Date().getDate():period==='quarter'?90:365
@@ -77,6 +89,8 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
    <article><span><ArrowDownRight size={17}/> Dépenses enregistrées</span><strong>{money(expensesTotal,currency)}</strong><small>{expenses.length} opérations</small></article>
    <article className={estimatedResult>=0?'positive':'negative'}><span><TrendingUp size={17}/> Résultat estimatif</span><strong>{money(estimatedResult,currency)}</strong><small>CA moins dépenses saisies</small></article>
    <article><span><Wallet size={17}/> Commandes ouvertes</span><strong>{money(openPurchases,currency)}</strong><small>{purchases.length} bons non clôturés · pas un solde fournisseur payé</small></article>
+   <article><span><FileText size={17}/> Bons d’arrhes actifs</span><strong>{activeReservations.length}</strong><small>Réserve : {reserveUnits} · Boutique : {boutiqueUnits}</small></article>
+   <article><span><Banknote size={17}/> Avances clients</span><strong>{money(reservationAdvancesInPeriod,currency)}</strong><small>Avances reçues sur la période · reste actif : {money(reservationOutstanding,currency)}</small></article>
   </div>
   <div className="financial-grid">
    <section className="financial-card financial-chart"><div className="financial-card-head"><div><h3>Évolution du chiffre d’affaires</h3><p>Ventes finalisées sur la période</p></div><Banknote size={19}/></div><div className="financial-bars">{daily.map((d,i)=><div className="financial-bar-column" key={i}><div className="financial-bar-track"><span style={{height:(d.value/maxDaily*100)+'%'}} title={money(d.value,currency)} /></div><small>{d.label}</small></div>)}</div></section>
