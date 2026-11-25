@@ -6325,7 +6325,6 @@ const loadPromotions = useCallback(async () => {
               <>
               <CustomerDepositsModule
                 storeId={storeId}
-                userId={user?.id || ''}
                 storeName={stores.find(store => store.id === storeId)?.name || storeName || 'StylePro Manager'}
                 currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
                 canAdd={currentRole === 'admin' || modulePermissions.clients?.can_add === true}
