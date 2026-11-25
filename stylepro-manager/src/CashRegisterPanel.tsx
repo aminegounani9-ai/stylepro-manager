@@ -16,11 +16,12 @@ type CashSession = {
   opening_float: number
   status: 'open' | 'closed'
 }
-type CashHistoryRow = { id: string; opened_at: string; closed_at: string | null; opening_float: number; closing_cash_count: number | null; expected_cash: number | null; cash_difference: number | null; status: 'open' | 'closed'; closing_note: string | null }
+type CashHistoryRow = { id: string; opened_at: string; closed_at: string | null; opening_float: number; cash_customer_advances: number | null; closing_cash_count: number | null; expected_cash: number | null; cash_difference: number | null; status: 'open' | 'closed'; closing_note: string | null }
 
 type CashSummary = {
   opening_float: number
   cash_sales: number
+  cash_customer_advances: number
   cash_expenses: number
   cash_refunds: number
   expected_cash: number
@@ -45,6 +46,7 @@ const money = (n: number, currency: string) =>
 const asSummary = (row: Record<string, unknown>): CashSummary => ({
   opening_float: Number(row.opening_float ?? 0),
   cash_sales: Number(row.cash_sales ?? 0),
+  cash_customer_advances: Number(row.cash_customer_advances ?? 0),
   cash_expenses: Number(row.cash_expenses ?? 0),
   cash_refunds: Number(row.cash_refunds ?? 0),
   expected_cash: Number(row.expected_cash ?? 0),
@@ -85,7 +87,7 @@ export default function CashRegisterPanel({
         .select('id,store_id,cashier_id,opened_at,opening_float,status')
         .eq('store_id', storeId).eq('cashier_id', userId).eq('status', 'open').maybeSingle(),
       supabase.from('cash_register_sessions')
-        .select('id,opened_at,closed_at,opening_float,closing_cash_count,expected_cash,cash_difference,status,closing_note')
+        .select('id,opened_at,closed_at,opening_float,cash_customer_advances,closing_cash_count,expected_cash,cash_difference,status,closing_note')
         .eq('store_id', storeId).eq('cashier_id', userId)
         .order('opened_at', { ascending: false }).limit(10)
     ])
@@ -155,7 +157,11 @@ export default function CashRegisterPanel({
       })
       if (closeError) throw closeError
       const row = Array.isArray(data) ? data[0] : data
-      if (row && typeof row === 'object') setSummary(asSummary(row as Record<string, unknown>))
+      if (row && typeof row === 'object') {
+        const { data: cashSessionTotals } = await supabase.from('cash_register_sessions')
+          .select('cash_customer_advances').eq('id', session.id).maybeSingle()
+        setSummary(asSummary({ ...(row as Record<string, unknown>), cash_customer_advances: cashSessionTotals?.cash_customer_advances ?? 0 }))
+      }
       setSession(null)
       onSessionChange?.(null)
       setCounted('')
@@ -175,6 +181,7 @@ export default function CashRegisterPanel({
     const metrics = [
       ['Fond initial', summary.opening_float],
       ['Ventes espèces', summary.cash_sales],
+      ['Avances clients en espèces', summary.cash_customer_advances],
       ['Dépenses caisse', summary.cash_expenses],
       ['Remboursements espèces', summary.cash_refunds],
       ['Solde théorique', summary.expected_cash],
@@ -193,7 +200,7 @@ export default function CashRegisterPanel({
         <tbody>${metrics.map(([label, value]) => `<tr><td>${escapePrintHtml(label)}</td><td style="text-align:right;font-weight:700;white-space:nowrap">${escapePrintHtml(money(Number(value), currency))}</td></tr>`).join('')}</tbody>
       </table>
       <p><strong>État de clôture :</strong> ${difference === 0 ? 'Équilibrée' : difference > 0 ? 'Excédent' : 'Manquant'}</p>
-      <p>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, des dépenses sorties du tiroir et des remboursements espèces.</p>
+      <p>Le fond initial n’est pas un revenu. Le solde théorique tient compte des ventes et avances clients en espèces, des dépenses sorties du tiroir et des remboursements espèces.</p>
       <p>Le bénéfice net affiché est une estimation calculée à partir des coûts d’achat et des dépenses enregistrées. Il ne remplace pas une comptabilité certifiée.</p>`
     const opened = openPrintPreview({ title: 'Rapport de clôture de caisse', storeName, subtitle: `Clôture · ${new Date().toLocaleString('fr-DZ')} · Devise : ${currency}`, content, format: 'auto' })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
@@ -265,6 +272,7 @@ export default function CashRegisterPanel({
           <div className="cash-register-metrics">
             <div><span>Fond initial</span><strong>{money(summary.opening_float, currency)}</strong></div>
             <div><span>Ventes espèces</span><strong>{money(summary.cash_sales, currency)}</strong></div>
+            <div><span>Avances clients en espèces</span><strong>{money(summary.cash_customer_advances, currency)}</strong></div>
             <div><span>Dépenses caisse</span><strong>{money(summary.cash_expenses, currency)}</strong></div>
             <div><span>Remboursements espèces</span><strong>{money(summary.cash_refunds, currency)}</strong></div>
           </div>
@@ -291,11 +299,12 @@ export default function CashRegisterPanel({
       <section className="cash-register-history">
         <div className="cash-register-history-heading"><div><span className="cash-register-eyebrow">TRAÇABILITÉ</span><h4>Historique des sessions</h4></div><span>10 dernières sessions</span></div>
         {history.length ? <div className="table-wrap"><table>
-          <thead><tr><th>Ouverture</th><th>Clôture</th><th>Fond initial</th><th>Solde théorique</th><th>Compté</th><th>Écart</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Ouverture</th><th>Clôture</th><th>Fond initial</th><th>Avances clients</th><th>Solde théorique</th><th>Compté</th><th>Écart</th><th>Statut</th></tr></thead>
           <tbody>{history.map(row => <tr key={row.id}>
             <td>{new Date(row.opened_at).toLocaleString('fr-DZ')}</td>
             <td>{row.closed_at ? new Date(row.closed_at).toLocaleString('fr-DZ') : '—'}</td>
             <td>{money(Number(row.opening_float || 0), currency)}</td>
+            <td>{money(Number(row.cash_customer_advances || 0), currency)}</td>
             <td>{row.expected_cash == null ? '—' : money(Number(row.expected_cash), currency)}</td>
             <td>{row.closing_cash_count == null ? '—' : money(Number(row.closing_cash_count), currency)}</td>
             <td>{row.cash_difference == null ? '—' : <strong className={Number(row.cash_difference) === 0 ? 'cash-register-history-balanced' : 'cash-register-history-warning'}>{money(Number(row.cash_difference), currency)}</strong>}</td>
@@ -303,7 +312,7 @@ export default function CashRegisterPanel({
           </tr>)}</tbody>
         </table></div> : <p className="cash-register-history-empty">Aucune session enregistrée pour le moment.</p>}
       </section>
-      <footer className="cash-register-footnote"><Calculator size={15} /><span>Le fond initial n’est pas un revenu. Le solde théorique tient compte des paiements en espèces, dépenses sorties du tiroir et remboursements espèces. Le bénéfice affiché est une estimation basée sur les coûts d’achat et les dépenses enregistrées ; il ne remplace pas une comptabilité certifiée.</span></footer>
+      <footer className="cash-register-footnote"><Calculator size={15} /><span>Le fond initial n’est pas un revenu. Le solde théorique tient compte des ventes espèces et avances clients encaissées, des dépenses sorties du tiroir et des remboursements espèces. Le bénéfice affiché est une estimation basée sur les coûts d’achat et les dépenses enregistrées ; il ne remplace pas une comptabilité certifiée.</span></footer>
     </section>
   )
 }
