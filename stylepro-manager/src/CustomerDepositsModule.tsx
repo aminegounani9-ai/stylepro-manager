@@ -408,7 +408,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
           {filtered.map(row => <tr key={row.id}>
             <td><strong>#{row.reservation_number}</strong><small>{new Date(row.created_at).toLocaleDateString('fr-DZ')}</small></td>
             <td><strong>{row.customer_name}</strong><small>{row.customer_phone || '—'}</small></td>
-            <td><strong>{row.item_description}</strong><small>{row.quantity} × {row.size || 'Taille —'} · {row.color || 'Couleur —'}</small></td>
+            <td><strong>{row.item_description}</strong><small>{row.quantity} × {row.size || 'Taille —'} · {row.color || 'Couleur —'} · Réserve {row.quantity_reserve} / Boutique {row.quantity_boutique}</small></td>
             <td>{money(row.total_amount, currency)}</td><td className="deposit-paid">{money(row.paid, currency)}</td><td className={row.remaining > 0 ? 'deposit-due' : 'deposit-paid'}>{money(row.remaining, currency)}</td>
             <td>{row.expected_date ? new Date(row.expected_date + 'T00:00:00').toLocaleDateString('fr-DZ') : '—'}</td>
             <td><span className={'customer-deposit-status status-' + row.status}>{statusLabel(row.status)}</span></td>
