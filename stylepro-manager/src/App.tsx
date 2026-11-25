@@ -85,6 +85,7 @@ import './returns-enhancements.css'
 import CashRegisterPanel from './CashRegisterPanel'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
+import CustomerDepositsModule from './CustomerDepositsModule'
 import StockInsightsModule from './StockInsightsModule'
 import './atelier.css'
 
@@ -6321,6 +6322,16 @@ const loadPromotions = useCallback(async () => {
                 </section>
               </section>
             ) : currentView === 'customers' ? (
+              <>
+              <CustomerDepositsModule
+                storeId={storeId}
+                userId={user?.id || ''}
+                storeName={stores.find(store => store.id === storeId)?.name || storeName || 'StylePro Manager'}
+                currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+                canAdd={currentRole === 'admin' || modulePermissions.clients?.can_add === true}
+                canEdit={currentRole === 'admin' || modulePermissions.clients?.can_edit === true}
+                onCustomersChange={setPosCustomers}
+              />
               <section className="panel customers-crm-panel">
                 {(() => {
                   const metrics = posCustomers.map(customer => {
@@ -6354,6 +6365,7 @@ const loadPromotions = useCallback(async () => {
                   </>
                 })()}
               </section>
+              </>
             ) : currentView === 'statistics' ? (
               <>
                 <div className="welcome">
