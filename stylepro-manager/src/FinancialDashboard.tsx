@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, Download, Printer, RefreshCw, TrendingUp, Wallet } from 'lucide-react'
+import { Activity, ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, Download, FileText, Printer, RefreshCw, TrendingUp, Wallet } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 import './financial-dashboard.css'
@@ -42,8 +42,9 @@ export default function FinancialDashboard({storeId,storeName,currency='DZD'}:Pr
     supabase.from('customer_reservations').select('id,reservation_number,item_description,quantity,quantity_reserve,quantity_boutique,total_amount,status,created_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(3000),
     supabase.from('customer_reservation_payments').select('reservation_id,amount,created_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(10000),
    ])
-   if(s.error)throw s.error;if(e.error)throw e.error;if(p.error)throw p.error;if(o.error)throw o.error;if(c.error)throw c.error;if(rp.error)throw rp.error;if(rpay.error)throw rpay.error
-   setSales((s.data||[]) as Sale[]);setExpenses((e.data||[]) as Expense[]);setPayments((p.data||[]) as Payment[]);setPurchases((o.data||[]) as Purchase[]);setSessions((c.data||[]) as CashSession[]);setReservations((rp.data||[]) as Reservation[]);setReservationPayments((rpay.data||[]) as ReservationPayment[])
+   if(s.error)throw s.error;if(e.error)throw e.error;if(p.error)throw p.error;if(o.error)throw o.error;if(c.error)throw c.error
+   setSales((s.data||[]) as Sale[]);setExpenses((e.data||[]) as Expense[]);setPayments((p.data||[]) as Payment[]);setPurchases((o.data||[]) as Purchase[]);setSessions((c.data||[]) as CashSession[])
+   if(!rp.error && !rpay.error){setReservations((rp.data||[]) as Reservation[]);setReservationPayments((rpay.data||[]) as ReservationPayment[])}else{setReservations([]);setReservationPayments([])}
   } catch(err){setError(err instanceof Error?err.message:'Impossible de charger les données financières.')}
   finally{setLoading(false)}
  },[storeId,period])
