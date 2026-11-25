@@ -7048,6 +7048,7 @@ const loadPromotions = useCallback(async () => {
             </div>
 
             <OperationsReports
+              storeId={storeId}
               sales={analytics.sales}
               expenses={analytics.expenses}
               returns={analytics.returns}
