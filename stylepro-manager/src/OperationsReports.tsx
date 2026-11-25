@@ -28,6 +28,7 @@ const localDateKey = (date: Date) => {
 }
 const formatMoney = (value: number, currency: string) =>
   `${Number(value || 0).toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+const reservationStatusLabel = (status: string) => ({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' }[status] || status)
 const csvCell = (value: unknown) => {
   const text = String(value ?? '')
   const safe = /^[=+@-]/.test(text) ? "'" + text : text
@@ -143,7 +144,7 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
       ...report.daySales.map(sale => ['Vente', localDateKey(new Date(sale.completed_at || sale.created_at)), sale.sale_number, sale.total, currency, 'Facture complétée']),
       ...report.dayReturns.map((item, index) => ['Retour', localDateKey(new Date(item.created_at)), index + 1, item.total, currency, 'Retour enregistré']),
       ...report.dayExpenses.map((item, index) => ['Dépense', item.expense_date, index + 1, item.amount, currency, 'Dépense enregistrée']),
-      ...reportReservations.map(row => ['Réservation', localDateKey(new Date(row.created_at)), row.reservation_number, row.total_amount, currency, row.item_description + '; Qté ' + row.quantity + '; Réserve ' + row.quantity_reserve + '; Boutique ' + row.quantity_boutique + '; Statut ' + row.status + '; Avances ' + (paidByReservation[row.id] || 0)]),
+      ...reportReservations.map(row => ['Réservation', localDateKey(new Date(row.created_at)), row.reservation_number, row.total_amount, currency, row.item_description + '; Qté ' + row.quantity + '; Réserve ' + row.quantity_reserve + '; Boutique ' + row.quantity_boutique + '; Statut ' + reservationStatusLabel(row.status) + '; Avances ' + (paidByReservation[row.id] || 0)]),
       ...lowStock.map(item => ['Alerte stock', today, item.sku, Math.max(0, item.minimum - item.current), 'unité(s)', `Stock actuel: ${item.current}; minimum: ${item.minimum}`]),
       [],
       ['TOTAL VENTES', '', '', report.grossSales, currency, ''],
@@ -167,7 +168,7 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
       ...report.daySales.map(sale => `<tr><td>Vente</td><td>${escapePrintHtml(localDateKey(new Date(sale.completed_at || sale.created_at)))}</td><td>#${escapePrintHtml(sale.sale_number)}</td><td>${escapePrintHtml(formatMoney(Number(sale.total), currency))}</td></tr>`),
       ...report.dayReturns.map((item, index) => `<tr><td>Retour</td><td>${escapePrintHtml(localDateKey(new Date(item.created_at)))}</td><td>${index + 1}</td><td>-${escapePrintHtml(formatMoney(Number(item.total), currency))}</td></tr>`),
       ...report.dayExpenses.map((item, index) => `<tr><td>Dépense</td><td>${escapePrintHtml(item.expense_date)}</td><td>${index + 1}</td><td>-${escapePrintHtml(formatMoney(Number(item.amount), currency))}</td></tr>`),
-      ...reportReservations.map(row => `<tr><td>Réservation</td><td>${escapePrintHtml(localDateKey(new Date(row.created_at)))}</td><td>#${escapePrintHtml(row.reservation_number)} · ${escapePrintHtml(row.item_description)} · Réserve ${row.quantity_reserve} / Boutique ${row.quantity_boutique} · ${escapePrintHtml(row.status)}</td><td>${escapePrintHtml(formatMoney(Number(row.total_amount), currency))}</td></tr>`),
+      ...reportReservations.map(row => `<tr><td>Réservation</td><td>${escapePrintHtml(localDateKey(new Date(row.created_at)))}</td><td>#${escapePrintHtml(row.reservation_number)} · ${escapePrintHtml(row.item_description)} · Réserve ${row.quantity_reserve} / Boutique ${row.quantity_boutique} · ${escapePrintHtml(reservationStatusLabel(row.status))}</td><td>${escapePrintHtml(formatMoney(Number(row.total_amount), currency))}</td></tr>`),
     ].join('')
     const stockRows = lowStock.map(item => `<tr><td>${escapePrintHtml(item.sku)}</td><td>${item.current}</td><td>${item.minimum}</td><td>${Math.max(0, item.minimum - item.current)}</td></tr>`).join('')
     const content = `<table><thead><tr><th>Indicateur</th><th>Montant</th></tr></thead><tbody>
@@ -223,7 +224,7 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
         <div><span>Qté depuis Boutique</span><strong>{boutiqueUnits}</strong><small>Unités encore réservées</small></div>
       </div>
       <div className="operations-reservations-table-wrap"><table><thead><tr><th>Bon</th><th>Article</th><th>Qté totale</th><th>Réserve</th><th>Boutique</th><th>Montant</th><th>Avances</th><th>Statut</th></tr></thead><tbody>
-        {reportReservations.map(row => <tr key={row.id}><td>#{row.reservation_number}<small>{localDateKey(new Date(row.created_at))}</small></td><td>{row.item_description}</td><td>{row.quantity}</td><td>{row.quantity_reserve}</td><td>{row.quantity_boutique}</td><td>{formatMoney(Number(row.total_amount), currency)}</td><td>{formatMoney(paidByReservation[row.id] || 0, currency)}</td><td>{row.status}</td></tr>)}
+        {reportReservations.map(row => <tr key={row.id}><td>#{row.reservation_number}<small>{localDateKey(new Date(row.created_at))}</small></td><td>{row.item_description}</td><td>{row.quantity}</td><td>{row.quantity_reserve}</td><td>{row.quantity_boutique}</td><td>{formatMoney(Number(row.total_amount), currency)}</td><td>{formatMoney(paidByReservation[row.id] || 0, currency)}</td><td>{reservationStatusLabel(row.status)}</td></tr>)}
         {!reportReservations.length && <tr><td colSpan={8}>{reservationLoading ? 'Chargement…' : 'Aucune réservation sur cette période.'}</td></tr>}
       </tbody></table></div>
     </section>
