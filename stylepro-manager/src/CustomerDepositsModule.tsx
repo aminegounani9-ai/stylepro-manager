@@ -28,6 +28,7 @@ type ReservationView = Reservation & { customer_name: string; customer_phone: st
 type Props = {
   storeId: string
   storeName: string
+  userId: string
   currency?: string
   canAdd: boolean
   canEdit: boolean
@@ -38,7 +39,7 @@ const methodLabel = (method: string) => ({ cash: 'Espèces', card: 'Carte', tran
 const statusLabel = (status: Reservation['status']) => ({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' }[status])
 const today = () => new Date().toLocaleDateString('en-CA')
 
-export default function CustomerDepositsModule({ storeId, storeName, currency = 'DZD', canAdd, canEdit, onCustomersChange }: Props) {
+export default function CustomerDepositsModule({ storeId, storeName, userId, currency = 'DZD', canAdd, canEdit, onCustomersChange }: Props) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [reservations, setReservations] = useState<ReservationView[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
@@ -186,6 +187,14 @@ export default function CustomerDepositsModule({ storeId, storeName, currency = 
     setError('')
     setMessage('')
     try {
+      let cashSessionId: string | null = null
+      if (paymentMethod === 'cash') {
+        const { data: cashSession, error: cashSessionError } = await supabase.from('cash_register_sessions')
+          .select('id').eq('store_id', storeId).eq('cashier_id', userId).eq('status', 'open').maybeSingle()
+        if (cashSessionError) throw cashSessionError
+        if (!cashSession) throw new Error('Ouvrez votre caisse dans Ventes / Caisse avant d’enregistrer une avance en espèces.')
+        cashSessionId = cashSession.id
+      }
       const { data, error: rpcError } = await supabase.rpc('create_customer_reservation', {
         p_store_id: storeId,
         p_customer_name: customerName.trim(),
@@ -201,6 +210,7 @@ export default function CustomerDepositsModule({ storeId, storeName, currency = 
         p_color: color.trim() || null,
         p_expected_date: expectedDate || null,
         p_notes: notes.trim() || null,
+        p_cash_session_id: cashSessionId,
       })
       if (rpcError) throw rpcError
       const row = Array.isArray(data) ? data[0] : data
@@ -228,12 +238,21 @@ export default function CustomerDepositsModule({ storeId, storeName, currency = 
     setError('')
     setMessage('')
     try {
+      let cashSessionId: string | null = null
+      if (paymentMode === 'cash') {
+        const { data: cashSession, error: cashSessionError } = await supabase.from('cash_register_sessions')
+          .select('id').eq('store_id', storeId).eq('cashier_id', userId).eq('status', 'open').maybeSingle()
+        if (cashSessionError) throw cashSessionError
+        if (!cashSession) throw new Error('Ouvrez votre caisse dans Ventes / Caisse avant d’enregistrer un règlement en espèces.')
+        cashSessionId = cashSession.id
+      }
       const { error: rpcError } = await supabase.rpc('add_customer_reservation_payment', {
         p_store_id: storeId,
         p_reservation_id: paymentTarget.id,
         p_amount: amount,
         p_method: paymentMode,
         p_reference: paymentReference.trim() || null,
+        p_cash_session_id: cashSessionId,
       })
       if (rpcError) throw rpcError
       setPaymentTarget(null)
