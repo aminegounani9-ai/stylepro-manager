@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
           retours: "Dans Retours / Remboursements: saisir le numéro de facture puis Rechercher la facture. Vérifier les quantités vendues, déjà retournées et encore retournables. Saisir la quantité à retourner, choisir si l'article doit être remis en stock, sélectionner le motif et le mode de remboursement, puis enregistrer. Pour un échange, enregistrer d'abord le retour puis créer la vente de remplacement dans Ventes / Caisse; le processus est en deux étapes.",
           livraisons: "Dans Livraisons, cliquer Nouveau bon. Renseigner le destinataire, client enregistré si disponible, téléphone, wilaya, adresse et notes. Ajouter chaque article/variante, choisir la source prévue Boutique ou Réserve, quantité et prix unitaire; les frais de livraison sont proposés selon la wilaya. Enregistrer le bon en brouillon. Pour retirer réellement les quantités du stock, ouvrir le bon et confirmer la sortie en vérifiant les sources et quantités. Le module conserve l'historique, l'impression du BL et la gestion des retours; les articles neufs retournés peuvent être réintégrés en Boutique ou Réserve.",
           commandes_web: "Dans Commandes Web, les commandes du site apparaissent avec numéro, date, état, total et lignes d'articles. Ouvrir une commande pour consulter les informations nécessaires, traiter son statut et, si l'action est proposée, la relier à un bon de livraison. Ne jamais annoncer une commande comme expédiée avant confirmation réelle de la sortie.",
-          clients: "Dans Clients, rechercher une fiche ou créer un client avec les informations demandées par le formulaire. Les fiches permettent de retrouver l'historique commercial de la boutique. Ne pas inventer de données personnelles absentes du contexte.",
+          clients: "Dans Clients, consulter les fiches clients et l’historique d’achat. Le bloc Bons d’arrhes & réservations permet de créer un bon avec nom/téléphone du client, article réservé, quantité, taille/couleur, prix, avance, mode de paiement et date prévue. Le client est automatiquement retrouvé par téléphone ou créé dans la table clients, puis le bon et son avance sont enregistrés ensemble. On peut imprimer le bon, ajouter des règlements et suivre les statuts Réservé, Prêt à retirer, Remis au client ou Annulé. Un bon d’arrhes n’est pas une vente : il ne diminue pas le stock et ne compte pas dans le chiffre d’affaires. La vente et la sortie du stock sont faites dans Ventes / Caisse au moment de la remise.",
           depenses: "Dans Dépenses & caisse, cliquer Enregistrer une sortie. Choisir le type d'opération, la source des fonds (caisse boutique, banque ou autre), le montant, la date, le bénéficiaire/employé et les informations complémentaires disponibles, puis enregistrer. Les dépenses restent rattachées à la boutique et à l'utilisateur.",
           finances: "Dans Situation financière, choisir la période (mois, 3 ou 12 mois selon les filtres disponibles) pour consulter chiffre d'affaires, dépenses saisies, paiements, achats et dernières clôtures. Le résultat CA moins dépenses saisies est indicatif et n'est pas un bénéfice comptable certifié; il peut exclure le coût des marchandises et charges non saisies.",
           promotions: "Dans Promotions, créer une offre avec nom, description facultative, type de remise (pourcentage ou montant fixe), valeur, dates/heures de début et fin, activation et produits concernés. Enregistrer puis vérifier le statut et la période de validité dans la liste.",
@@ -242,7 +242,40 @@ Deno.serve(async (req) => {
         dernieres: compact((data || []).slice(0, 12).map((r: Row) => ({ montant: money(r.amount, currency), date: r.expense_date, type: r.expense_type, source: r.payment_source })), 12)
       };
     })());
-    if (can("returns")) fetchTasks.push((async () => {
+    if (can("clients")) fetchTasks.push((async () => {
+      const { data: reservations, error: reservationsError } = await admin.from("customer_reservations")
+        .select("id,reservation_number,item_description,quantity,size,color,total_amount,status,expected_date,created_at")
+        .eq("store_id", storeId).order("created_at", { ascending: false }).limit(60);
+      if (reservationsError) throw reservationsError;
+      const rows = reservations || [];
+      const ids = rows.map((row: Row) => String(row.id));
+      const { data: payments, error: paymentsError } = ids.length
+        ? await admin.from("customer_reservation_payments").select("reservation_id,amount,method,created_at")
+            .eq("store_id", storeId).in("reservation_id", ids).order("created_at", { ascending: false }).limit(500)
+        : { data: [], error: null };
+      if (paymentsError) throw paymentsError;
+      const paidByReservation = new Map<string, number>();
+      for (const payment of payments || []) {
+        const key = String(payment.reservation_id);
+        paidByReservation.set(key, (paidByReservation.get(key) || 0) + Number(payment.amount || 0));
+      }
+      context.bons_d_arrhes = {
+        nombre_recents: rows.length,
+        avance_encaissee: money((payments || []).reduce((sum: number, row: Row) => sum + Number(row.amount || 0), 0), currency),
+        bons: compact(rows.map((row: Row) => {
+          const paid = paidByReservation.get(String(row.id)) || 0;
+          return {
+            numero: row.reservation_number, article: row.item_description, quantite: row.quantity,
+            taille: row.size, couleur: row.color, total: money(row.total_amount, currency),
+            avance_payee: money(paid, currency),
+            reste: money(Math.max(0, Number(row.total_amount || 0) - paid), currency),
+            statut: row.status, retrait_prevu: row.expected_date, date: row.created_at
+          };
+        }), 20),
+        note: "Les avances sont suivies séparément et ne sont pas du chiffre d’affaires. Aucun mouvement de stock n’est créé par le bon."
+      };
+    })());
+
       const { data, error } = await admin.from("returns").select("reason,total,refund_method,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(40);
       if (error) throw error;
       context.retours = { nombre_recents: data?.length || 0, montant_total_recent: money((data || []).reduce((s: number, r: Row) => s + Number(r.total || 0), 0), currency), derniers: compact((data || []).slice(0, 10).map((r: Row) => ({ motif: r.reason, montant: money(r.total, currency), mode: r.refund_method, date: r.created_at })), 10) };
