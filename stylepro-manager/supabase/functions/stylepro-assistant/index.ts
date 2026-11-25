@@ -276,6 +276,7 @@ Deno.serve(async (req) => {
       };
     })());
 
+    if (can("returns")) fetchTasks.push((async () => {
       const { data, error } = await admin.from("returns").select("reason,total,refund_method,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(40);
       if (error) throw error;
       context.retours = { nombre_recents: data?.length || 0, montant_total_recent: money((data || []).reduce((s: number, r: Row) => s + Number(r.total || 0), 0), currency), derniers: compact((data || []).slice(0, 10).map((r: Row) => ({ motif: r.reason, montant: money(r.total, currency), mode: r.refund_method, date: r.created_at })), 10) };
