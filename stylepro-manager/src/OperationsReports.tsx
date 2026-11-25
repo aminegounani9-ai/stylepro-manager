@@ -28,7 +28,7 @@ const localDateKey = (date: Date) => {
 }
 const formatMoney = (value: number, currency: string) =>
   `${Number(value || 0).toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-const reservationStatusLabel = (status: string) => ({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' }[status] || status)
+const reservationStatusLabel = (status: string) => (({ reserved: 'Réservé', ready: 'Prêt à retirer', delivered: 'Remis au client', cancelled: 'Annulé' } as Record<string, string>)[status] || status)
 const csvCell = (value: unknown) => {
   const text = String(value ?? '')
   const safe = /^[=+@-]/.test(text) ? "'" + text : text
