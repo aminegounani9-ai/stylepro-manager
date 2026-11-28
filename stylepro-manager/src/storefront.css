@@ -28,3 +28,20 @@ body:has(.storefront) {
   overflow: visible !important;
   touch-action: pan-y pinch-zoom !important;
 }
+
+/* Storefront language switcher and Arabic RTL */
+.shop-header-actions{display:flex;align-items:center;gap:10px}
+.shop-language-toggle{min-width:42px;height:40px;padding:0 11px;border:1px solid #d9d0c1;border-radius:24px;background:#f7f4ed;color:#304034;font-size:12px;font-weight:800;cursor:pointer;transition:transform .18s,background .18s}
+.shop-language-toggle:hover{transform:translateY(-2px);background:#eee7d9}
+.storefront[dir="rtl"],html[dir="rtl"]:has(.storefront) .storefront{direction:rtl;text-align:right}
+html[dir="rtl"]:has(.storefront) .shop-header nav{direction:rtl}
+html[dir="rtl"]:has(.storefront) .shop-trust{flex-direction:row-reverse;justify-content:flex-start}
+html[dir="rtl"]:has(.storefront) .shop-stock-pill{left:auto;right:13px}
+html[dir="rtl"]:has(.storefront) .shop-variant{direction:rtl}
+html[dir="rtl"]:has(.storefront) .shop-variant-list,html[dir="rtl"]:has(.storefront) .shop-cart-line{direction:rtl}
+html[dir="rtl"]:has(.storefront) .shop-about{direction:rtl}
+html[dir="rtl"]:has(.storefront) .shop-footer{direction:rtl}
+html[dir="rtl"]:has(.storefront) .shop-drawer{direction:rtl;text-align:right}
+html[dir="rtl"]:has(.storefront) .shop-drawer-backdrop{justify-content:flex-start}
+html[dir="rtl"]:has(.storefront) .shop-toast{direction:rtl}
+@media(max-width:640px){.shop-header-actions{gap:7px}.shop-language-toggle{height:36px;min-width:37px;padding:0 9px;font-size:11px}.shop-cart-button{gap:6px}}
