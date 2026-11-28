@@ -1313,7 +1313,7 @@ Object.assign(UI_TRANSLATIONS, {
   "Situation financière": "الوضعية المالية",
   "Statistiques": "الإحصائيات",
   "Le scan utilise le scanner intégré à la caisse. Les opérations restent enregistrées dans les modules d'origine.": "يستخدم المسح الماسح المدمج في الصندوق. تبقى العمليات محفوظة في وحداتها الأصلية.",
-  "Tableau de bord": "لوحة التحكم", "Catalogue": "الكتالوج", "Articles": "المنتجات",
+  "Tableau de bord": "لوحة التحكم", "Articles": "المنتجات",
   "Gestion des ventes": "إدارة المبيعات", "Gestion des achats": "إدارة المشتريات",
   "Gestion des dépenses": "إدارة المصاريف", "Gestion financière": "الإدارة المالية",
   "Gestion des clients": "إدارة الزبائن", "Gestion des fournisseurs": "إدارة الموردين",
