@@ -46,7 +46,7 @@ export function OwnerTelemetry() {
   const [ownerShortcut, setOwnerShortcut] = useState(false)
   useEffect(() => {
     let disposed = false
-    let heartbeatTimer: number | undefined
+    let activeUser: User | null = null
     const sendHeartbeat = async (user: User) => {
       if (disposed) return
       await supabase.rpc('owner_control_heartbeat', {
@@ -56,6 +56,7 @@ export function OwnerTelemetry() {
     }
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setOwnerShortcut(session?.user?.email?.toLowerCase() === 'gnnamine@gmail.com')
+      activeUser = session?.user ?? null
       if (!session?.user) return
       const user = session.user
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -65,12 +66,13 @@ export function OwnerTelemetry() {
       }
       void sendHeartbeat(user)
     })
+    const heartbeatTimer = window.setInterval(() => {
+      if (activeUser) void sendHeartbeat(activeUser)
+    }, 60_000)
     void supabase.auth.getUser().then(({ data }) => {
       setOwnerShortcut(data.user?.email?.toLowerCase() === 'gnnamine@gmail.com')
-      if (data.user) {
-        void sendHeartbeat(data.user)
-        heartbeatTimer = window.setInterval(() => void sendHeartbeat(data.user!), 60_000)
-      }
+      activeUser = data.user
+      if (data.user) void sendHeartbeat(data.user)
     })
     const onError = (event: ErrorEvent) => {
       void supabase.rpc('owner_control_log_error', {
@@ -95,7 +97,7 @@ export function OwnerTelemetry() {
     window.addEventListener('unhandledrejection', onRejection)
     return () => {
       disposed = true
-      if (heartbeatTimer) window.clearInterval(heartbeatTimer)
+      window.clearInterval(heartbeatTimer)
       listener.subscription.unsubscribe()
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)
