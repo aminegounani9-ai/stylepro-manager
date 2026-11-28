@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ShoppingBag, Search, X, Plus, Minus, Store, ShieldCheck, Truck } from 'lucide-react'
+import { ArrowRight, ShoppingBag, Search, X, Plus, Minus, Store, ShieldCheck, Truck, MessageCircle } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './storefront.css'
 
 type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number }
 type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; category: string | null; brand: string | null; variants: Variant[] }
 type StorefrontData = { store: { id: string; name: string; currency: string }; products: Product[] }
+type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null }
 type CartLine = { variant: Variant; product: Product; quantity: number }
 type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 
@@ -32,7 +33,7 @@ const SHOP_AR: Record<string, string> = {
   'Lien boutique invalide.':'رابط المتجر غير صالح.','Cette boutique est introuvable ou indisponible.':'هذا المتجر غير موجود أو غير متاح.',
   'Impossible de charger la boutique.':'تعذر تحميل المتجر.','Préparation de la boutique…':'جارٍ تحضير المتجر…',
   'Boutique indisponible':'المتجر غير متاح','Aucun contenu disponible.':'لا يوجد محتوى متاح.',
-  'Ajouter':'إضافة','Powered by StylePro Manager':'مدعوم من StylePro Manager','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
+  'Ajouter':'إضافة','Galerie boutique':'معرض المتجر','Powered by StylePro Manager':'مدعوم من StylePro Manager','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
 }
 
 export default function Storefront() {
@@ -46,6 +47,9 @@ export default function Storefront() {
     document.documentElement.dataset.language = language
   }, [language])
   const [data, setData] = useState<StorefrontData | null>(null)
+  const [identity, setIdentity] = useState<ShopIdentity | null>(null)
+  const [landingPhotos, setLandingPhotos] = useState<string[]>([])
+  const [cartPulse, setCartPulse] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -73,6 +77,12 @@ export default function Storefront() {
         if (rpcError) throw rpcError
         if (!result?.store) throw new Error(t('Cette boutique est introuvable ou indisponible.'))
         setData(result as StorefrontData)
+        const [{ data: identityResult }, { data: landingFiles }] = await Promise.all([
+          supabase.rpc('get_public_store_identity', { p_store_id: storeId }),
+          supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
+        ])
+        if (identityResult && typeof identityResult === 'object') setIdentity(identityResult as ShopIdentity)
+        setLandingPhotos((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl))
         const { data: rates, error: ratesError } = await supabase
           .from('store_shipping_rates')
           .select('wilaya_code,wilaya_name,delivery_price')
@@ -101,6 +111,10 @@ export default function Storefront() {
   const selectedRate = shippingRates.find(rate => rate.wilaya_code === selectedWilaya)
   const shippingPrice = Number(selectedRate?.delivery_price ?? 0)
   const orderTotal = total + shippingPrice
+  const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\\D/g, '')
+  const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : ''
+  const heroPhoto = landingPhotos[0]
+  const galleryPhotos = landingPhotos.slice(1)
 
   function add(product: Product, variant: Variant) {
     setCart(current => {
@@ -108,6 +122,8 @@ export default function Storefront() {
       if (existing) return current.map(line => line.variant.id === variant.id ? { ...line, quantity: Math.min(variant.available, line.quantity + 1) } : line)
       return [...current, { product, variant, quantity: 1 }]
     })
+    setCartPulse(true)
+    window.setTimeout(() => setCartPulse(false), 850)
     setNotice(t('Article ajouté au panier'))
     window.setTimeout(() => setNotice(''), 1800)
   }
@@ -147,21 +163,23 @@ export default function Storefront() {
   return <div className="storefront">
     <div className="shop-announcement">{t('NOUVELLE COLLECTION · Découvrez nos articles disponibles')}</div>
     <header className="shop-header">
-      <a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={20}/></span><span>{data.store.name}<small>{t('COLLECTION & STYLE')}</small></span></a>
+      <a className="shop-brand" href="#">{identity?.logo_url ? <img className="shop-brand-logo" src={identity.logo_url} alt={`Logo ${data.store.name}`} /> : <span className="shop-brand-mark"><Store size={20}/></span>}<span>{data.store.name}<small>{t('COLLECTION & STYLE')}</small></span></a>
       <nav><a href="#catalogue">{t('Catalogue')}</a><a href="#about">{t('Notre boutique')}</a></nav>
-      <div className="shop-header-actions"><button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label={language === 'fr' ? 'Changer la langue' : 'تغيير اللغة'}>{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
+      <div className="shop-header-actions">{whatsappHref && <a className="shop-whatsapp-link" href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={17}/><span>WhatsApp</span></a>}<button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label={language === 'fr' ? 'Changer la langue' : 'تغيير اللغة'}>{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
     </header>
-    <section className="shop-hero">
+    <section className={`shop-hero${heroPhoto ? ' has-photo' : ''}`} style={heroPhoto ? { backgroundImage: `linear-gradient(90deg, rgba(27,39,31,.88), rgba(27,39,31,.46)), url("${heroPhoto}")` } : undefined}>
       <div className="shop-hero-copy"><span className="shop-eyebrow">{t('STYLE • QUALITÉ • ÉLÉGANCE')}</span><h1>{t('Trouvez votre')}<br/><em>{t('style unique.')}</em></h1><p>{t('Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.')}</p><a href="#catalogue" className="shop-primary">{t('Explorer la collection')} <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> {t('Articles sélectionnés')}</span><span><Truck size={16}/> {t('Contact direct boutique')}</span></div></div>
-      <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>{t('YOUR STYLE')}<br/>{t('YOUR STORY')}</span></div><span className="shop-art-note">{t('NEW')}<br/>{t('SEASON')}</span></div>
+      {!heroPhoto && <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>{t('YOUR STYLE')}<br/>{t('YOUR STORY')}</span></div><span className="shop-art-note">{t('NEW')}<br/>{t('SEASON')}</span></div>}
     </section>
     <main id="catalogue" className="shop-catalogue">
       <div className="shop-section-heading"><div><span className="shop-eyebrow">{t('LA SÉLECTION')}</span><h2>{t('Nos articles')}</h2><p>{t('Des pièces disponibles, prêtes à être commandées.')}</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Rechercher un article…')}/></label></div>
       <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
       {products.length ? <div className="shop-grid">{products.map(product => <article className="shop-product" key={product.id}><div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}<span className="shop-stock-pill">{t('Disponible')}</span></div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className="shop-variant-list">{product.variants.map(variant => <div className="shop-variant" key={variant.id}><div><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')} · {variant.available} {t('dispo.')}</span></div><strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={`${t('Ajouter')} ${product.name}`} onClick={() => add(product, variant)}><Plus size={17}/></button></div>)}</div></div></article>)}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
     </main>
+    {galleryPhotos.length > 0 && <section className="shop-photo-gallery"><div className="shop-gallery-heading"><span className="shop-eyebrow">{t('COLLECTION')}</span><h2>{t('Galerie boutique')}</h2></div><div className="shop-gallery-grid">{galleryPhotos.map((photo, index) => <figure key={photo}><img src={photo} alt={`${data.store.name} ${index + 1}`} loading="lazy"/></figure>)}</div></section>}
     <section id="about" className="shop-about"><div><span className="shop-eyebrow">{t('VOTRE BOUTIQUE EN LIGNE')}</span><h2>{t('Un choix simple.')}<br/><em>{t('Un style qui vous ressemble.')}</em></h2></div><p>{t('Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.')}</p></section>
-    <footer className="shop-footer"><a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={18}/></span><span>{data.store.name}<small>{t('MERCI POUR VOTRE VISITE')}</small></span></a><span>© {new Date().getFullYear()} {data.store.name}. {t('Tous droits réservés.')}</span><span>{t('Powered by StylePro Manager')}</span></footer>
+    <footer className="shop-footer"><a className="shop-brand" href="#">{identity?.logo_url ? <img className="shop-brand-logo" src={identity.logo_url} alt={`Logo ${data.store.name}`} /> : <span className="shop-brand-mark"><Store size={18}/></span>}<span>{data.store.name}<small>{t('MERCI POUR VOTRE VISITE')}</small></span></a><div className="shop-footer-contact">{identity?.phone && <a href={`tel:${identity.phone}`}><Phone size={14}/>{identity.phone}</a>}{identity?.address && <span><MapPin size={14}/>{identity.address}</span>}{whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={14}/>WhatsApp</a>}</div><span>© {new Date().getFullYear()} {data.store.name}. {t('Tous droits réservés.')}</span><span>{t('Powered by StylePro Manager')}</span></footer>
+    <button className={`shop-floating-cart${cartPulse ? ' is-pulsing' : ''}`} onClick={() => setCartOpen(true)} aria-label={t('Panier')}><ShoppingBag size={20}/><span>{t('Panier')}</span><b>{itemCount}</b></button>
     {notice && <div className="shop-toast">{notice}</div>}
     {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">{t('VOTRE SÉLECTION')}</span><h2>{t('Mon panier')} ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || t('Standard')} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>{t('Votre nom')}<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder={t('Nom et prénom')}/></label><label>{t('Téléphone')}<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>{t('Wilaya de livraison')}<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)} required><option value="">{t('Choisir une wilaya')}</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>{selectedRate && <div className="shop-shipping-price"><span><Truck size={15}/> {t('Livraison vers')} {selectedRate.wilaya_name}</span><strong>{shippingPrice.toLocaleString('fr-DZ')} {data.store.currency}</strong></div>}<label>{t('Adresse de livraison')}<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder={t('Adresse complète, commune…')} autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>{t('Total avec livraison')}</span><strong>{orderTotal.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()} >{t('Envoyer ma demande')} <ArrowRight size={17}/></button><small>{t('Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l’équipe.')}</small></div></> : <div className="shop-empty">{t('Votre panier est vide.')}</div>}</aside></div>}
   </div>
