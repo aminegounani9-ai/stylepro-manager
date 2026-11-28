@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
-  ArrowDownRight, ArrowUpRight, Bell, Boxes, ChartNoAxesCombined, CheckCircle2,
-  ChevronDown, ChevronRight, CircleDollarSign, Clock3, Download, Eye, Filter,
-  Globe2, LayoutDashboard, LogOut, Menu, Package, Plus, Search, Settings,
-  ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt, RotateCcw,
+  ArrowUpRight, Bell, Boxes, ChartNoAxesCombined, CheckCircle2,
+  ChevronDown, ChevronRight, CircleDollarSign, Clock3, Eye, Filter,
+  Globe2, LayoutDashboard, LogOut, Menu, Package, Plus, Search,
+  ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt,
 } from 'lucide-react'
 import './demo-mode.css'
 
@@ -15,7 +15,7 @@ const copy = {
     demo:'MODE DÉMONSTRATION', title:'Votre boutique, pilotée avec précision.', subtitle:'Explorez StylePro Manager comme si vous étiez dans une vraie boutique. Toutes les données affichées sont fictives et les actions restent dans cette démonstration.',
     enter:'DÉMONSTRATION INTERACTIVE', exit:'Quitter la démo', reset:'Réinitialiser la démo', search:'Rechercher un article, une référence…',
     dashboard:'Vue d’ensemble', products:'Catalogue', stock:'Gestion du stock', sales:'Ventes & caisse', customers:'Clients', purchases:'Achats', delivery:'Livraisons', atelier:'Atelier', reports:'Statistiques', web:'Boutique en ligne',
-    today:'Aujourd’hui', revenue:'Chiffre d’affaires', orders:'Ventes réalisées', productsCount:'Articles actifs', lowStock:'Alertes stock', vs:'vs période précédente',
+    today:'Aujourd’hui', thisMonth:'Ce mois', revenue:'Chiffre d’affaires', orders:'Ventes réalisées', productsCount:'Articles actifs', lowStock:'Alertes stock', vs:'vs période précédente',
     salesTrend:'Évolution des ventes', bestSellers:'Meilleures ventes', recentSales:'Dernières ventes', activity:'Activité récente', quickActions:'Accès rapide',
     product:'Article', reference:'Référence', category:'Catégorie', size:'Tailles', price:'Prix de vente', available:'Disponible', status:'Statut', actions:'Actions',
     all:'Tous', women:'Femme', men:'Homme', children:'Enfant', availableStock:'En stock', low:'Stock faible', out:'Rupture',
@@ -35,7 +35,7 @@ const copy = {
     demo:'وضع العرض التجريبي', title:'متجرك، تحت السيطرة بدقة.', subtitle:'اكتشف StylePro Manager كما لو كنت تدير متجراً حقيقياً. جميع البيانات المعروضة تجريبية والعمليات تبقى داخل هذا العرض فقط.',
     enter:'عرض تفاعلي', exit:'الخروج من العرض', reset:'إعادة ضبط العرض', search:'ابحث عن منتج أو مرجع…',
     dashboard:'نظرة عامة', products:'الكتالوج', stock:'تسيير المخزون', sales:'المبيعات والصندوق', customers:'الزبائن', purchases:'المشتريات', delivery:'التوصيلات', atelier:'الورشة', reports:'الإحصائيات', web:'المتجر الإلكتروني',
-    today:'اليوم', revenue:'رقم الأعمال', orders:'المبيعات المنجزة', productsCount:'المنتجات النشطة', lowStock:'تنبيهات المخزون', vs:'مقارنة بالفترة السابقة',
+    today:'اليوم', thisMonth:'هذا الشهر', revenue:'رقم الأعمال', orders:'المبيعات المنجزة', productsCount:'المنتجات النشطة', lowStock:'تنبيهات المخزون', vs:'مقارنة بالفترة السابقة',
     salesTrend:'تطور المبيعات', bestSellers:'الأكثر مبيعاً', recentSales:'آخر المبيعات', activity:'النشاط الأخير', quickActions:'وصول سريع',
     product:'المنتج', reference:'المرجع', category:'الفئة', size:'المقاسات', price:'سعر البيع', available:'المتوفر', status:'الحالة', actions:'العمليات',
     all:'الكل', women:'نساء', men:'رجال', children:'أطفال', availableStock:'متوفر', low:'مخزون منخفض', out:'نفد المخزون',
