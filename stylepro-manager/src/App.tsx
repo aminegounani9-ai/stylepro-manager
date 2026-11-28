@@ -1384,7 +1384,7 @@ const STOCK_LOCATIONS = {
 } as const
 
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
-  dashboard: 'dashboard', mobileBoutique: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
+  dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
   statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', financial: 'expenses', purchases: 'purchases', settings: 'settings',
 }
@@ -4875,7 +4875,7 @@ const loadPromotions = useCallback(async () => {
             <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentView('dashboard')}>
               <Gauge size={19} /> <span>Tableau de bord</span>
             </button>
-            <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item mobile-boutique-nav ${currentView === 'mobileBoutique' ? 'active' : ''}`} onClick={() => setCurrentView('mobileBoutique')}>
+            <button type="button" className={`nav-item mobile-boutique-nav ${currentView === 'mobileBoutique' ? 'active' : ''}`} onClick={() => setCurrentView('mobileBoutique')}>
               <Store size={19} /> <span>Mobile Boutique</span>
             </button>
 
