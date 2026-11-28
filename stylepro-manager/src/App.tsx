@@ -87,6 +87,7 @@ import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
 import CustomerDepositsModule from './CustomerDepositsModule'
 import StockInsightsModule from './StockInsightsModule'
+import MobileBoutique from './MobileBoutique'
 import './atelier.css'
 
 import './stylepro.css'
@@ -1354,7 +1355,7 @@ const STOCK_LOCATIONS = {
 } as const
 
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
-  dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
+  dashboard: 'dashboard', mobileBoutique: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
   statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', financial: 'expenses', purchases: 'purchases', settings: 'settings',
 }
@@ -1471,6 +1472,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentView, setCurrentView] = useState<
   | 'dashboard'
+  | 'mobileBoutique'
   | 'catalogue'
   | 'atelier'  
   | 'livraisons'
@@ -4844,6 +4846,9 @@ const loadPromotions = useCallback(async () => {
             <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentView('dashboard')}>
               <Gauge size={19} /> <span>Tableau de bord</span>
             </button>
+            <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item mobile-boutique-nav ${currentView === 'mobileBoutique' ? 'active' : ''}`} onClick={() => setCurrentView('mobileBoutique')}>
+              <Store size={19} /> <span>Mobile Boutique</span>
+            </button>
 
             <p className="sidebar-group-label">BOUTIQUE</p>
             <button type="button" style={{ display: hasModuleView('catalogue') ? undefined : 'none' }} className={`nav-item ${currentView === 'catalogue' ? 'active' : ''}`} onClick={() => setCurrentView('catalogue')}>
@@ -4928,7 +4933,21 @@ const loadPromotions = useCallback(async () => {
             {error && <div className="alert error"><AlertCircle size={18} />{error}</div>}
             {message && <div className="alert success">{message}</div>}
 
-            {currentView === 'purchases' ? (
+            {currentView === 'mobileBoutique' ? (
+              <MobileBoutique
+                storeName={stores.find(store => store.id === storeId)?.name || 'Ma boutique'}
+                role={currentRole || 'utilisateur'}
+                currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+                permissions={modulePermissions}
+                salesToday={analytics.sales.filter(sale => new Date(sale.completed_at || sale.created_at) >= new Date(new Date().setHours(0,0,0,0))).reduce((sum, sale) => sum + Number(sale.total || 0), 0)}
+                salesMonth={analytics.sales.filter(sale => new Date(sale.completed_at || sale.created_at) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1)).reduce((sum, sale) => sum + Number(sale.total || 0), 0)}
+                salesCount={analytics.sales.length}
+                productsCount={products.filter(product => product.active).length}
+                stockUnits={stockSummary.totalUnits}
+                lowStockCount={analytics.lowStock.length}
+                onNavigate={view => { setCurrentView(view as typeof currentView); setError(''); setMessage('') }}
+              />
+            ) : currentView === 'purchases' ? (
               <PurchasesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'expenses' ? (
               <ExpensesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
