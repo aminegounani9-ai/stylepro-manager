@@ -453,7 +453,7 @@ const UI_TRANSLATIONS: Record<string, string> = {
   'Choisissez un nouveau mot de passe pour votre compte.':'اختر كلمة مرور جديدة لحسابك.',
   'Adresse e-mail':'البريد الإلكتروني','Nouveau mot de passe':'كلمة المرور الجديدة','Mot de passe':'كلمة المرور',
   'Se connecter':'تسجيل الدخول','Connexion':'دخول','Retour à la connexion':'العودة إلى تسجيل الدخول',
-  'Connexion sécurisée par Supabase':'اتصال آمن بواسطة Supabase','VOTRE ESPACE':'مساحتك',
+  'Connexion sécurisée par Supabase':'اتصال آمن بواسطة Supabase','Découvrir StylePro en mode démonstration':'اكتشف StylePro في الوضع التجريبي','VOTRE ESPACE':'مساحتك',
   'GÉNÉRAL':'عام','BOUTIQUE':'المتجر','ANALYSE':'التحليلات',
   'Tableau de bord':'لوحة التحكم','Catalogue articles':'كتالوج المنتجات','Atelier / Production':'الورشة / الإنتاج',
   'Promotions':'العروض','Étiquettes QR / Code-barres':'ملصقات QR والباركود','Livraisons':'التوصيلات',
