@@ -111,7 +111,7 @@ export default function Storefront() {
   const selectedRate = shippingRates.find(rate => rate.wilaya_code === selectedWilaya)
   const shippingPrice = Number(selectedRate?.delivery_price ?? 0)
   const orderTotal = total + shippingPrice
-  const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\\D/g, '')
+  const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\D/g, '')
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : ''
   const heroPhoto = landingPhotos[0]
   const galleryPhotos = landingPhotos.slice(1)
