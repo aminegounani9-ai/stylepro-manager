@@ -5040,6 +5040,13 @@ const loadPromotions = useCallback(async () => {
                 </button>
               </form>
 
+              {authMode === 'login' && (
+                <a className="demo-login-link" href="/demo">
+                  <span className="demo-login-icon"><Sparkles size={19} /></span>
+                  <span className="demo-login-copy"><strong>Essayer StylePro en mode démo</strong><small>Explorez les fonctionnalités sans créer de compte</small></span>
+                  <ChevronRight className="demo-login-arrow" size={19} />
+                </a>
+              )}
               <div className="auth-switch">
                 <button type="button" onClick={() => {
                   setAuthMode(authMode === 'login' ? 'forgot' : 'login')
@@ -5052,7 +5059,6 @@ const loadPromotions = useCallback(async () => {
                 </button>
               </div>
               <div className="auth-security"><ShieldCheck size={16} /> Connexion sécurisée par Supabase</div>
-              {authMode === 'login' && <a className="demo-login-link" href="/demo"><Sparkles size={16} /> Découvrir StylePro en mode démonstration <ChevronRight size={15} /></a>}
             </div>
           </div>
         </section>
