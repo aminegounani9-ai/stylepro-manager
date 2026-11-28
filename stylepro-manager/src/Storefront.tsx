@@ -82,7 +82,7 @@ export default function Storefront() {
           supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
         ])
         if (identityResult && typeof identityResult === 'object') setIdentity(identityResult as ShopIdentity)
-        setLandingPhotos((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl))
+        setLandingPhotos((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).sort((a, b) => (a.name === 'hero' ? -1 : b.name === 'hero' ? 1 : a.name.localeCompare(b.name))).map(file => `${supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl}?v=${encodeURIComponent(file.updated_at || file.created_at || '')}`))
         const { data: rates, error: ratesError } = await supabase
           .from('store_shipping_rates')
           .select('wilaya_code,wilaya_name,delivery_price')
