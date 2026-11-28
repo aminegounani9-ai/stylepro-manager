@@ -9,8 +9,42 @@ type StorefrontData = { store: { id: string; name: string; currency: string }; p
 type CartLine = { variant: Variant; product: Product; quantity: number }
 type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 
+type ShopLanguage = 'fr' | 'ar'
+const SHOP_AR: Record<string, string> = {
+  'NOUVELLE COLLECTION · Découvrez nos articles disponibles':'تشكيلة جديدة · اكتشف منتجاتنا المتاحة',
+  'COLLECTION & STYLE':'الأناقة والتشكيلة','Catalogue':'الكتالوج','Notre boutique':'متجرنا','Panier':'السلة',
+  'STYLE • QUALITÉ • ÉLÉGANCE':'الأناقة • الجودة • التميز','Trouvez votre':'اكتشف','style unique.':'أسلوبك الفريد.',
+  'Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.':'اكتشف تشكيلتنا واختر المقاسات والألوان التي تفضلها. اختيارك القادم بانتظارك.',
+  'Explorer la collection':'اكتشف التشكيلة','Articles sélectionnés':'منتجات مختارة','Contact direct boutique':'تواصل مباشر مع المتجر',
+  'LA SÉLECTION':'مختاراتنا','Nos articles':'منتجاتنا','Des pièces disponibles, prêtes à être commandées.':'منتجات متاحة وجاهزة للطلب.',
+  'Rechercher un article…':'ابحث عن منتج…','Tout':'الكل','Disponible':'متوفر','COLLECTION':'التشكيلة',
+  'Standard':'قياسي','Couleur standard':'لون قياسي','dispo.':'متاح','Aucun article disponible pour cette recherche.':'لا توجد منتجات متاحة لهذا البحث.',
+  'VOTRE BOUTIQUE EN LIGNE':'متجرك الإلكتروني','Un choix simple.':'اختيار سهل.','Un style qui vous ressemble.':'أسلوب يعبر عنك.',
+  'Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.':'اختر منتجاتك ومقاساتك وألوانك، ثم أرسل طلبك إلى المتجر. سيؤكد فريقنا التوفر النهائي وتفاصيل التوصيل مباشرة.',
+  'MERCI POUR VOTRE VISITE':'شكراً لزيارتكم','{t('Tous droits réservés.')}':'جميع الحقوق محفوظة.','VOTRE SÉLECTION':'اختياراتك','Mon panier':'سلتي',
+  'Votre nom':'اسمك','Nom et prénom':'الاسم واللقب','Téléphone':'الهاتف','Wilaya de livraison':'ولاية التوصيل',
+  'Choisir une wilaya':'اختر الولاية','Adresse de livraison':'عنوان التوصيل','Adresse complète, commune…':'العنوان الكامل، البلدية…',
+  'Livraison vers':'التوصيل إلى','Total avec livraison':'الإجمالي مع التوصيل','Envoyer ma demande':'إرسال طلبي',
+  'Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l’équipe.':'سيتم تسجيل طلبك في المتجر. وسيتم تأكيد التوفر والتوصيل من طرف الفريق.',
+  'Votre panier est vide.':'سلتك فارغة.','Article ajouté au panier':'تمت إضافة المنتج إلى السلة',
+  'Renseignez votre nom, téléphone, adresse et panier.':'يرجى إدخال الاسم والهاتف والعنوان واختيار المنتجات.',
+  'Envoi de la commande…':'جارٍ إرسال الطلب…','Impossible d’envoyer la commande.':'تعذر إرسال الطلب.',
+  'Lien boutique invalide.':'رابط المتجر غير صالح.','Cette boutique est introuvable ou indisponible.':'هذا المتجر غير موجود أو غير متاح.',
+  t('Impossible de charger la boutique.'):'تعذر تحميل المتجر.','Préparation de la boutique…':'جارٍ تحضير المتجر…',
+  'Boutique indisponible':'المتجر غير متاح','Aucun contenu disponible.':'لا يوجد محتوى متاح.',
+  'Ajouter':'إضافة','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
+}
+
 export default function Storefront() {
   const storeId = window.location.pathname.split('/').filter(Boolean)[1] || ''
+  const [language, setLanguage] = useState<ShopLanguage>(() => (localStorage.getItem('stylepro-language') as ShopLanguage) === 'ar' ? 'ar' : 'fr')
+  const t = (value: string) => language === 'ar' ? (SHOP_AR[value] || value) : value
+  useEffect(() => {
+    localStorage.setItem('stylepro-language', language)
+    document.documentElement.lang = language
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
+    document.documentElement.dataset.language = language
+  }, [language])
   const [data, setData] = useState<StorefrontData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,7 +63,7 @@ export default function Storefront() {
     let alive = true
     const loadStorefront = async () => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storeId)) {
-        setError('Lien boutique invalide.')
+        setError(t('Lien boutique invalide.'))
         setLoading(false)
         return
       }
@@ -37,7 +71,7 @@ export default function Storefront() {
         const { data: result, error: rpcError } = await supabase.rpc('get_public_storefront', { p_store_id: storeId })
         if (!alive) return
         if (rpcError) throw rpcError
-        if (!result?.store) throw new Error('Cette boutique est introuvable ou indisponible.')
+        if (!result?.store) throw new Error(t('Cette boutique est introuvable ou indisponible.'))
         setData(result as StorefrontData)
         const { data: rates, error: ratesError } = await supabase
           .from('store_shipping_rates')
@@ -74,7 +108,7 @@ export default function Storefront() {
       if (existing) return current.map(line => line.variant.id === variant.id ? { ...line, quantity: Math.min(variant.available, line.quantity + 1) } : line)
       return [...current, { product, variant, quantity: 1 }]
     })
-    setNotice('Article ajouté au panier')
+    setNotice(t('Article ajouté au panier'))
     window.setTimeout(() => setNotice(''), 1800)
   }
   function changeQty(id: string, delta: number) {
@@ -82,10 +116,10 @@ export default function Storefront() {
   }
   async function shareOrder() {
     if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim() || !selectedRate || cart.length === 0) {
-      setNotice('Renseignez votre nom, téléphone, adresse et panier.')
+      setNotice(t('Renseignez votre nom, téléphone, adresse et panier.'))
       return
     }
-    setNotice('Envoi de la commande…')
+    setNotice(t('Envoi de la commande…'))
     const { data: result, error: submitError } = await supabase.rpc('submit_web_order', {
       p_store_id: storeId,
       p_customer_name: customerName.trim(),
@@ -95,7 +129,7 @@ export default function Storefront() {
       p_items: cart.map(line => ({ variant_id: line.variant.id, quantity: line.quantity })),
     })
     if (submitError) {
-      setNotice(submitError.message || 'Impossible d’envoyer la commande.')
+      setNotice(submitError.message || t('Impossible d’envoyer la commande.'))
       return
     }
     setCart([])
@@ -104,31 +138,31 @@ export default function Storefront() {
     setCustomerPhone('')
     setDeliveryAddress('')
     setSelectedWilaya('')
-    setNotice(`Commande #${result.order_number} envoyée avec succès !`)
+    setNotice(language === 'ar' ? `تم إرسال الطلب رقم #${result.order_number} بنجاح!` : `Commande #${result.order_number} envoyée avec succès !`)
   }
 
-  if (loading) return <main className="shop-state"><div className="shop-spinner" /><p>Préparation de la boutique…</p></main>
-  if (error || !data) return <main className="shop-state"><Store size={34}/><h1>Boutique indisponible</h1><p>{error || 'Aucun contenu disponible.'}</p></main>
+  if (loading) return <main className="shop-state"><div className="shop-spinner" /><p>{t('Préparation de la boutique…')}</p></main>
+  if (error || !data) return <main className="shop-state"><Store size={34}/><h1>{t('Boutique indisponible')}</h1><p>{error || t('Aucun contenu disponible.')}</p></main>
 
   return <div className="storefront">
-    <div className="shop-announcement">NOUVELLE COLLECTION · Découvrez nos articles disponibles</div>
+    <div className="shop-announcement">{t('NOUVELLE COLLECTION · Découvrez nos articles disponibles')}</div>
     <header className="shop-header">
-      <a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={20}/></span><span>{data.store.name}<small>COLLECTION & STYLE</small></span></a>
-      <nav><a href="#catalogue">Catalogue</a><a href="#about">Notre boutique</a></nav>
-      <button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> Panier <b>{itemCount}</b></button>
+      <a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={20}/></span><span>{data.store.name}<small>{t('COLLECTION & STYLE')}</small></span></a>
+      <nav><a href="#catalogue">{t('Catalogue')}</a><a href="#about">{t('Notre boutique')}</a></nav>
+      <div className="shop-header-actions"><button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label="Changer la langue">{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
     </header>
     <section className="shop-hero">
-      <div className="shop-hero-copy"><span className="shop-eyebrow">STYLE • QUALITÉ • ÉLÉGANCE</span><h1>Trouvez votre<br/><em>style unique.</em></h1><p>Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.</p><a href="#catalogue" className="shop-primary">Explorer la collection <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> Articles sélectionnés</span><span><Truck size={16}/> Contact direct boutique</span></div></div>
-      <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>YOUR STYLE<br/>YOUR STORY</span></div><span className="shop-art-note">NEW<br/>SEASON</span></div>
+      <div className="shop-hero-copy"><span className="shop-eyebrow">{t('STYLE • QUALITÉ • ÉLÉGANCE')}</span><h1>{t('Trouvez votre')}<br/><em>{t('style unique.')}</em></h1><p>{t('Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.')}</p><a href="#catalogue" className="shop-primary">{t('Explorer la collection')} <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> {t('Articles sélectionnés')}</span><span><Truck size={16}/> {t('Contact direct boutique')}</span></div></div>
+      <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>{t('YOUR STYLE')}<br/>{t('YOUR STORY')}</span></div><span className="shop-art-note">{t('NEW')}<br/>{t('SEASON')}</span></div>
     </section>
     <main id="catalogue" className="shop-catalogue">
-      <div className="shop-section-heading"><div><span className="shop-eyebrow">LA SÉLECTION</span><h2>Nos articles</h2><p>Des pièces disponibles, prêtes à être commandées.</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher un article…"/></label></div>
-      <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div>
-      {products.length ? <div className="shop-grid">{products.map(product => <article className="shop-product" key={product.id}><div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}<span className="shop-stock-pill">Disponible</span></div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || 'COLLECTION'}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className="shop-variant-list">{product.variants.map(variant => <div className="shop-variant" key={variant.id}><div><b>{variant.size || 'Standard'}</b><span>{variant.color || 'Couleur standard'} · {variant.available} dispo.</span></div><strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={`Ajouter ${product.name}`} onClick={() => add(product, variant)}><Plus size={17}/></button></div>)}</div></div></article>)}</div> : <div className="shop-empty">Aucun article disponible pour cette recherche.</div>}
+      <div className="shop-section-heading"><div><span className="shop-eyebrow">{t('LA SÉLECTION')}</span><h2>{t('Nos articles')}</h2><p>{t('Des pièces disponibles, prêtes à être commandées.')}</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Rechercher un article…')}/></label></div>
+      <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
+      {products.length ? <div className="shop-grid">{products.map(product => <article className="shop-product" key={product.id}><div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}<span className="shop-stock-pill">{t('Disponible')}</span></div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className="shop-variant-list">{product.variants.map(variant => <div className="shop-variant" key={variant.id}><div><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')} · {variant.available} {t('dispo.')}</span></div><strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={`Ajouter ${product.name}`} onClick={() => add(product, variant)}><Plus size={17}/></button></div>)}</div></div></article>)}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
     </main>
-    <section id="about" className="shop-about"><div><span className="shop-eyebrow">VOTRE BOUTIQUE EN LIGNE</span><h2>Un choix simple.<br/><em>Un style qui vous ressemble.</em></h2></div><p>Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.</p></section>
-    <footer className="shop-footer"><a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={18}/></span><span>{data.store.name}<small>MERCI POUR VOTRE VISITE</small></span></a><span>© {new Date().getFullYear()} {data.store.name}. Tous droits réservés.</span><span>Powered by StylePro Manager</span></footer>
+    <section id="about" className="shop-about"><div><span className="shop-eyebrow">{t('VOTRE BOUTIQUE EN LIGNE')}</span><h2>{t('Un choix simple.')}<br/><em>{t('Un style qui vous ressemble.')}</em></h2></div><p>{t('Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.')}</p></section>
+    <footer className="shop-footer"><a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={18}/></span><span>{data.store.name}<small>{t('MERCI POUR VOTRE VISITE')}</small></span></a><span>© {new Date().getFullYear()} {data.store.name}. Tous droits réservés.</span><span>Powered by StylePro Manager</span></footer>
     {notice && <div className="shop-toast">{notice}</div>}
-    {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">VOTRE SÉLECTION</span><h2>Mon panier ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || 'Standard'} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>Votre nom<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Nom et prénom"/></label><label>Téléphone<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>Wilaya de livraison<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)} required><option value="">Choisir une wilaya</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>{selectedRate && <div className="shop-shipping-price"><span><Truck size={15}/> Livraison vers {selectedRate.wilaya_name}</span><strong>{shippingPrice.toLocaleString('fr-DZ')} {data.store.currency}</strong></div>}<label>Adresse de livraison<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder="Adresse complète, commune…" autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>Total avec livraison</span><strong>{orderTotal.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()}>Envoyer ma demande <ArrowRight size={17}/></button><small>Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l'équipe.</small></div></> : <div className="shop-empty">Votre panier est vide.</div>}</aside></div>}
+    {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">{t('VOTRE SÉLECTION')}</span><h2>{t('Mon panier')} ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || 'Standard'} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>{t('Votre nom')}<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder={t('Nom et prénom')}/></label><label>{t('Téléphone')}<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>{t('Wilaya de livraison')}<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)} required><option value="">{t('Choisir une wilaya')}</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>{selectedRate && <div className="shop-shipping-price"><span><Truck size={15}/> {t('Livraison vers')} {selectedRate.wilaya_name}</span><strong>{shippingPrice.toLocaleString('fr-DZ')} {data.store.currency}</strong></div>}<label>{t('Adresse de livraison')}<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder={t('Adresse complète, commune…')} autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>{t('Total avec livraison')}</span><strong>{orderTotal.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()} >{t('Envoyer ma demande')} <ArrowRight size={17}/></button><small>{t('Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l’équipe.')}</small></div></> : <div className="shop-empty">{t('Votre panier est vide.')}</div>}</aside></div>}
   </div>
 }
