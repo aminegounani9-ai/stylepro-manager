@@ -103,6 +103,9 @@ export function OwnerTelemetry() {
 
 export default function OwnerControlCenter() {
   const [user, setUser] = useState<User | null>(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [signingIn, setSigningIn] = useState(false)
   const [authorized, setAuthorized] = useState(false)
   const [checking, setChecking] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -168,6 +171,7 @@ export default function OwnerControlCenter() {
   }
 
   if (checking) return <main className="owner-shell"><div className="owner-loading">Vérification sécurisée du propriétaire…</div></main>
+  if (!user) return <main className="owner-shell"><section className="owner-denied"><ShieldCheck size={42}/><h1>Owner Control Center</h1><p>Connexion sécurisée réservée à gnnamine@gmail.com.</p>{error && <p className="owner-login-error">{error}</p>}<form className="owner-login-form" onSubmit={async event => { event.preventDefault(); setSigningIn(true); setError(''); const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setSigningIn(false); if (loginError) setError(loginError.message); else await load() }}><input type="email" autoComplete="username" placeholder="Adresse e-mail" value={email} onChange={event => setEmail(event.target.value)} required/><input type="password" autoComplete="current-password" placeholder="Mot de passe" value={password} onChange={event => setPassword(event.target.value)} required/><button disabled={signingIn}>{signingIn ? 'Connexion…' : 'Se connecter'}</button></form><button className="owner-back" onClick={() => { window.location.href = '/' }}>Retour à StylePro</button></section></main>
   if (!authorized) return <main className="owner-shell"><section className="owner-denied"><ShieldCheck size={42}/><h1>Owner Control Center</h1><p>{error || 'Accès réservé au propriétaire.'}</p><button onClick={() => { void supabase.auth.signOut().then(() => { window.location.href = '/' }) }}>Quitter</button></section></main>
 
   const cards = overview ? [
