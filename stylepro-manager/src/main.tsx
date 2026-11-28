@@ -6,6 +6,7 @@ import Storefront from './Storefront'
 import ErrorBoundary from './ErrorBoundary'
 import OwnerControlCenter, { OwnerTelemetry } from './OwnerControlCenter'
 import DemoMode from './DemoMode'
+import './stylepro-global-refresh.css'
 
 const isStorefront = window.location.pathname.startsWith('/shop/')
 const isOwnerControl = window.location.pathname === '/owner-control' || window.location.pathname.startsWith('/owner-control/')
