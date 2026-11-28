@@ -1279,6 +1279,10 @@ const MODULE_AR_TRANSLATIONS: Record<string, string> = {
   "Adresse :": "العنوان:",
   "Note client :": "ملاحظة الزبون:",
   "BL créé · Voir Livraisons": "تم إنشاء سند التسليم · عرض التوصيلات",
+}
+
+// Merge the extended Arabic vocabulary separately so overlapping labels remain valid TypeScript.
+Object.assign(UI_TRANSLATIONS, {
   "Tableau de bord": "لوحة التحكم", "Catalogue": "الكتالوج", "Articles": "المنتجات",
   "Gestion des ventes": "إدارة المبيعات", "Gestion des achats": "إدارة المشتريات",
   "Gestion des dépenses": "إدارة المصاريف", "Gestion financière": "الإدارة المالية",
@@ -1329,7 +1333,7 @@ const MODULE_AR_TRANSLATIONS: Record<string, string> = {
   "Centre d’aide": "مركز المساعدة", "Besoin d’aide ?": "هل تحتاج إلى مساعدة؟",
   "Fermer": "إغلاق", "Retour": "رجوع", "Suivant": "التالي", "Précédent": "السابق",
   "Page": "صفحة", "sur": "من", "Résultats": "النتائج",
-}
+})
 
 function translateArabicText(value: string): string {
   const trimmed = value.trim()
