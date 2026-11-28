@@ -25,6 +25,10 @@ const shortcuts = [
   { key: 'web_orders', view: 'webOrders', title: 'Commandes web', desc: 'Commandes reçues depuis la boutique en ligne', icon: ClipboardList, tone: 'blue' },
   { key: 'purchases', view: 'purchases', title: 'Achats', desc: 'Fournisseurs et réapprovisionnement', icon: Store, tone: 'green' },
   { key: 'expenses', view: 'expenses', title: 'Dépenses', desc: 'Charges et sorties financières', icon: Wallet, tone: 'amber' },
+  { key: 'atelier', view: 'atelier', title: 'Atelier & production', desc: 'Suivre les productions et modèles', icon: ClipboardList, tone: 'amber' },
+  { key: 'promotions', view: 'promotions', title: 'Promotions', desc: 'Offres et remises commerciales', icon: Sparkles, tone: 'rose' },
+  { key: 'labels', view: 'labels', title: 'QR & étiquettes', desc: 'Générer et imprimer les codes', icon: QrCode, tone: 'cyan' },
+  { key: 'expenses', view: 'financial', title: 'Situation financière', desc: 'Synthèse financière et rapports', icon: BarChart3, tone: 'violet' },
   { key: 'dashboard', view: 'statistics', title: 'Statistiques', desc: 'Performance et rapports de la boutique', icon: BarChart3, tone: 'violet' },
 ]
 
