@@ -1,3 +1,5 @@
+declare const process: { env: Record<string, string | undefined> }
+
 type CronRequest = { method?: string; headers: Record<string, string | string[] | undefined> }
 type CronResponse = { status: (code: number) => CronResponse; json: (body: unknown) => void }
 
