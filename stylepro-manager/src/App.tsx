@@ -5051,6 +5051,7 @@ const loadPromotions = useCallback(async () => {
                 </button>
               </div>
               <div className="auth-security"><ShieldCheck size={16} /> Connexion sécurisée par Supabase</div>
+              {authMode === 'login' && <a className="demo-login-link" href="/demo"><Sparkles size={16} /> Découvrir StylePro en mode démonstration <ChevronRight size={15} /></a>}
             </div>
           </div>
         </section>
