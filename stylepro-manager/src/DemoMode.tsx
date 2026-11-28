@@ -3,7 +3,7 @@ import {
   ArrowUpRight, Bell, Boxes, ChartNoAxesCombined, CheckCircle2,
   ChevronDown, ChevronRight, CircleDollarSign, Clock3, Eye, Filter,
   Globe2, LayoutDashboard, LogOut, Menu, Package, Plus, Search,
-  ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt,
+  ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt, ShieldCheck,
 } from 'lucide-react'
 import './demo-mode.css'
 
@@ -52,6 +52,8 @@ const copy = {
     backLogin:'العودة إلى تسجيل الدخول', language:'Français', notification:'الإشعارات', open:'فتح', details:'التفاصيل',
   },
 } as const
+
+type DemoCopy = (typeof copy)[DemoLanguage]
 
 const initialProducts = [
   {id:1,name:'Robe Élégance satin',ref:'ROB-024',category:'women',size:'S · M · L · XL',price:8900,stock:18,place:'Boutique'},
@@ -154,7 +156,7 @@ function Kpi({icon:Icon,label,value,trend,positive,warning}:{icon:typeof Package
 function PanelTitle({title,subtitle,action,onAction}:{title:string;subtitle?:string;action?:string;onAction?:()=>void}) {
  return <div className="demo-panel-title"><div><h2>{title}</h2>{subtitle&&<small>{subtitle}</small>}</div>{action&&<button onClick={onAction}>{action}<ChevronRight size={15}/></button>}</div>
 }
-function SalesTable({sales,t}:{sales:Array<{id:string;customer:string;amount:number;payment:string;time:string;status:string}>;t:typeof copy.fr}) {
+function SalesTable({sales,t}:{sales:Array<{id:string;customer:string;amount:number;payment:string;time:string;status:string}>;t:DemoCopy}) {
  return <div className="demo-data-table"><table><thead><tr>{['N°',t.customer,t.date,t.payment,t.amount,t.status].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><b>{s.id}</b></td><td>{s.customer}</td><td>{s.time}</td><td>{s.payment==='cash'?t.cash:t.card}</td><td><strong>{money(s.amount)}</strong></td><td><span className="demo-status success">{t.paid}</span></td></tr>)}</tbody></table></div>
 }
 function ProductTable({products,t}:{products:typeof initialProducts; t:typeof copy.fr}) {
