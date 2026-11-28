@@ -49,6 +49,7 @@ import {
   Menu,
   X,
   Bell,
+  Sparkles,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
