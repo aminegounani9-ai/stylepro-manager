@@ -9,5 +9,11 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/keep-supabase-active",
+      "schedule": "17 8 * * *"
+    }
   ]
 }
