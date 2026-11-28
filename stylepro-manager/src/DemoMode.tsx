@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   ArrowUpRight, Bell, Boxes, ChartNoAxesCombined, CheckCircle2,
   ChevronDown, ChevronRight, CircleDollarSign, Clock3, Eye, Filter,
-  Globe2, LayoutDashboard, LogOut, Menu, Package, Plus, Search,
+  Globe2, LayoutDashboard, LogOut, Menu, Package, Search,
   ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt, ShieldCheck,
 } from 'lucide-react'
 import './demo-mode.css'
@@ -80,8 +80,8 @@ const money = (n:number) => n.toLocaleString('fr-DZ') + ' DA'
 export default function DemoMode() {
   const [lang,setLang] = useState<DemoLanguage>('fr')
   const [view,setView] = useState<DemoView>('dashboard')
-  const [products,setProducts] = useState(initialProducts)
-  const [sales,setSales] = useState(initialSales)
+  const [products] = useState(initialProducts)
+  const [sales] = useState(initialSales)
   const [query,setQuery] = useState('')
   const [category,setCategory] = useState('all')
   const [toast,setToast] = useState('')
@@ -92,12 +92,24 @@ export default function DemoMode() {
   const total = sales.reduce((sum,s)=>sum+s.amount,0)
   const showToast = (message:string) => { setToast(message); window.setTimeout(()=>setToast(''),2600) }
   const nav: {id:DemoView;icon:typeof LayoutDashboard;label:string}[] = [
-    {id:'dashboard',icon:LayoutDashboard,label:t.dashboard},{id:'products',icon:Shirt,label:t.products},{id:'stock',icon:Boxes,label:t.stock},
-    {id:'sales',icon:ShoppingCart,label:t.sales},{id:'customers',icon:Users,label:t.customers},{id:'purchases',icon:Package,label:t.purchases},
-    {id:'atelier',icon:Sparkles,label:t.atelier},{id:'promotions',icon:CircleDollarSign,label:t.promotions},{id:'labels',icon:Eye,label:t.labels},
-    {id:'purchases',icon:Package,label:t.purchases},{id:'delivery',icon:Truck,label:t.delivery},{id:'stock',icon:Boxes,label:t.stock},
-    {id:'sales',icon:ShoppingCart,label:t.sales},{id:'webOrders',icon:Globe2,label:t.webOrders},{id:'returns',icon:ChevronDown,label:t.returns},{id:'customers',icon:Users,label:t.customers},
-    {id:'expenses',icon:CircleDollarSign,label:t.expenses},{id:'financial',icon:ChartNoAxesCombined,label:t.financial},{id:'reports',icon:ChartNoAxesCombined,label:t.reports},{id:'settings',icon:ShieldCheck,label:t.settings},{id:'mobileBoutique',icon:Store,label:t.mobileBoutique},{id:'web',icon:Globe2,label:t.web},
+    {id:'dashboard',icon:LayoutDashboard,label:t.dashboard},
+    {id:'mobileBoutique',icon:Store,label:t.mobileBoutique},
+    {id:'products',icon:Shirt,label:t.products},
+    {id:'atelier',icon:Sparkles,label:t.atelier},
+    {id:'promotions',icon:CircleDollarSign,label:t.promotions},
+    {id:'labels',icon:Eye,label:t.labels},
+    {id:'purchases',icon:Package,label:t.purchases},
+    {id:'delivery',icon:Truck,label:t.delivery},
+    {id:'stock',icon:Boxes,label:t.stock},
+    {id:'sales',icon:ShoppingCart,label:t.sales},
+    {id:'webOrders',icon:Globe2,label:t.webOrders},
+    {id:'returns',icon:ChevronDown,label:t.returns},
+    {id:'customers',icon:Users,label:t.customers},
+    {id:'expenses',icon:CircleDollarSign,label:t.expenses},
+    {id:'financial',icon:ChartNoAxesCombined,label:t.financial},
+    {id:'reports',icon:ChartNoAxesCombined,label:t.reports},
+    {id:'settings',icon:ShieldCheck,label:t.settings},
+    {id:'web',icon:Globe2,label:t.web},
   ]
   const heading = nav.find(n=>n.id===view)?.label ?? t.dashboard
   return <div className="sp-demo" dir={rtl?'rtl':'ltr'}>
