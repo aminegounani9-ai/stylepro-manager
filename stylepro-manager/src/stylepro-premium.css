@@ -1,0 +1,175 @@
+/* StylePro premium responsive layer — shared by desktop, tablet and mobile. */
+:root {
+  --sp-accent: #2877d8;
+  --sp-accent-2: #16a6a0;
+  --sp-highlight: #f0a65a;
+  --sp-ring: color-mix(in srgb, var(--primary, #2877d8) 22%, transparent);
+}
+.app {
+  isolation: isolate;
+  overflow-x: clip;
+}
+.topbar {
+  box-shadow: 0 5px 22px rgba(22, 39, 65, .045);
+  backdrop-filter: blur(14px);
+}
+.brand-icon {
+  background: linear-gradient(135deg, #2877d8 0%, #16a6a0 58%, #75c7b5 100%) !important;
+  box-shadow: 0 8px 22px rgba(40,119,216,.22) !important;
+  animation: sp-brand-glow 5s ease-in-out infinite;
+}
+.primary-button {
+  background: linear-gradient(115deg, #2877d8, #1767bd 55%, #159d9a) !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 16px rgba(40,119,216,.19);
+}
+.primary-button:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 9px 22px rgba(40,119,216,.25);
+  transform: translateY(-1px);
+}
+.app.dark .primary-button { color:#fff !important; }
+.nav-item {
+  position: relative;
+  transition: color .2s ease, background .2s ease, transform .2s ease;
+}
+.nav-item:hover { transform: translateX(3px); background: var(--soft); color:var(--text); }
+.nav-item.active {
+  background: linear-gradient(105deg, rgba(40,119,216,.15), rgba(22,166,160,.09)) !important;
+  color: #246fc4 !important;
+  box-shadow: inset 3px 0 0 #2877d8;
+}
+.app.dark .nav-item.active { color:#91c5ff !important; }
+.panel,.stat-card,.auth-card,.cash-register-card,.purchase-card,.web-order-card,
+.atelier-card,.expense-card,.financial-card,.stock-insights-card,.livraison-card {
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+.panel:hover,.stat-card:hover,.cash-register-card:hover,.purchase-card:hover,
+.web-order-card:hover,.atelier-card:hover,.expense-card:hover,.financial-card:hover,
+.stock-insights-card:hover,.livraison-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--border)) !important;
+  box-shadow: 0 12px 30px rgba(25,48,78,.085);
+}
+input:not([type=checkbox]):not([type=radio]),select,textarea {
+  min-width:0;
+  max-width:100%;
+  border-radius:11px;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+input:focus,select:focus,textarea:focus {
+  border-color:#2877d8 !important;
+  box-shadow:0 0 0 3px rgba(40,119,216,.13) !important;
+}
+button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+button:not(:disabled):active { transform:scale(.985); }
+.table-wrap,.operations-reservations-table-wrap,.cash-register-table-wrap,
+.purchase-table-wrap,.expenses-table-wrap,.livraison-table-wrap {
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+table { max-width:100%; }
+th { letter-spacing:.015em; }
+tbody tr { transition: background .16s ease; }
+.stat-card,.financial-kpi,.cash-register-metric,.expenses-stat,.purchase-kpis>div,
+.stock-insights-kpis>div,.web-order-stats>div {
+  border-radius:16px !important;
+}
+.dashboard-content { min-width:0; }
+.workspace,.workspace>* { min-width:0; }
+img,svg,canvas { max-width:100%; }
+[dir="rtl"] .nav-item.active { box-shadow: inset -3px 0 0 #2877d8; }
+[dir="rtl"] .nav-item:hover { transform:translateX(-3px); }
+
+@keyframes sp-brand-glow {
+  0%,100% { box-shadow:0 7px 20px rgba(40,119,216,.18); }
+  50% { box-shadow:0 8px 26px rgba(22,166,160,.28); }
+}
+@keyframes sp-rise-in {
+  from { opacity:0; transform:translateY(9px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dashboard-content > * { animation:sp-rise-in .38s ease both; }
+  .dashboard-content > *:nth-child(2) { animation-delay:.035s; }
+  .dashboard-content > *:nth-child(3) { animation-delay:.07s; }
+  .dashboard-content > *:nth-child(4) { animation-delay:.105s; }
+}
+@media (max-width:760px) {
+  html,body,#root,.app { width:100%; min-width:320px; overflow-x:clip; }
+  .topbar { min-height:60px !important; padding:8px 11px !important; gap:8px !important; }
+  .brand { min-width:0; gap:8px !important; }
+  .brand-icon { width:36px !important; height:36px !important; border-radius:11px !important; }
+  .brand-copy strong { font-size:14px !important; }
+  .header-actions { min-width:0; gap:5px !important; }
+  .header-actions .icon-button,.header-actions .secondary-button { min-width:36px; min-height:36px; padding:7px !important; }
+  .workspace { display:flex !important; flex-direction:column; width:100%; }
+  .sidebar {
+    position:sticky !important; top:0; z-index:30;
+    display:flex !important; flex-direction:row; align-items:center;
+    min-height:0 !important; width:100%; padding:7px 8px !important;
+    overflow-x:auto; overflow-y:hidden; white-space:nowrap;
+    border-right:0 !important; border-bottom:1px solid var(--border);
+    background:color-mix(in srgb,var(--surface) 94%,transparent) !important;
+    backdrop-filter:blur(16px);
+    scrollbar-width:thin; overscroll-behavior-x:contain;
+  }
+  .sidebar-caption,.nav-bottom,.sidebar-user { display:none !important; }
+  .sidebar nav,.sidebar .sidebar-nav,.sidebar > div {
+    display:flex !important; flex:0 0 auto; align-items:center; gap:5px;
+    width:max-content; min-width:max-content;
+  }
+  .nav-item,.sidebar .nav-item,.settings-nav {
+    display:inline-flex !important; flex:0 0 auto; width:auto !important;
+    min-height:37px !important; max-width:none !important;
+    margin:0 !important; padding:0 11px !important;
+    border-radius:10px !important; font-size:11px !important;
+    white-space:nowrap; gap:7px !important;
+  }
+  .nav-item:nth-of-type(n+4) { display:inline-flex !important; }
+  .nav-soon { display:inline !important; }
+  .dashboard-content { width:100%; padding:17px 11px 26px !important; }
+  .welcome { gap:10px !important; margin-bottom:17px !important; }
+  .welcome h1 { font-size:23px !important; line-height:1.25; }
+  .muted { font-size:11px; }
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
+  .stat-card { display:block !important; min-width:0; padding:12px !important; }
+  .stat-icon { width:34px !important; height:34px !important; margin:0 0 9px !important; }
+  .stat-card > span { font-size:10px !important; }
+  .stat-card > strong { font-size:20px !important; overflow-wrap:anywhere; }
+  .stat-card > small { font-size:9px !important; }
+  .panel { padding:14px 11px !important; margin-bottom:13px !important; border-radius:14px !important; }
+  .panel-title h2 { font-size:14px !important; }
+  .panel-title p { font-size:10px !important; }
+  .section-heading,.catalogue-header,.panel-title { min-width:0; flex-wrap:wrap; }
+  .catalogue-tools,.search-box { width:100% !important; }
+  .inline-form { flex-direction:column; }
+  .inline-form>* { width:100%; min-width:0; }
+  .field { width:100%; max-width:none; }
+  .table-wrap,.operations-reservations-table-wrap,.cash-register-table-wrap,
+  .purchase-table-wrap,.expenses-table-wrap,.livraison-table-wrap {
+    width:100% !important; max-width:100% !important;
+    overflow-x:auto !important; border-radius:10px;
+  }
+  .table-wrap table,.operations-reservations-table-wrap table { min-width:620px; }
+  .table-wrap th,.table-wrap td { padding:9px 8px !important; font-size:10px !important; }
+  .dashboard-content button { max-width:100%; }
+  .dashboard-content input,.dashboard-content select,.dashboard-content textarea { min-height:42px; font-size:13px; }
+  .footer { padding:13px 10px; }
+}
+@media (max-width:390px) {
+  .brand-copy strong { font-size:12px !important; }
+  .stats-grid { gap:7px !important; }
+  .stat-card { padding:10px !important; }
+  .nav-item,.sidebar .nav-item { padding:0 9px !important; font-size:10px !important; }
+  .dashboard-content { padding-inline:9px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+@media print {
+  .topbar,.sidebar,.footer { display:none !important; }
+  .dashboard-content { padding:0 !important; }
+}
