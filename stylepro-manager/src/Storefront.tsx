@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ShoppingBag, Search, X, Plus, Minus, Store, ShieldCheck, Truck, MessageCircle } from 'lucide-react'
+import { ArrowRight, ShoppingBag, Search, X, Plus, Minus, Store, ShieldCheck, Truck, MessageCircle, Phone, MapPin } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './storefront.css'
 
