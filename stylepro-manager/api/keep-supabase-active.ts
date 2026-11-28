@@ -16,22 +16,25 @@ export default async function handler(req: CronRequest, res: CronResponse) {
     return res.status(500).json({ ok: false, error: 'Supabase environment is not configured' })
   }
   try {
-    const response = await fetch(supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/keep_project_active', {
-      method: 'POST',
+    // A real PostgREST SELECT against a tiny dedicated table; an empty RPC is not enough evidence of DB activity.
+    const response = await fetch(supabaseUrl.replace(/\/$/, '') + '/rest/v1/owner_keepalive_probe?select=id&limit=1', {
+      method: 'GET',
       headers: {
         apikey: publishableKey,
         Authorization: 'Bearer ' + publishableKey,
-        'Content-Type': 'application/json',
         'Cache-Control': 'no-store',
       },
-      body: '{}',
       cache: 'no-store',
     })
     if (!response.ok) {
       const detail = await response.text()
       return res.status(502).json({ ok: false, status: response.status, detail: detail.slice(0, 500) })
     }
-    return res.status(200).json({ ok: true, checkedAt: new Date().toISOString() })
+    const rows = await response.json() as Array<{ id: number }>
+    if (!rows.some(row => row.id === 1)) {
+      return res.status(502).json({ ok: false, error: 'Keep-alive probe row is missing' })
+    }
+    return res.status(200).json({ ok: true, checkedAt: new Date().toISOString(), databaseQuery: 'SELECT owner_keepalive_probe' })
   } catch (error) {
     return res.status(502).json({ ok: false, error: error instanceof Error ? error.message : 'Ping failed' })
   }
