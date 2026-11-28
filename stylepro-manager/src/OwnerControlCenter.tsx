@@ -43,6 +43,7 @@ function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
 }
 
 export function OwnerTelemetry() {
+  const [ownerShortcut, setOwnerShortcut] = useState(false)
   useEffect(() => {
     let disposed = false
     let heartbeatTimer: number | undefined
@@ -54,6 +55,7 @@ export function OwnerTelemetry() {
       })
     }
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      setOwnerShortcut(session?.user?.email?.toLowerCase() === 'gnnamine@gmail.com')
       if (!session?.user) return
       const user = session.user
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -64,6 +66,7 @@ export function OwnerTelemetry() {
       void sendHeartbeat(user)
     })
     void supabase.auth.getUser().then(({ data }) => {
+      setOwnerShortcut(data.user?.email?.toLowerCase() === 'gnnamine@gmail.com')
       if (data.user) {
         void sendHeartbeat(data.user)
         heartbeatTimer = window.setInterval(() => void sendHeartbeat(data.user!), 60_000)
@@ -98,7 +101,7 @@ export function OwnerTelemetry() {
       window.removeEventListener('unhandledrejection', onRejection)
     }
   }, [])
-  return null
+  return ownerShortcut ? <a className="owner-shortcut" href="/owner-control"><ShieldCheck size={16}/> Owner Control Center</a> : null
 }
 
 export default function OwnerControlCenter() {
