@@ -28,14 +28,14 @@ const shortcuts = [
   { key: 'atelier', view: 'atelier', title: 'Atelier & production', desc: 'Suivre les productions et modèles', icon: ClipboardList, tone: 'amber' },
   { key: 'promotions', view: 'promotions', title: 'Promotions', desc: 'Offres et remises commerciales', icon: Sparkles, tone: 'rose' },
   { key: 'labels', view: 'labels', title: 'QR & étiquettes', desc: 'Générer et imprimer les codes', icon: QrCode, tone: 'cyan' },
-  { key: 'expenses', view: 'financial', title: 'Situation financière', desc: 'Synthèse financière et rapports', icon: BarChart3, tone: 'violet' },
+  { key: 'financial', permissionKey: 'expenses', view: 'financial', title: 'Situation financière', desc: 'Synthèse financière et rapports', icon: BarChart3, tone: 'violet' },
   { key: 'dashboard', view: 'statistics', title: 'Statistiques', desc: 'Performance et rapports de la boutique', icon: BarChart3, tone: 'violet' },
 ]
 
 const money = (value: number, currency: string) => `${value.toLocaleString('fr-DZ', { maximumFractionDigits: 0 })} ${currency}`
 
 export default function MobileBoutique(props: Props) {
-  const visible = shortcuts.filter(item => props.role === 'admin' || props.permissions[item.key]?.can_view)
+  const visible = shortcuts.filter(item => props.role === 'admin' || props.permissions[item.permissionKey || item.key]?.can_view)
   return <main className="mobile-boutique">
     <section className="mb-hero">
       <div className="mb-hero-glow" />
