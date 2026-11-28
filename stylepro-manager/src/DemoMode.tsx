@@ -1,0 +1,166 @@
+import { useMemo, useState } from 'react'
+import {
+  ArrowDownRight, ArrowUpRight, Bell, Boxes, ChartNoAxesCombined, CheckCircle2,
+  ChevronDown, ChevronRight, CircleDollarSign, Clock3, Download, Eye, Filter,
+  Globe2, LayoutDashboard, LogOut, Menu, Package, Plus, Search, Settings,
+  ShoppingBag, ShoppingCart, Sparkles, Store, Truck, Users, X, Shirt, RotateCcw,
+} from 'lucide-react'
+import './demo-mode.css'
+
+type DemoLanguage = 'fr' | 'ar'
+type DemoView = 'dashboard' | 'products' | 'stock' | 'sales' | 'customers' | 'purchases' | 'delivery' | 'atelier' | 'reports' | 'web'
+
+const copy = {
+  fr: {
+    demo:'MODE DÉMONSTRATION', title:'Votre boutique, pilotée avec précision.', subtitle:'Explorez StylePro Manager comme si vous étiez dans une vraie boutique. Toutes les données affichées sont fictives et les actions restent dans cette démonstration.',
+    enter:'DÉMONSTRATION INTERACTIVE', exit:'Quitter la démo', reset:'Réinitialiser la démo', search:'Rechercher un article, une référence…',
+    dashboard:'Vue d’ensemble', products:'Catalogue', stock:'Gestion du stock', sales:'Ventes & caisse', customers:'Clients', purchases:'Achats', delivery:'Livraisons', atelier:'Atelier', reports:'Statistiques', web:'Boutique en ligne',
+    today:'Aujourd’hui', revenue:'Chiffre d’affaires', orders:'Ventes réalisées', productsCount:'Articles actifs', lowStock:'Alertes stock', vs:'vs période précédente',
+    salesTrend:'Évolution des ventes', bestSellers:'Meilleures ventes', recentSales:'Dernières ventes', activity:'Activité récente', quickActions:'Accès rapide',
+    product:'Article', reference:'Référence', category:'Catégorie', size:'Tailles', price:'Prix de vente', available:'Disponible', status:'Statut', actions:'Actions',
+    all:'Tous', women:'Femme', men:'Homme', children:'Enfant', availableStock:'En stock', low:'Stock faible', out:'Rupture',
+    simulate:'Simuler une vente', saleDone:'Vente de démonstration enregistrée localement !', demoOnly:'Démo uniquement · aucune donnée réelle n’est modifiée',
+    customer:'Client', amount:'Montant', payment:'Paiement', date:'Date', paid:'Payée', pending:'En attente', cash:'Espèces', card:'Carte',
+    stockOverview:'État du stock', location:'Emplacement', quantity:'Quantité', threshold:'Seuil minimum', boutique:'Boutique', reserve:'Réserve',
+    name:'Nom', phone:'Téléphone', visits:'Visites', totalSpent:'Total achats', newPurchase:'Nouvel achat (simulation)',
+    supplier:'Fournisseur', deliveryStatus:'État livraison', delivered:'Livrée', preparing:'En préparation', shipped:'Expédiée',
+    production:'Suivi de production', batch:'N° production', model:'Modèle', produced:'Quantité produite', fabric:'Tissu', seeAll:'Voir tout',
+    reportTitle:'Performance commerciale', monthly:'Ce mois', weekly:'Cette semaine', conversion:'Taux de conversion', average:'Panier moyen',
+    onlineTitle:'Votre vitrine digitale', onlineSubtitle:'Une boutique en ligne synchronisée avec votre catalogue.', viewShop:'Aperçu boutique',
+    welcome:'Bonjour, Amine 👋', store:'Maison Élégance', admin:'Administrateur démo', active:'En ligne', demoBadge:'ENVIRONNEMENT FICTIF',
+    safe:'Aucune connexion à votre base de données', noSave:'Les opérations sont simulées et ne sont jamais enregistrées dans votre compte.',
+    backLogin:'Retour à la connexion', language:'العربية', notification:'Notifications', open:'Ouvrir', details:'Détails',
+  },
+  ar: {
+    demo:'وضع العرض التجريبي', title:'متجرك، تحت السيطرة بدقة.', subtitle:'اكتشف StylePro Manager كما لو كنت تدير متجراً حقيقياً. جميع البيانات المعروضة تجريبية والعمليات تبقى داخل هذا العرض فقط.',
+    enter:'عرض تفاعلي', exit:'الخروج من العرض', reset:'إعادة ضبط العرض', search:'ابحث عن منتج أو مرجع…',
+    dashboard:'نظرة عامة', products:'الكتالوج', stock:'تسيير المخزون', sales:'المبيعات والصندوق', customers:'الزبائن', purchases:'المشتريات', delivery:'التوصيلات', atelier:'الورشة', reports:'الإحصائيات', web:'المتجر الإلكتروني',
+    today:'اليوم', revenue:'رقم الأعمال', orders:'المبيعات المنجزة', productsCount:'المنتجات النشطة', lowStock:'تنبيهات المخزون', vs:'مقارنة بالفترة السابقة',
+    salesTrend:'تطور المبيعات', bestSellers:'الأكثر مبيعاً', recentSales:'آخر المبيعات', activity:'النشاط الأخير', quickActions:'وصول سريع',
+    product:'المنتج', reference:'المرجع', category:'الفئة', size:'المقاسات', price:'سعر البيع', available:'المتوفر', status:'الحالة', actions:'العمليات',
+    all:'الكل', women:'نساء', men:'رجال', children:'أطفال', availableStock:'متوفر', low:'مخزون منخفض', out:'نفد المخزون',
+    simulate:'محاكاة عملية بيع', saleDone:'تم تسجيل عملية بيع تجريبية محلياً!', demoOnly:'عرض تجريبي فقط · لن يتم تعديل أي بيانات حقيقية',
+    customer:'الزبون', amount:'المبلغ', payment:'الدفع', date:'التاريخ', paid:'مدفوعة', pending:'قيد الانتظار', cash:'نقداً', card:'بطاقة',
+    stockOverview:'حالة المخزون', location:'الموقع', quantity:'الكمية', threshold:'الحد الأدنى', boutique:'المتجر', reserve:'المخزن',
+    name:'الاسم', phone:'الهاتف', visits:'الزيارات', totalSpent:'إجمالي المشتريات', newPurchase:'محاكاة شراء جديد',
+    supplier:'المورد', deliveryStatus:'حالة التوصيل', delivered:'تم التوصيل', preparing:'قيد التحضير', shipped:'تم الشحن',
+    production:'متابعة الإنتاج', batch:'رقم الإنتاج', model:'الموديل', produced:'الكمية المنتجة', fabric:'القماش', seeAll:'عرض الكل',
+    reportTitle:'الأداء التجاري', monthly:'هذا الشهر', weekly:'هذا الأسبوع', conversion:'معدل التحويل', average:'متوسط السلة',
+    onlineTitle:'واجهتك الرقمية', onlineSubtitle:'متجر إلكتروني متزامن مع كتالوج منتجاتك.', viewShop:'معاينة المتجر',
+    welcome:'مرحباً بك 👋', store:'Maison Élégance', admin:'مدير تجريبي', active:'متصل', demoBadge:'بيئة تجريبية',
+    safe:'لا يوجد اتصال بقاعدة بياناتك', noSave:'كل العمليات تجريبية ولا يتم حفظها في حسابك.',
+    backLogin:'العودة إلى تسجيل الدخول', language:'Français', notification:'الإشعارات', open:'فتح', details:'التفاصيل',
+  },
+} as const
+
+const initialProducts = [
+  {id:1,name:'Robe Élégance satin',ref:'ROB-024',category:'women',size:'S · M · L · XL',price:8900,stock:18,place:'Boutique'},
+  {id:2,name:'Ensemble Casual Premium',ref:'ENS-108',category:'men',size:'M · L · XL · XXL',price:12500,stock:7,place:'Boutique'},
+  {id:3,name:'Veste Urban Classic',ref:'VES-052',category:'men',size:'S · M · L · XL',price:9800,stock:3,place:'Réserve'},
+  {id:4,name:'Ensemble enfant Soft',ref:'ENF-031',category:'children',size:'8 · 10 · 12 · 14 · 16',price:5400,stock:24,place:'Boutique'},
+  {id:5,name:'Sac Minimal Chic',ref:'ACC-016',category:'women',size:'Standard',price:6200,stock:0,place:'Boutique'},
+  {id:6,name:'Chemise Oxford',ref:'CHE-077',category:'men',size:'M · L · XL',price:6900,stock:12,place:'Réserve'},
+]
+const initialSales = [
+  {id:'#V-1084',customer:'Sarah Benali',amount:17800,payment:'cash',time:'10:42',status:'paid'},
+  {id:'#V-1083',customer:'Yacine Merabet',amount:12500,payment:'card',time:'10:16',status:'paid'},
+  {id:'#V-1082',customer:'Lina Boudiaf',amount:8900,payment:'cash',time:'09:51',status:'paid'},
+  {id:'#V-1081',customer:'Nour Haddad',amount:5400,payment:'card',time:'09:20',status:'paid'},
+]
+const customers = [
+  {name:'Sarah Benali',phone:'0550 •• •• 21',visits:8,total:68500},
+  {name:'Yacine Merabet',phone:'0661 •• •• 43',visits:5,total:47200},
+  {name:'Lina Boudiaf',phone:'0770 •• •• 18',visits:12,total:92400},
+  {name:'Nour Haddad',phone:'0555 •• •• 67',visits:3,total:16200},
+]
+const money = (n:number) => n.toLocaleString('fr-DZ') + ' DA'
+
+export default function DemoMode() {
+  const [lang,setLang] = useState<DemoLanguage>('fr')
+  const [view,setView] = useState<DemoView>('dashboard')
+  const [products,setProducts] = useState(initialProducts)
+  const [sales,setSales] = useState(initialSales)
+  const [query,setQuery] = useState('')
+  const [category,setCategory] = useState('all')
+  const [toast,setToast] = useState('')
+  const [mobileOpen,setMobileOpen] = useState(false)
+  const t = copy[lang]
+  const rtl = lang === 'ar'
+  const filtered = useMemo(()=>products.filter(p=>(category==='all'||p.category===category)&&(`${p.name} ${p.ref}`.toLowerCase().includes(query.toLowerCase()))),[products,category,query])
+  const total = sales.reduce((sum,s)=>sum+s.amount,0)
+  const showToast = (message:string) => { setToast(message); window.setTimeout(()=>setToast(''),2600) }
+  const simulateSale = () => {
+    const item = products.find(p=>p.stock>0)
+    if (!item) return
+    setProducts(rows=>rows.map(p=>p.id===item.id?{...p,stock:p.stock-1}:p))
+    setSales(rows=>[{id:'#V-DEMO',customer:'Client de démonstration',amount:item.price,payment:'cash',time:'À l’instant',status:'paid'},...rows])
+    showToast(t.saleDone)
+  }
+  const nav: {id:DemoView;icon:typeof LayoutDashboard;label:string}[] = [
+    {id:'dashboard',icon:LayoutDashboard,label:t.dashboard},{id:'products',icon:Shirt,label:t.products},{id:'stock',icon:Boxes,label:t.stock},
+    {id:'sales',icon:ShoppingCart,label:t.sales},{id:'customers',icon:Users,label:t.customers},{id:'purchases',icon:Package,label:t.purchases},
+    {id:'delivery',icon:Truck,label:t.delivery},{id:'atelier',icon:Sparkles,label:t.atelier},{id:'reports',icon:ChartNoAxesCombined,label:t.reports},{id:'web',icon:Globe2,label:t.web},
+  ]
+  const heading = nav.find(n=>n.id===view)?.label ?? t.dashboard
+  return <div className="sp-demo" dir={rtl?'rtl':'ltr'}>
+    <div className="demo-topline"><span><Sparkles size={14}/>{t.demo}</span><span>{t.safe}</span></div>
+    <header className="demo-header">
+      <button className="demo-mobile-menu" onClick={()=>setMobileOpen(!mobileOpen)} aria-label="Menu">{mobileOpen?<X/>:<Menu/>}</button>
+      <a className="demo-logo" href="/"><span><Shirt size={23}/></span><b>StylePro <em>Manager</em></b></a>
+      <div className="demo-header-right">
+        <span className="demo-live"><i/>{t.active}</span>
+        <button className="demo-lang" onClick={()=>setLang(rtl?'fr':'ar')}>{t.language}</button>
+        <a className="demo-exit" href="/">{t.backLogin}<LogOut size={16}/></a>
+      </div>
+    </header>
+    <div className="demo-shell">
+      <aside className={mobileOpen?'demo-sidebar open':'demo-sidebar'}>
+        <div className="demo-store"><span className="demo-store-icon"><Store size={19}/></span><span><b>{t.store}</b><small>{t.admin}</small></span><ChevronDown size={15}/></div>
+        <div className="demo-nav-label">{rtl?'القائمة الرئيسية':'MENU PRINCIPAL'}</div>
+        {nav.map(n=><button key={n.id} className={view===n.id?'demo-nav active':'demo-nav'} onClick={()=>{setView(n.id);setMobileOpen(false)}}><n.icon size={18}/><span>{n.label}</span>{view===n.id&&<ChevronRight size={15}/>}</button>)}
+        <div className="demo-sidebar-bottom"><div className="demo-safe-icon"><ShieldCheckIcon/><span><b>{t.demoBadge}</b><small>{t.noSave}</small></span></div><a href="/">{t.backLogin}</a></div>
+      </aside>
+      {mobileOpen&&<button className="demo-mobile-backdrop" onClick={()=>setMobileOpen(false)} aria-label="Fermer le menu"/>}
+      <main className="demo-main">
+        <div className="demo-page-head"><div><div className="demo-breadcrumb">STYLEPRO / {heading.toUpperCase()}</div><h1>{view==='dashboard'?t.welcome:heading}</h1><p>{view==='dashboard'?t.subtitle:t.demoOnly}</p></div><div className="demo-head-actions"><span className="demo-date"><Clock3 size={15}/>{t.today} · 28 nov. 2026</span><button className="demo-notification" onClick={()=>showToast(t.demoOnly)}><Bell size={18}/><i/></button></div></div>
+        <div className="demo-disclaimer"><ShieldCheck size={17}/><span><b>{t.demoBadge}</b> — {t.noSave}</span><button onClick={()=>{setProducts(initialProducts);setSales(initialSales);setQuery('');setCategory('all');setView('dashboard')}}>{t.reset}</button></div>
+        {view==='dashboard'&&<><section className="demo-kpis">
+          <Kpi icon={CircleDollarSign} label={t.revenue} value={money(total+248500)} trend="+12,8%" positive/><Kpi icon={ShoppingBag} label={t.orders} value={String(sales.length+34)} trend="+8,2%" positive/><Kpi icon={Package} label={t.productsCount} value="128" trend="6 catégories" /><Kpi icon={Boxes} label={t.lowStock} value={String(products.filter(p=>p.stock>0&&p.stock<=5).length+4)} trend="À surveiller" warning/>
+        </section>
+        <section className="demo-dashboard-grid"><article className="demo-panel demo-chart-panel"><PanelTitle title={t.salesTrend} subtitle={t.monthly}/><div className="demo-chart-total">{money(total+248500)} <span><ArrowUpRight size={15}/> 12,8%</span></div><div className="demo-bars">{[38,55,44,72,61,84,66,92,73,100,82,94].map((v,i)=><div key={i}><i style={{height:v+'%'}}/><small>{['J','F','M','A','M','J','J','A','S','O','N','D'][i]}</small></div>)}</div></article>
+          <article className="demo-panel"><PanelTitle title={t.bestSellers} subtitle={t.thisMonth}/>{[['Robe Élégance satin','42 ventes'],['Ensemble Casual Premium','36 ventes'],['Veste Urban Classic','28 ventes'],['Chemise Oxford','21 ventes']].map((x,i)=><div className="demo-best" key={x[0]}><b>{String(i+1).padStart(2,'0')}</b><span>{x[0]}<small>{x[1]}</small></span><strong>{[32,27,21,16][i]}%</strong></div>)}</article>
+        </section>
+        <section className="demo-panel demo-table-panel"><PanelTitle title={t.recentSales} action={t.seeAll} onAction={()=>setView('sales')}/><SalesTable sales={sales.slice(0,4)} t={t}/></section>
+        <section className="demo-quick-grid">{nav.slice(1,7).map(n=><button key={n.id} onClick={()=>setView(n.id)}><n.icon size={19}/><span>{n.label}</span><ChevronRight size={15}/></button>)}</section></>}
+        {view==='products'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.products} subtitle={filtered.length+' '+t.productsCount}/><div className="demo-toolbar"><label className="demo-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></label><div className="demo-filters"><Filter size={16}/>{['all','women','men','children'].map(c=><button className={category===c?'selected':''} onClick={()=>setCategory(c)} key={c}>{t[c as keyof typeof t]}</button>)}</div></div><ProductTable products={filtered} t={t}/></section>}
+        {view==='stock'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.stockOverview} subtitle="128 articles · 2 emplacements"/><div className="demo-stock-cards"><div><span>{t.boutique}</span><b>486</b><small>Unités disponibles</small></div><div><span>{t.reserve}</span><b>1 248</b><small>Unités disponibles</small></div><div className="alert-stock"><span>{t.lowStock}</span><b>{products.filter(p=>p.stock<=5).length+4}</b><small>Articles à réapprovisionner</small></div></div><ProductTable products={products} t={t}/></section>}
+        {view==='sales'&&<section className="demo-panel demo-table-panel"><div className="demo-panel-actions"><PanelTitle title={t.recentSales} subtitle={sales.length+' transactions'}/><button className="demo-primary" onClick={simulateSale}><Plus size={16}/>{t.simulate}</button></div><SalesTable sales={sales} t={t}/><p className="demo-note"><CheckCircle2 size={15}/>{t.demoOnly}</p></section>}
+        {view==='customers'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.customers} subtitle="248 clients enregistrés"/><div className="demo-data-table"><table><thead><tr>{[t.name,t.phone,t.visits,t.totalSpent].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{customers.map(c=><tr key={c.name}><td><b className="demo-customer-avatar">{c.name.split(' ').map(x=>x[0]).join('')}</b>{c.name}</td><td>{c.phone}</td><td>{c.visits}</td><td><strong>{money(c.total)}</strong></td></tr>)}</tbody></table></div></section>}
+        {view==='purchases'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.purchases} subtitle="Suivi des approvisionnements"/><div className="demo-stock-cards"><div><span>{t.pending}</span><b>3</b><small>Bons de commande</small></div><div><span>{t.paid}</span><b>18</b><small>Ce mois</small></div><div><span>{t.supplier}</span><b>12</b><small>Fournisseurs actifs</small></div></div><SimpleRows rows={[[ 'BC-2026-042','Textile DZ','145 000 DA','En attente'],['BC-2026-041','Mode Distribution','82 500 DA','Réceptionné'],['BC-2026-040','Tissus El Bahia','63 000 DA','Réceptionné']]} /></section>}
+        {view==='delivery'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.delivery} subtitle="Suivi des commandes clients"/><SimpleRows rows={[[ 'LIV-1084','Sarah Benali','Oran · Centre',t.delivered],['LIV-1083','Yacine Merabet','Bir El Djir',t.shipped],['LIV-1082','Lina Boudiaf','Es Sénia',t.preparing],['LIV-1081','Nour Haddad','Akid Lotfi',t.delivered]]}/></section>}
+        {view==='atelier'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.production} subtitle="Gestion de la fabrication"/><SimpleRows rows={[[ 'PRD-0261','Ensemble Lina','80 pièces','Terminé'],['PRD-0260','Robe Amira','45 pièces','En cours'],['PRD-0259','Veste Urban','120 pièces','Terminé']]}/><div className="demo-production-progress"><span>{t.produced} · Ensemble Lina</span><b>80 / 80</b><i><em style={{width:'100%'}}/></i></div><div className="demo-production-progress"><span>{t.produced} · Robe Amira</span><b>32 / 45</b><i><em style={{width:'71%'}}/></i></div></section>}
+        {view==='reports'&&<section className="demo-panel demo-table-panel"><PanelTitle title={t.reportTitle} subtitle={t.monthly}/><div className="demo-stock-cards"><div><span>{t.revenue}</span><b>1 248 500 DA</b><small><ArrowUpRight size={14}/> +12,8%</small></div><div><span>{t.average}</span><b>8 450 DA</b><small>+4,3%</small></div><div><span>{t.conversion}</span><b>68,4%</b><small>+6,1%</small></div></div><div className="demo-bars demo-report-bars">{[44,58,52,70,63,85,74,92,78,100,86,95].map((v,i)=><div key={i}><i style={{height:v+'%'}}/><small>{i+1}</small></div>)}</div></section>}
+        {view==='web'&&<section className="demo-web-card"><div className="demo-web-copy"><span className="demo-eyebrow">{t.web}</span><h2>{t.onlineTitle}</h2><p>{t.onlineSubtitle}</p><div className="demo-web-stats"><span><b>86</b> Visites aujourd’hui</span><span><b>12</b> Commandes web</span></div><button className="demo-primary" onClick={()=>showToast(t.demoOnly)}><Eye size={16}/>{t.viewShop}</button></div><div className="demo-web-preview"><div className="demo-preview-top">MAISON ÉLÉGANCE <ShoppingBag size={16}/></div><div className="demo-preview-hero"><small>COLLECTION 2026</small><b>Le style<br/>à votre image.</b><span>Découvrir la collection →</span></div><div className="demo-preview-products"><i/><i/><i/></div></div></section>}
+        <footer className="demo-footer"><span>STYLEPRO MANAGER · {t.demoBadge}</span><span>{t.noSave}</span></footer>
+      </main>
+    </div>
+    {toast&&<div className="demo-toast"><CheckCircle2 size={17}/>{toast}</div>}
+  </div>
+}
+
+function Kpi({icon:Icon,label,value,trend,positive,warning}:{icon:typeof Package;label:string;value:string;trend:string;positive?:boolean;warning?:boolean}) {
+ return <article className="demo-kpi"><div className={warning?'demo-kpi-icon warning':'demo-kpi-icon'}><Icon size={20}/></div><span>{label}</span><b>{value}</b><small className={positive?'positive':warning?'warning':''}>{positive&&<ArrowUpRight size={13}/>} {trend}</small></article>
+}
+function PanelTitle({title,subtitle,action,onAction}:{title:string;subtitle?:string;action?:string;onAction?:()=>void}) {
+ return <div className="demo-panel-title"><div><h2>{title}</h2>{subtitle&&<small>{subtitle}</small>}</div>{action&&<button onClick={onAction}>{action}<ChevronRight size={15}/></button>}</div>
+}
+function SalesTable({sales,t}:{sales:Array<{id:string;customer:string;amount:number;payment:string;time:string;status:string}>;t:typeof copy.fr}) {
+ return <div className="demo-data-table"><table><thead><tr>{['N°',t.customer,t.date,t.payment,t.amount,t.status].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><b>{s.id}</b></td><td>{s.customer}</td><td>{s.time}</td><td>{s.payment==='cash'?t.cash:t.card}</td><td><strong>{money(s.amount)}</strong></td><td><span className="demo-status success">{t.paid}</span></td></tr>)}</tbody></table></div>
+}
+function ProductTable({products,t}:{products:typeof initialProducts; t:typeof copy.fr}) {
+ return <div className="demo-data-table"><table><thead><tr>{[t.product,t.reference,t.category,t.size,t.price,t.available,t.status].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{products.map(p=><tr key={p.id}><td><b className="demo-product-thumb"><Shirt size={16}/></b>{p.name}</td><td>{p.ref}</td><td>{t[p.category as keyof typeof t]}</td><td>{p.size}</td><td><strong>{money(p.price)}</strong></td><td>{p.stock}</td><td><span className={p.stock===0?'demo-status danger':p.stock<=5?'demo-status warning':'demo-status success'}>{p.stock===0?t.out:p.stock<=5?t.low:t.availableStock}</span></td></tr>)}</tbody></table></div>
+}
+function SimpleRows({rows}:{rows:string[][]}) {
+ return <div className="demo-data-table"><table><thead><tr>{['Référence','Désignation / Client','Détail','État'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{j===0?<b>{v}</b>:j===3?<span className="demo-status success">{v}</span>:v}</td>)}</tr>)}</tbody></table></div>
+}
+function ShieldCheckIcon(){return <CheckCircle2 size={18}/>}
