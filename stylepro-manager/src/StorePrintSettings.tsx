@@ -28,6 +28,9 @@ export default function StorePrintSettings({
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [landingPhotos, setLandingPhotos] = useState<Record<string, string>>({})
+  const [photoUploading, setPhotoUploading] = useState<string | null>(null)
+  const photoSlots = [{ key: 'hero', label: 'Photo principale de la page d’accueil' }, { key: 'gallery-1', label: 'Photo galerie 1' }, { key: 'gallery-2', label: 'Photo galerie 2' }]
 
   const load = useCallback(async () => {
     if (!storeId) { setLoading(false); return }
@@ -46,6 +49,13 @@ export default function StorePrintSettings({
       setProfile(next)
       localStorage.setItem(cacheKey(storeId), JSON.stringify(next))
     }
+    const { data: photoFiles } = await supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 12 })
+    const photoMap: Record<string, string> = {}
+    for (const file of photoFiles ?? []) {
+      const key = file.name.replace(/\\.[^.]+$/, '')
+      photoMap[key] = supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl
+    }
+    setLandingPhotos(photoMap)
     setLoading(false)
   }, [storeId])
 
@@ -141,6 +151,17 @@ export default function StorePrintSettings({
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={event => { void uploadLogo(event.target.files?.[0]); event.currentTarget.value = '' }} />
               </label>}
               {canEdit && profile.logo_url && <button type="button" className="secondary-button" onClick={() => void removeLogo()}><Trash2 size={15} /> Retirer le logo</button>}
+            </div>
+          </div>
+          <div className="storefront-photo-settings">
+            <div className="storefront-photo-heading"><strong>Photos de la landing page</strong><small>Ajoutez une grande photo de couverture et deux photos de galerie. Elles seront visibles par les clients sur la boutique en ligne.</small></div>
+            <div className="storefront-photo-grid">
+              {photoSlots.map(slot => <div className="storefront-photo-card" key={slot.key}>
+                <div className="storefront-photo-preview">{landingPhotos[slot.key] ? <img src={landingPhotos[slot.key]} alt={slot.label}/> : <ImagePlus size={25}/>}</div>
+                <strong>{slot.label}</strong>
+                {canEdit && <label className="secondary-button store-print-upload"><Upload size={14}/>{photoUploading === slot.key ? 'Chargement…' : landingPhotos[slot.key] ? 'Remplacer la photo' : 'Ajouter une photo'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!photoUploading} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (!file) return; void (async () => { if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Choisissez une image PNG, JPG ou WEBP de 5 Mo maximum.'); return } setPhotoUploading(slot.key); setError(''); try { const { error: uploadError } = await supabase.storage.from('store-logos').upload(`${storeId}/landing/${slot.key}`, file, { upsert: true, contentType: file.type, cacheControl: '3600' }); if (uploadError) throw uploadError; const url = supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${slot.key}`).data.publicUrl; setLandingPhotos(current => ({ ...current, [slot.key]: `${url}?v=${Date.now()}` })); setNotice('Photo ajoutée à la landing page.'); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chargement de la photo impossible.'); } finally { setPhotoUploading(null); } })() }}/></label>}
+                {canEdit && landingPhotos[slot.key] && <button type="button" className="secondary-button" onClick={async () => { const { error: removeError } = await supabase.storage.from('store-logos').remove([`${storeId}/landing/${slot.key}`]); if (removeError) setError(removeError.message); else setLandingPhotos(current => { const next = { ...current }; delete next[slot.key]; return next }); }}>Retirer</button>}
+              </div>)}
             </div>
           </div>
           <div className="store-print-fields">
