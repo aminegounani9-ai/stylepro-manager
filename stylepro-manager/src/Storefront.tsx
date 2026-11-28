@@ -149,7 +149,7 @@ export default function Storefront() {
     <header className="shop-header">
       <a className="shop-brand" href="#"><span className="shop-brand-mark"><Store size={20}/></span><span>{data.store.name}<small>{t('COLLECTION & STYLE')}</small></span></a>
       <nav><a href="#catalogue">{t('Catalogue')}</a><a href="#about">{t('Notre boutique')}</a></nav>
-      <div className="shop-header-actions"><button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label="Changer la langue">{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
+      <div className="shop-header-actions"><button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label={language === 'fr' ? 'Changer la langue' : 'تغيير اللغة'}>{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
     </header>
     <section className="shop-hero">
       <div className="shop-hero-copy"><span className="shop-eyebrow">{t('STYLE • QUALITÉ • ÉLÉGANCE')}</span><h1>{t('Trouvez votre')}<br/><em>{t('style unique.')}</em></h1><p>{t('Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.')}</p><a href="#catalogue" className="shop-primary">{t('Explorer la collection')} <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> {t('Articles sélectionnés')}</span><span><Truck size={16}/> {t('Contact direct boutique')}</span></div></div>
