@@ -159,7 +159,7 @@ function PanelTitle({title,subtitle,action,onAction}:{title:string;subtitle?:str
 function SalesTable({sales,t}:{sales:Array<{id:string;customer:string;amount:number;payment:string;time:string;status:string}>;t:DemoCopy}) {
  return <div className="demo-data-table"><table><thead><tr>{['N°',t.customer,t.date,t.payment,t.amount,t.status].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><b>{s.id}</b></td><td>{s.customer}</td><td>{s.time}</td><td>{s.payment==='cash'?t.cash:t.card}</td><td><strong>{money(s.amount)}</strong></td><td><span className="demo-status success">{t.paid}</span></td></tr>)}</tbody></table></div>
 }
-function ProductTable({products,t}:{products:typeof initialProducts; t:typeof copy.fr}) {
+function ProductTable({products,t}:{products:typeof initialProducts; t:DemoCopy}) {
  return <div className="demo-data-table"><table><thead><tr>{[t.product,t.reference,t.category,t.size,t.price,t.available,t.status].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{products.map(p=><tr key={p.id}><td><b className="demo-product-thumb"><Shirt size={16}/></b>{p.name}</td><td>{p.ref}</td><td>{t[p.category as keyof typeof t]}</td><td>{p.size}</td><td><strong>{money(p.price)}</strong></td><td>{p.stock}</td><td><span className={p.stock===0?'demo-status danger':p.stock<=5?'demo-status warning':'demo-status success'}>{p.stock===0?t.out:p.stock<=5?t.low:t.availableStock}</span></td></tr>)}</tbody></table></div>
 }
 function SimpleRows({rows}:{rows:string[][]}) {
