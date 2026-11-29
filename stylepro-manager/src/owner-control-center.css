@@ -4,3 +4,30 @@
 .owner-login-form{display:grid;gap:10px;margin:20px auto;max-width:340px}.owner-login-form input{width:100%;box-sizing:border-box;border:1px solid #dfe4e6;border-radius:10px;padding:12px 13px;font:inherit;font-size:13px;background:#fafbfb}.owner-login-form button{justify-content:center;width:100%;margin:4px 0 0}.owner-denied .owner-login-error{color:#b74434;background:#fff0ec;border-radius:9px;padding:9px}.owner-denied .owner-back{background:#eaf1f5;color:#285e7c}
 
 .owner-shortcut{position:fixed;z-index:1200;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#173d5b,#2b789c);color:#fff;text-decoration:none;border-radius:30px;padding:11px 16px;font-size:11px;font-weight:800;box-shadow:0 8px 24px #163b5b40;border:1px solid #ffffff35}.owner-shortcut:hover{filter:brightness(1.08);transform:translateY(-1px)}
+
+
+/* Clear separation between the owner shortcut and the floating AI assistant. */
+.owner-shortcut{
+  right:24px;
+  bottom:112px;
+  z-index:1250;
+  border-radius:14px;
+  padding:11px 15px;
+  box-shadow:0 9px 24px #163b5b35;
+}
+.owner-shortcut:hover{transform:translateY(-3px) scale(1.02)}
+.owner-header-actions{display:flex;align-items:center;gap:10px}
+.owner-close{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:42px;padding:0 14px;border-radius:12px;
+  color:#9b4439;background:#fff0ec;border:1px solid #f0d5cf;
+  text-decoration:none;font-size:12px;font-weight:800;
+  transition:transform .2s ease,background .2s ease,box-shadow .2s ease;
+}
+.owner-close:hover{background:#ffe5df;transform:translateY(-2px);box-shadow:0 7px 18px #a94a3820}
+@media(max-width:560px){
+  .owner-header-actions{width:100%;display:flex;align-items:stretch;gap:8px}
+  .owner-header-actions .owner-account{flex:1;min-width:0;width:auto}
+  .owner-close{flex:none;min-height:40px;padding:0 11px}
+  .owner-shortcut{right:16px;bottom:96px}
+}
