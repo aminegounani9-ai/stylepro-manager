@@ -6,3 +6,81 @@
 .sp-demo .demo-primary:disabled:hover{transform:none;box-shadow:none}
 .sp-demo .demo-nav{min-height:43px}
 @media(max-width:640px){.demo-readonly-pill{font-size:9px;padding:6px 8px}.demo-disclaimer{gap:8px;flex-wrap:wrap}}
+
+
+/* Demo scroll repair: isolate the demo from global app overflow locks. */
+html:has(.sp-demo),
+body:has(.sp-demo),
+#root:has(.sp-demo) {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+}
+body:has(.sp-demo) {
+  position: static !important;
+  overscroll-behavior-y: auto;
+}
+.sp-demo {
+  min-height: 100dvh;
+  height: auto !important;
+  overflow: visible !important;
+  overscroll-behavior: auto;
+}
+.sp-demo .demo-shell {
+  min-height: calc(100dvh - 106px);
+  height: auto !important;
+  overflow: visible !important;
+  align-items: stretch;
+}
+.sp-demo .demo-main {
+  min-height: calc(100dvh - 106px);
+  height: auto !important;
+  overflow: visible !important;
+}
+.sp-demo .demo-sidebar {
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  height: calc(100dvh - 72px);
+  max-height: calc(100dvh - 72px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b8c8ba transparent;
+}
+.sp-demo .demo-sidebar-bottom {
+  flex-shrink: 0;
+  margin-top: 24px;
+}
+@media (max-width: 720px) {
+  html:has(.sp-demo),
+  body:has(.sp-demo),
+  #root:has(.sp-demo) {
+    overflow-y: auto !important;
+    height: auto !important;
+  }
+  .sp-demo,
+  .sp-demo .demo-shell,
+  .sp-demo .demo-main {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
+  }
+  .sp-demo .demo-sidebar {
+    position: fixed;
+    top: 96px;
+    bottom: 0;
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .sp-demo .demo-mobile-backdrop {
+    position: fixed;
+    inset: 96px 0 0;
+  }
+}
