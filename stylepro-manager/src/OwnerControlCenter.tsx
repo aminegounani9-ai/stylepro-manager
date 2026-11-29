@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, AlertTriangle, Database, Download, HardDrive, History, LogOut, RefreshCw, ShieldCheck, Trash2, Users, Wifi, XCircle } from 'lucide-react'
+import { Activity, AlertTriangle, Database, Download, HardDrive, History, LogOut, RefreshCw, ShieldCheck, Trash2, Users, Wifi, X, XCircle } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import './owner-control-center.css'
@@ -196,7 +196,7 @@ export default function OwnerControlCenter() {
   return <main className="owner-shell">
     <header className="owner-header">
       <div className="owner-brand"><div className="owner-mark"><ShieldCheck size={24}/></div><div><span>STYLEPRO MANAGER</span><h1>Owner Control Center</h1><small>Console privée du propriétaire</small></div></div>
-      <div className="owner-account"><span className="owner-live-dot"/> {user?.email}<button title="Actualiser" onClick={() => void load()} disabled={loading}><RefreshCw size={17}/></button><button title="Déconnexion" onClick={() => void supabase.auth.signOut().then(() => { window.location.href = '/' })}><LogOut size={17}/></button></div>
+      <div className="owner-header-actions"><div className="owner-account"><span className="owner-live-dot"/> {user?.email}<button title="Actualiser" onClick={() => void load()} disabled={loading}><RefreshCw size={17}/></button><button title="Déconnexion" onClick={() => void supabase.auth.signOut().then(() => { window.location.href = '/' })}><LogOut size={17}/></button></div><a className="owner-close" href="/" aria-label="Fermer Owner Control Center" title="Fermer et retourner à StylePro"><X size={19}/><span>Fermer</span></a></div>
     </header>
     {error && <div className="owner-alert"><AlertTriangle size={18}/>{error}<button onClick={() => setError('')}><XCircle size={17}/></button></div>}
     <section className="owner-welcome"><div><span className="owner-eyebrow">SUPER ADMIN · PRIVATE ACCESS</span><h2>Vue globale de votre plateforme</h2><p>Surveillance de Supabase, activité des utilisateurs, incidents et historique.</p></div><div className="owner-health"><span className="owner-live-dot"/><strong>Base connectée</strong><small>{overview ? 'Dernière vérification : ' + dateLabel(overview.checked_at) : 'En attente'}</small></div></section>
