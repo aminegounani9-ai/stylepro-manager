@@ -84,3 +84,12 @@ body:has(.sp-demo) {
     inset: 96px 0 0;
   }
 }
+
+
+/* Demo page scrolling: make the document the only vertical scroll container. */
+html:has(.sp-demo), body:has(.sp-demo), #root:has(.sp-demo) { min-height:100% !important; height:auto !important; overflow:visible !important; overflow-y:auto !important; overscroll-behavior-y:auto !important; }
+body:has(.sp-demo) { position:static !important; touch-action:pan-y !important; }
+.sp-demo { display:flow-root; min-height:100vh; min-height:100dvh; height:auto !important; overflow:visible !important; touch-action:pan-y; }
+.sp-demo .demo-shell, .sp-demo .demo-main { height:auto !important; min-height:0 !important; overflow:visible !important; }
+.sp-demo .demo-main { padding-bottom:max(30px, env(safe-area-inset-bottom)); }
+@media(max-width:720px) { html:has(.sp-demo), body:has(.sp-demo), #root:has(.sp-demo) { height:auto !important; overflow:visible !important; overflow-y:auto !important; } .sp-demo, .sp-demo .demo-shell, .sp-demo .demo-main { height:auto !important; min-height:0 !important; overflow:visible !important; } .sp-demo .demo-sidebar { position:fixed !important; top:96px !important; bottom:0 !important; height:auto !important; max-height:none !important; overflow-x:hidden !important; overflow-y:auto !important; -webkit-overflow-scrolling:touch; touch-action:pan-y; } .sp-demo .demo-mobile-backdrop { position:fixed !important; inset:96px 0 0 !important; touch-action:pan-y; } }
