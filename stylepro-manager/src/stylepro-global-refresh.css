@@ -527,3 +527,222 @@ html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
   [dir="rtl"] .app .workspace > aside.sidebar { inset:62px 0 0 auto !important; transform:translateX(106%) !important; }
   [dir="rtl"] .app .workspace.mobile-menu-open > aside.sidebar { transform:translateX(0) !important; }
 }
+
+
+/* STYLEPRO MODULE EXPERIENCE — consistent visual language across every workspace module */
+.app .dashboard-content {
+  color:var(--text);
+  animation:sp-module-enter .34s ease both;
+}
+@keyframes sp-module-enter {
+  from { opacity:0; transform:translateY(7px); }
+  to { opacity:1; transform:translateY(0); }
+}
+.app .dashboard-content :is(h1,h2,h3,h4) {
+  color:var(--text);
+  letter-spacing:-.025em;
+  line-height:1.25;
+}
+.app .dashboard-content :is(.page-header,.module-header,.section-heading,.catalogue-header,.panel-title,.toolbar-header) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+}
+.app .dashboard-content :is(.page-header,.module-header) { margin:0 0 18px; }
+.app .dashboard-content :is(.page-header h1,.module-header h1,.module-title,.page-title) {
+  margin:0;
+  font-size:clamp(20px,2.2vw,28px);
+  font-weight:850;
+}
+.app .dashboard-content :is(.page-header p,.module-header p,.module-subtitle,.page-description) {
+  margin:5px 0 0;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.6;
+}
+.app .dashboard-content :is(.panel,.stat-card,.kpi-card,.metric-card,.module-card,.form-card,.content-card,.table-card,.chart-card,.settings-card,.atelier-card,.livraison-card,.financial-card,.cash-register-panel,.web-order-card,.stock-insights-card,.operations-reorder,.operations-trend,.customer-deposit-form,.expenses-stat) {
+  border:1px solid var(--border) !important;
+  border-radius:16px !important;
+  background:var(--surface) !important;
+  box-shadow:0 8px 24px rgba(28,55,41,.055) !important;
+  transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease;
+}
+.app .dashboard-content :is(.stat-card,.kpi-card,.metric-card,.module-card):hover {
+  border-color:color-mix(in srgb,var(--primary) 42%,var(--border)) !important;
+  box-shadow:0 13px 30px rgba(28,75,52,.09) !important;
+  transform:translateY(-2px);
+}
+.app .dashboard-content :is(.panel,.form-card,.content-card,.table-card,.chart-card,.settings-card) {
+  padding:18px;
+}
+.app .dashboard-content :is(.panel-title,.card-header,.section-title-row) {
+  padding-bottom:11px;
+  margin-bottom:13px;
+  border-bottom:1px solid var(--border);
+}
+.app .dashboard-content :is(.panel-title h2,.card-header h2,.section-title-row h2) {
+  margin:0;
+  font-size:15px;
+  font-weight:800;
+}
+.app .dashboard-content :is(label,.field-label,.form-label) {
+  color:var(--text);
+  font-size:11px;
+  font-weight:750;
+  line-height:1.45;
+}
+.app .dashboard-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) {
+  min-height:41px;
+  border:1px solid var(--border) !important;
+  border-radius:10px !important;
+  padding:9px 11px;
+  color:var(--text) !important;
+  background:var(--input-bg,var(--surface)) !important;
+  font:inherit;
+  font-size:12px;
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.app .dashboard-content textarea { min-height:88px; resize:vertical; }
+.app .dashboard-content :is(input,select,textarea):focus-visible {
+  outline:0;
+  border-color:var(--primary) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 17%,transparent) !important;
+}
+.app .dashboard-content :is(button,.button,.btn) {
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s ease;
+}
+.app .dashboard-content button:not(:disabled):active {
+  transform:translateY(1px) scale(.985);
+}
+.app .dashboard-content button:focus-visible,
+.app .dashboard-content a:focus-visible {
+  outline:3px solid color-mix(in srgb,var(--primary) 48%,transparent);
+  outline-offset:2px;
+}
+.app .dashboard-content :is(.primary-button,.btn-primary,.button-primary,[type=submit]) {
+  border-radius:10px;
+  font-weight:800;
+}
+.app .dashboard-content :is(.badge,.status-badge,.status-pill,.tag,.chip) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  max-width:100%;
+  min-height:23px;
+  padding:4px 9px;
+  border:1px solid color-mix(in srgb,var(--primary) 16%,var(--border));
+  border-radius:999px;
+  background:var(--soft);
+  color:var(--text);
+  font-size:10px;
+  font-weight:750;
+  line-height:1.25;
+}
+.app .dashboard-content :is(.table-wrap,.table-container,.data-table-wrap,.responsive-table,.overflow-x-auto,[class*="table-scroll"]) {
+  max-width:100%;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  border-radius:12px;
+}
+.app .dashboard-content table {
+  border-collapse:separate;
+  border-spacing:0;
+}
+.app .dashboard-content table thead th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  padding:11px 12px;
+  border-bottom:1px solid var(--border);
+  background:var(--soft) !important;
+  color:var(--text) !important;
+  font-size:10px;
+  font-weight:850;
+  letter-spacing:.025em;
+}
+.app .dashboard-content table tbody td {
+  padding:10px 12px;
+  border-bottom:1px solid color-mix(in srgb,var(--border) 72%,transparent);
+  color:var(--text);
+  font-size:11px;
+  vertical-align:middle;
+}
+.app .dashboard-content table tbody tr { transition:background .16s ease; }
+.app .dashboard-content table tbody tr:hover { background:color-mix(in srgb,var(--primary) 5%,transparent); }
+.app .dashboard-content :is(.empty-state,.no-data,.empty-message) {
+  padding:26px 16px;
+  border:1px dashed var(--border);
+  border-radius:14px;
+  color:var(--muted);
+  text-align:center;
+  background:color-mix(in srgb,var(--surface) 86%,var(--soft));
+}
+.app .dashboard-content :is(.modal,.dialog,.drawer,.popover) {
+  border:1px solid var(--border);
+  border-radius:18px;
+  box-shadow:0 24px 70px rgba(8,27,18,.22);
+}
+.app.dark .dashboard-content :is(.panel,.stat-card,.kpi-card,.metric-card,.module-card,.form-card,.content-card,.table-card,.chart-card,.settings-card,.atelier-card,.livraison-card,.financial-card,.cash-register-panel,.web-order-card,.stock-insights-card,.operations-reorder,.operations-trend,.customer-deposit-form,.expenses-stat) {
+  background:#192925 !important;
+  border-color:#30443b !important;
+  color:#edf5ef !important;
+  box-shadow:0 9px 26px rgba(0,0,0,.16) !important;
+}
+.app.dark .dashboard-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  color:#edf5ef !important;
+  background:#13221e !important;
+  border-color:#3b5146 !important;
+}
+.app.dark .dashboard-content table tbody td { color:#e4eee7; }
+.app.dark .dashboard-content table tbody tr:hover { background:rgba(123,208,168,.07); }
+.app.dark .dashboard-content :is(.empty-state,.no-data,.empty-message) {
+  background:#14231e;
+  border-color:#3b5146;
+  color:#b5c8bc;
+}
+@media(max-width:760px) {
+  .app .dashboard-content { overflow-x:hidden; }
+  .app .dashboard-content :is(.page-header,.module-header,.section-heading,.catalogue-header,.panel-title,.toolbar-header) {
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  .app .dashboard-content :is(.page-header h1,.module-header h1,.module-title,.page-title) { font-size:20px; }
+  .app .dashboard-content :is(.panel,.form-card,.content-card,.table-card,.chart-card,.settings-card) {
+    padding:13px 11px;
+    border-radius:14px !important;
+  }
+  .app .dashboard-content :is(.form-grid,.form-row,.filters-grid,.settings-grid,.module-grid) {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:9px !important;
+  }
+  .app .dashboard-content :is(.form-field,.field-group,.form-group) { min-width:0; }
+  .app .dashboard-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) {
+    max-width:100%;
+    min-width:0;
+    font-size:16px !important;
+  }
+  .app .dashboard-content :is(.table-wrap,.table-container,.data-table-wrap,.responsive-table,.overflow-x-auto,[class*="table-scroll"]) {
+    width:100%;
+    margin-inline:0;
+  }
+  .app .dashboard-content table { min-width:620px; }
+  .app .dashboard-content :is(.modal,.dialog) { width:calc(100vw - 20px) !important; max-width:calc(100vw - 20px) !important; max-height:calc(100dvh - 24px) !important; overflow:auto !important; }
+  .app .dashboard-content :is(.actions,.action-buttons,.form-actions,.toolbar-actions) { display:flex; flex-wrap:wrap; gap:7px; }
+  .app .dashboard-content :is(.actions,.action-buttons,.form-actions,.toolbar-actions) button { min-height:38px; }
+}
+@media(max-width:420px) {
+  .app .dashboard-content :is(.form-grid,.form-row,.filters-grid,.settings-grid,.module-grid) {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .app .dashboard-content,.app .dashboard-content *,.app .dashboard-content *::before,.app .dashboard-content *::after {
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+}
