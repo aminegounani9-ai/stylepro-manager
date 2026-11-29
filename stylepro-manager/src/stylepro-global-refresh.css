@@ -746,3 +746,203 @@ html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
     scroll-behavior:auto !important;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   StylePro UI refinement — selectors verified against the real module markup.
+   Visual layer only: no changes to forms, permissions, data or workflows.
+   -------------------------------------------------------------------------- */
+main.app {
+  --sp-bg:#f3f5f1;
+  --sp-panel:#fff;
+  --sp-line:#e1e8e1;
+  --sp-ink:#1e3028;
+  --sp-muted:#718078;
+  --sp-accent:#176b50;
+  --sp-accent-soft:#e9f3ed;
+  background:var(--sp-bg) !important;
+  color:var(--sp-ink) !important;
+}
+main.app.dark {
+  --sp-bg:#101b18;
+  --sp-panel:#192823;
+  --sp-line:#30453b;
+  --sp-ink:#edf5ef;
+  --sp-muted:#a9bcb0;
+  --sp-accent:#79c9a1;
+  --sp-accent-soft:#20392e;
+  background:var(--sp-bg) !important;
+  color:var(--sp-ink) !important;
+}
+main.app .dashboard-content {
+  min-width:0;
+  padding:clamp(16px,2.1vw,30px) !important;
+  background:transparent !important;
+}
+main.app .dashboard-content > * {
+  min-width:0;
+  animation:sp-module-enter .32s cubic-bezier(.2,.7,.25,1) both;
+}
+@keyframes sp-module-enter {
+  from { opacity:0; transform:translateY(7px); }
+  to { opacity:1; transform:translateY(0); }
+}
+main.app .dashboard-content :is(.panel,.cash-register-panel,.purchases-module,.livraison-page,.expenses-page,.financial-page,.stock-insights-module,.operations-reports,.atelier-module,.mobile-boutique) {
+  color:var(--sp-ink);
+}
+main.app .dashboard-content :is(.panel,.cash-register-panel,.cash-register-float-card,.cash-register-summary,.purchase-kpis,.purchase-form,.purchase-toolbar,.livraison-card,.livraison-analytics,.livraison-kpi,.expenses-stat,.expenses-form,.financial-card,.financial-hero,.stock-insights-card,.operations-trend,.operations-reorder,.atelier-card) {
+  border:1px solid var(--sp-line) !important;
+  border-radius:16px !important;
+  background:var(--sp-panel) !important;
+  box-shadow:0 5px 18px rgba(25,55,39,.045) !important;
+  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+main.app .dashboard-content :is(.cash-register-float-card,.livraison-card,.stock-insights-card,.financial-card,.atelier-card):hover {
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--sp-accent) 35%,var(--sp-line)) !important;
+  box-shadow:0 12px 26px rgba(25,55,39,.085) !important;
+}
+main.app .dashboard-content :is(.cash-register-heading,.livraison-header,.expenses-hero,.financial-hero,.stock-insights-head,.operations-report-toolbar,.atelier-header) {
+  gap:14px;
+  margin-bottom:18px;
+}
+main.app .dashboard-content :is(.cash-register-heading-copy h1,.livraison-header h1,.expenses-hero h1,.financial-hero h1,.stock-insights-head h1,.operations-reports h1,.atelier-module h1) {
+  color:var(--sp-ink) !important;
+  font-size:clamp(20px,2vw,27px) !important;
+  font-weight:850 !important;
+  letter-spacing:-.035em;
+  line-height:1.2;
+}
+main.app .dashboard-content :is(.cash-register-eyebrow,.livraison-eyebrow,.expenses-kicker,.financial-kicker,.stock-eyebrow) {
+  color:var(--sp-accent) !important;
+  font-size:10px !important;
+  font-weight:850 !important;
+  letter-spacing:.12em;
+}
+main.app .dashboard-content :is(.cash-register-metrics,.livraison-analytics-kpis,.livraison-analytics-grid,.expenses-stats,.financial-kpis,.financial-grid,.stock-insights-kpis,.stock-insights-grid,.operations-report-kpis) {
+  gap:12px !important;
+}
+main.app .dashboard-content :is(.cash-register-metrics > div,.livraison-kpi,.expenses-stat,.financial-kpis > div,.stock-insights-kpis > div,.operations-report-kpis > div) {
+  min-width:0;
+  border:1px solid var(--sp-line) !important;
+  border-radius:14px !important;
+  background:var(--sp-panel) !important;
+  padding:14px !important;
+}
+main.app .dashboard-content :is(.cash-register-metrics strong,.livraison-kpi strong,.expenses-stat strong,.financial-kpis strong,.stock-insights-kpis strong,.operations-report-kpis strong) {
+  color:var(--sp-ink) !important;
+  font-variant-numeric:tabular-nums;
+}
+main.app .dashboard-content :is(.purchase-form,.expenses-form,.cash-register-form,.livraison-card,.stock-count-editor) {
+  padding:clamp(13px,1.7vw,20px) !important;
+}
+main.app .dashboard-content :is(.field,.purchase-form label,.expenses-form label,.cash-register-form label,.livraison-page label,.stock-count-editor label) {
+  color:var(--sp-muted);
+  font-size:11px;
+  font-weight:750;
+  gap:6px;
+}
+main.app .dashboard-content :is(.purchase-form,.expenses-form,.cash-register-form,.livraison-form-grid,.financial-actions) input:not([type=checkbox]):not([type=radio]),
+main.app .dashboard-content :is(.purchase-form,.expenses-form,.cash-register-form,.livraison-form-grid,.financial-actions) select,
+main.app .dashboard-content :is(.purchase-form,.expenses-form,.cash-register-form,.livraison-form-grid) textarea {
+  min-height:42px;
+  border:1px solid var(--sp-line) !important;
+  border-radius:10px !important;
+  background:var(--sp-panel) !important;
+  color:var(--sp-ink) !important;
+  box-shadow:none;
+}
+main.app .dashboard-content :is(.primary-button,.livraison-btn.primary,.cash-register-action,.purchase-form-footer button) {
+  min-height:40px;
+  border-radius:11px !important;
+  font-weight:800 !important;
+  box-shadow:0 5px 13px rgba(23,107,80,.14);
+}
+main.app .dashboard-content :is(.secondary-button,.livraison-btn.secondary,.icon-button,.livraison-icon-btn) {
+  min-height:38px;
+  border-radius:10px !important;
+}
+main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) {
+  max-width:100%;
+  overflow-x:auto !important;
+  border:1px solid var(--sp-line);
+  border-radius:13px !important;
+  background:var(--sp-panel);
+  -webkit-overflow-scrolling:touch;
+}
+main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) table {
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) th {
+  padding:12px 13px !important;
+  background:var(--sp-accent-soft) !important;
+  color:var(--sp-ink) !important;
+  border-bottom:1px solid var(--sp-line) !important;
+  font-size:10px !important;
+  font-weight:850 !important;
+  white-space:nowrap;
+}
+main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) td {
+  padding:11px 13px !important;
+  border-bottom:1px solid var(--sp-line) !important;
+  color:var(--sp-ink);
+  font-size:11px;
+}
+main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) tbody tr:hover td {
+  background:color-mix(in srgb,var(--sp-accent) 5%,var(--sp-panel));
+}
+main.app.dark .dashboard-content :is(.panel,.cash-register-panel,.cash-register-float-card,.cash-register-summary,.purchase-kpis,.purchase-form,.purchase-toolbar,.livraison-card,.livraison-analytics,.livraison-kpi,.expenses-stat,.expenses-form,.financial-card,.financial-hero,.stock-insights-card,.operations-trend,.operations-reorder,.atelier-card,.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) {
+  background:#192823 !important;
+  border-color:#30453b !important;
+  color:#edf5ef !important;
+  box-shadow:0 6px 20px rgba(0,0,0,.14) !important;
+}
+main.app.dark .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) th {
+  background:#233a30 !important;
+  color:#edf5ef !important;
+  border-color:#30453b !important;
+}
+main.app.dark .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) td,
+main.app.dark .dashboard-content :is(.cash-register-heading-copy h1,.livraison-header h1,.expenses-hero h1,.financial-hero h1,.stock-insights-head h1,.operations-reports h1,.atelier-module h1) {
+  color:#edf5ef !important;
+}
+main.app.dark .dashboard-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  background:#12221c !important;
+  color:#edf5ef !important;
+  border-color:#3a5547 !important;
+}
+@media(max-width:760px) {
+  main.app .dashboard-content { padding:12px 10px 22px !important; }
+  main.app .dashboard-content :is(.cash-register-heading,.livraison-header,.expenses-hero,.financial-hero,.stock-insights-head) {
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  main.app .dashboard-content :is(.cash-register-heading-copy h1,.livraison-header h1,.expenses-hero h1,.financial-hero h1,.stock-insights-head h1,.operations-reports h1,.atelier-module h1) {
+    font-size:20px !important;
+  }
+  main.app .dashboard-content :is(.cash-register-metrics,.livraison-analytics-kpis,.expenses-stats,.financial-kpis,.stock-insights-kpis,.operations-report-kpis) {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  main.app .dashboard-content :is(.purchase-grid,.expenses-form-grid,.livraison-form-grid,.stock-count-editor) {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) {
+    width:100%;
+    max-width:100%;
+  }
+  main.app .dashboard-content :is(.table-wrap,.expenses-table-wrap,.financial-table-wrap,.livraison-table-wrap,.operations-reservations-table-wrap) table {
+    min-width:650px;
+  }
+  main.app .dashboard-content :is(.cash-register-action,.livraison-btn,.primary-button,.secondary-button) {
+    min-height:38px;
+    padding:8px 11px;
+    font-size:11px;
+  }
+}
+@media(max-width:380px) {
+  main.app .dashboard-content :is(.cash-register-metrics,.livraison-analytics-kpis,.expenses-stats,.financial-kpis,.stock-insights-kpis,.operations-report-kpis) {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
