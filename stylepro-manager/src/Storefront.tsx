@@ -39,7 +39,7 @@ const SHOP_AR: Record<string, string> = {
   'Lien boutique invalide.':'رابط المتجر غير صالح.','Cette boutique est introuvable ou indisponible.':'هذا المتجر غير موجود أو غير متاح.',
   'Impossible de charger la boutique.':'تعذر تحميل المتجر.','Préparation de la boutique…':'جارٍ تحضير المتجر…',
   'Boutique indisponible':'المتجر غير متاح','Aucun contenu disponible.':'لا يوجد محتوى متاح.',
-  'Ajouter':'إضافة','Galerie boutique':'معرض المتجر','Powered by StylePro Manager':'مدعوم من StylePro Manager','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
+  'Ajouter':'إضافة','Ajouter au panier':'أضف إلى السلة','Taille':'المقاس','Couleur':'اللون','Galerie boutique':'معرض المتجر','Powered by StylePro Manager':'مدعوم من StylePro Manager','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
 }
 
 export default function Storefront() {
@@ -205,8 +205,12 @@ export default function Storefront() {
             <div className="shop-variant-list">{product.variants.map(variant => {
               const available = variant.available > 0
               return <div className={"shop-variant" + (available ? "" : " is-unavailable")} key={variant.id}>
-                <div className="shop-variant-details"><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')}</span><small className={available ? "variant-available" : "variant-unavailable"}><i/>{t(available ? 'Disponible' : 'Indisponible')}</small></div>
-                <strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={t('Ajouter') + " " + product.name} disabled={!available} onClick={() => add(product, variant)}><Plus size={17}/></button>
+                <div className="shop-variant-details">
+                  <span className="shop-variant-attributes"><b>{t('Taille')}: {variant.size || t('Standard')}</b><b>{t('Couleur')}: {variant.color || t('Couleur standard')}</b></span>
+                  <small className={available ? "variant-available" : "variant-unavailable"}><i/>{t(available ? 'Disponible' : 'Indisponible')}</small>
+                </div>
+                <strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong>
+                <button className="shop-add-to-cart" type="button" disabled={!available} onClick={() => add(product, variant)}><Plus size={15}/><span>{t('Ajouter au panier')}</span></button>
               </div>
             })}</div>
           </div></article>
