@@ -127,7 +127,6 @@ export default function Storefront() {
   const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\D/g, '')
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : ''
   const heroPhoto = landingPhotos.hero
-  const discoveryPhotos = [landingPhotos['discovery-1'], landingPhotos['discovery-2'], landingPhotos['discovery-3']]
   const storyPhoto = landingPhotos.story
 
   function add(product: Product, variant: Variant) {
