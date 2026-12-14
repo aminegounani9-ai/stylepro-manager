@@ -54,7 +54,7 @@ export default function Storefront() {
   }, [language])
   const [data, setData] = useState<StorefrontData | null>(null)
   const [identity, setIdentity] = useState<ShopIdentity | null>(null)
-  const [landingPhotos, setLandingPhotos] = useState<string[]>([])
+  const [landingPhotos, setLandingPhotos] = useState<Record<string, string>>({})
   const [cartPulse, setCartPulse] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -88,7 +88,7 @@ export default function Storefront() {
           supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
         ])
         if (identityResult && typeof identityResult === 'object') setIdentity(identityResult as ShopIdentity)
-        setLandingPhotos((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).sort((a, b) => (a.name === 'hero' ? -1 : b.name === 'hero' ? 1 : a.name.localeCompare(b.name))).map(file => `${supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl}?v=${encodeURIComponent(file.updated_at || file.created_at || '')}`))
+        setLandingPhotos(Object.fromEntries((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => [file.name.replace(/\\.[^.]+$/, ''), `${supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl}?v=${encodeURIComponent(file.updated_at || file.created_at || '')}`])))
         const { data: rates, error: ratesError } = await supabase
           .from('store_shipping_rates')
           .select('wilaya_code,wilaya_name,delivery_price')
@@ -119,8 +119,9 @@ export default function Storefront() {
   const orderTotal = total + shippingPrice
   const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\D/g, '')
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : ''
-  const heroPhoto = landingPhotos[0]
-  const galleryPhotos = landingPhotos.slice(1)
+  const heroPhoto = landingPhotos.hero
+  const discoveryPhotos = [landingPhotos['discovery-1'], landingPhotos['discovery-2'], landingPhotos['discovery-3']]
+  const storyPhoto = landingPhotos.story
 
   function add(product: Product, variant: Variant) {
     setCart(current => {
@@ -180,9 +181,7 @@ export default function Storefront() {
     <section className="shop-discovery">
       <div className="shop-discovery-heading"><span className="shop-eyebrow">{t('LES COUPS DE CŒUR')}</span><h2>{t('Découvrez nos univers')}</h2></div>
       <div className="shop-discovery-grid">
-        <a href="#catalogue" className="shop-discovery-card"><img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1000&q=85" alt={t('Mode & nouveautés')} loading="lazy"/><span><small>01 · {t('COLLECTION')}</small><strong>{t('Mode & nouveautés')}</strong><b>{t('Voir les articles')} ↗</b></span></a>
-        <a href="#catalogue" className="shop-discovery-card"><img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1000&q=85" alt={t('Les essentiels')} loading="lazy"/><span><small>02 · {t('SÉLECTION')}</small><strong>{t('Les essentiels')}</strong><b>{t('Voir les articles')} ↗</b></span></a>
-        <a href="#catalogue" className="shop-discovery-card"><img src="https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1000&q=85" alt={t('Sélection boutique')} loading="lazy"/><span><small>03 · {t('STYLE')}</small><strong>{t('Sélection boutique')}</strong><b>{t('Voir les articles')} ↗</b></span></a>
+        {(['Mode & nouveautés', 'Les essentiels', 'Sélection boutique'] as const).map((label, index) => <a href="#catalogue" className="shop-discovery-card" key={label}>{discoveryPhotos[index] && <img src={discoveryPhotos[index]} alt={t(label)} loading="lazy" />}<span><small>0{index + 1} · {t(index === 0 ? 'COLLECTION' : index === 1 ? 'SÉLECTION' : 'STYLE')}</small><strong>{t(label)}</strong><b>{t('Voir les articles')} ↗</b></span></a>)}
       </div>
     </section>
     <main id="catalogue" className="shop-catalogue">
@@ -190,9 +189,8 @@ export default function Storefront() {
       <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
       {products.length ? <div className="shop-grid">{products.map(product => <article className="shop-product" key={product.id}><div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}<span className="shop-stock-pill">{t('Disponible')}</span></div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className="shop-variant-list">{product.variants.map(variant => <div className="shop-variant" key={variant.id}><div><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')} · {variant.available} {t('dispo.')}</span></div><strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={`${t('Ajouter')} ${product.name}`} onClick={() => add(product, variant)}><Plus size={17}/></button></div>)}</div></div></article>)}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
     </main>
-    {galleryPhotos.length > 0 && <section className="shop-photo-gallery"><div className="shop-gallery-heading"><span className="shop-eyebrow">{t('COLLECTION')}</span><h2>{t('Galerie boutique')}</h2></div><div className="shop-gallery-grid">{galleryPhotos.map((photo, index) => <figure key={photo}><img src={photo} alt={`${data.store.name} ${index + 1}`} loading="lazy"/></figure>)}</div></section>}
     <section className="shop-story-strip">
-      <div className="shop-story-image"><img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1100&q=85" alt={t('LE STYLE AU QUOTIDIEN')} loading="lazy"/></div>
+      {storyPhoto && <div className="shop-story-image"><img src={storyPhoto} alt={t('LE STYLE AU QUOTIDIEN')} loading="lazy"/></div>}
       <div className="shop-story-copy"><span className="shop-eyebrow">{t('LE STYLE AU QUOTIDIEN')}</span><h2>{t('Une sélection pensée pour vous')}</h2><p>{t('Parcourez la boutique et trouvez vos pièces préférées.')}</p><a href="#catalogue">{t('Voir les articles')} <ArrowRight size={16}/></a></div>
     </section>
     <section className="shop-service-points">
