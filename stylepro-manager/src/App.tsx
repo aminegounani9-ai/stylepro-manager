@@ -2377,7 +2377,8 @@ const [savingProduct, setSavingProduct] = useState(false)
 
 const [productName, setProductName] = useState('')
 const [productDescription, setProductDescription] = useState('')
-const [productImageFile, setProductImageFile] = useState<File | null>(null)
+const [productImageFiles, setProductImageFiles] = useState<File[]>([])
+const [productGalleryUrls, setProductGalleryUrls] = useState<string[]>([])
 const [productImageUrl, setProductImageUrl] = useState('')
 const [productImageRemove, setProductImageRemove] = useState(false)
 const [targetAudience, setTargetAudience] = useState('women')
@@ -3968,7 +3969,8 @@ function resetProductForm() {
   setEditingProductId(null)
   setProductName('')
   setProductDescription('')
-  setProductImageFile(null)
+  setProductImageFiles([])
+  setProductGalleryUrls([])
   setProductImageUrl('')
   setProductImageRemove(false)
   setTargetAudience('women')
@@ -4015,7 +4017,10 @@ async function openProductEditor(productId: string, duplicate = false) {
 
     setProductName(product.name ?? '')
     setProductDescription(product.description ?? '')
-    setProductImageFile(null)
+    setProductImageFiles([])
+    const { data: galleryFiles } = await supabase.storage.from('product-images').list(`${storeId}/${product.id}`, { limit: 30, sortBy: { column: 'name', order: 'asc' } })
+    const galleryUrls = (galleryFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => supabase.storage.from('product-images').getPublicUrl(`${storeId}/${product.id}/${file.name}`).data.publicUrl)
+    setProductGalleryUrls([...new Set([...(product.image_url ? [product.image_url] : []), ...galleryUrls])])
     setProductImageUrl(product.image_url ?? '')
     setProductImageRemove(false)
     setTargetAudience(product.target_audience ?? 'women')
@@ -4251,36 +4256,25 @@ async function saveProduct(event: FormEvent<HTMLFormElement>) {
       savedProductId = newProduct.id
     }
 
-    if (productImageFile) {
-      if (!productImageFile.type.startsWith('image/')) {
-        throw new Error('Le fichier doit être une image.')
-      }
-      if (productImageFile.size > 5 * 1024 * 1024) {
-        throw new Error('La photo ne doit pas dépasser 5 Mo.')
-      }
-      const extension = productImageFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
-      const objectPath = `${storeId}/${savedProductId}/${crypto.randomUUID()}.${extension}`
-      const { error: uploadError } = await supabase.storage
-        .from('product-images')
-        .upload(objectPath, productImageFile, {
-          cacheControl: '3600',
-          contentType: productImageFile.type,
-          upsert: false,
+    if (productImageFiles.length) {
+      const uploadedUrls: string[] = []
+      for (const imageFile of productImageFiles) {
+        if (!imageFile.type.startsWith('image/')) throw new Error('Tous les fichiers doivent être des images.')
+        if (imageFile.size > 5 * 1024 * 1024) throw new Error('Chaque photo ne doit pas dépasser 5 Mo.')
+        const extension = imageFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+        const objectPath = `${storeId}/${savedProductId}/${crypto.randomUUID()}.${extension}`
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(objectPath, imageFile, {
+          cacheControl: '3600', contentType: imageFile.type, upsert: false,
         })
-      if (uploadError) throw uploadError
-      const { data: publicImage } = supabase.storage.from('product-images').getPublicUrl(objectPath)
-      const { error: imageUpdateError } = await supabase
-        .from('products')
-        .update({ image_url: publicImage.publicUrl })
-        .eq('id', savedProductId)
-        .eq('store_id', storeId)
-      if (imageUpdateError) throw imageUpdateError
+        if (uploadError) throw uploadError
+        uploadedUrls.push(supabase.storage.from('product-images').getPublicUrl(objectPath).data.publicUrl)
+      }
+      if (!productImageUrl && uploadedUrls[0]) {
+        const { error: imageUpdateError } = await supabase.from('products').update({ image_url: uploadedUrls[0] }).eq('id', savedProductId).eq('store_id', storeId)
+        if (imageUpdateError) throw imageUpdateError
+      }
     } else if (productImageRemove) {
-      const { error: imageRemoveError } = await supabase
-        .from('products')
-        .update({ image_url: null })
-        .eq('id', savedProductId)
-        .eq('store_id', storeId)
+      const { error: imageRemoveError } = await supabase.from('products').update({ image_url: null }).eq('id', savedProductId).eq('store_id', storeId)
       if (imageRemoveError) throw imageRemoveError
     }
 
@@ -7822,29 +7816,24 @@ const loadPromotions = useCallback(async () => {
                       />
                     </label>
 
-                    <div className="product-form-full product-image-editor">
+                    <div className="product-form-full product-image-editor product-gallery-editor">
+                      <div className="product-gallery-editor-heading"><strong>Galerie photos de l’article</strong><span>Ajoutez plusieurs vues : face, dos, détails, couleurs…</span></div>
                       <label>
-                        Photo de l’article – affichée sur la boutique en ligne
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={event => {
-                            const file = event.target.files?.[0] ?? null
-                            setProductImageFile(file)
-                            setProductImageRemove(false)
-                            if (file) setProductImageUrl(URL.createObjectURL(file))
-                          }}
-                        />
+                        Importer plusieurs photos depuis le téléphone ou le PC
+                        <input type="file" accept="image/*" multiple onChange={event => {
+                          const files = Array.from(event.target.files ?? [])
+                          setProductImageFiles(current => [...current, ...files].filter(file => file.size <= 5 * 1024 * 1024))
+                          setProductImageRemove(false)
+                          event.currentTarget.value = ''
+                        }} />
                       </label>
-                      <small>Formats image acceptés · 5 Mo maximum. La photo sera envoyée vers la galerie sécurisée de votre boutique.</small>
-                      {productImageUrl && (
-                        <div className="product-image-preview">
-                          <img src={productImageUrl} alt="Aperçu de la photo de l’article" />
-                          <button type="button" className="secondary-button" onClick={() => { setProductImageFile(null); setProductImageUrl(''); setProductImageRemove(true) }}>Retirer la photo</button>
-                        </div>
-                      )}
+                      <small>Images JPG, PNG ou WebP · 5 Mo maximum par photo. Les nouvelles photos s’ajoutent à la galerie existante.</small>
+                      {(productGalleryUrls.length > 0 || productImageFiles.length > 0) && <div className="product-gallery-preview">
+                        {productGalleryUrls.map((url, index) => <div className="product-gallery-thumb" key={url}><img src={url} alt={`Photo ${index + 1} de l’article`}/><span>Enregistrée</span></div>)}
+                        {productImageFiles.map((file, index) => <div className="product-gallery-thumb is-new" key={`${file.name}-${index}`}><img src={URL.createObjectURL(file)} alt={file.name}/><button type="button" onClick={() => setProductImageFiles(current => current.filter((_, i) => i !== index))}>Retirer</button></div>)}
+                      </div>}
                     </div>
-                  </div>
+
 
                   <div className="product-variants-heading">
                     <div>
