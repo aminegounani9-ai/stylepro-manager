@@ -94,6 +94,7 @@ import './atelier.css'
 import './stylepro.css'
 import './dark-mode-overrides.css'
 import './stylepro-premium.css'
+import './landing-premium.css'
 
 function operationFingerprint(value: unknown): string {
   const input = JSON.stringify(value)
@@ -4934,6 +4935,7 @@ const loadPromotions = useCallback(async () => {
       </header>
 
       {!user ? (
+        <>
         <section className="login-layout">
           <div className="login-presentation">
             <div className="presentation-badge">
@@ -5062,6 +5064,78 @@ const loadPromotions = useCallback(async () => {
             </div>
           </div>
         </section>
+
+        <section className="landing-premium" aria-label="Présentation de StylePro Manager">
+          <div className="landing-section-intro">
+            <span className="landing-kicker">STYLEPRO MANAGER · GESTION INTELLIGENTE</span>
+            <h2>Tout votre commerce, <em>en harmonie.</em></h2>
+            <p>Une plateforme pensée pour piloter votre boutique, suivre vos ventes et garder le contrôle de votre stock au quotidien.</p>
+          </div>
+
+          <div className="landing-solution-grid">
+            <a className="landing-solution-card" href="#landing-modules">
+              <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1100&q=85" alt="Intérieur lumineux d'une boutique moderne" loading="lazy" />
+              <span className="landing-card-copy"><small>01 · ORGANISATION</small><strong>Gestion de boutique</strong><span>Centralisez votre catalogue, vos équipes et vos opérations.</span><b>Découvrir les modules ↗</b></span>
+            </a>
+            <a className="landing-solution-card" href="#landing-modules">
+              <img src="https://images.unsplash.com/photo-1556740738-b6a63e27c4df?auto=format&fit=crop&w=1100&q=85" alt="Encaissement et expérience de vente" loading="lazy" />
+              <span className="landing-card-copy"><small>02 · PERFORMANCE</small><strong>Ventes & caisse</strong><span>Suivez les encaissements, les commandes et les retours.</span><b>Découvrir les modules ↗</b></span>
+            </a>
+            <a className="landing-solution-card" href="#landing-modules">
+              <img src="https://images.unsplash.com/photo-158652 ground?auto=format&fit=crop&w=1100&q=85" alt="Organisation et stockage des articles" loading="lazy" />
+              <span className="landing-card-copy"><small>03 · MAÎTRISE</small><strong>Stock intelligent</strong><span>Suivez les quantités, les mouvements et les alertes.</span><b>Découvrir les modules ↗</b></span>
+            </a>
+          </div>
+
+          <section className="landing-modules" id="landing-modules">
+            <div className="landing-section-intro landing-section-intro-compact">
+              <span className="landing-kicker">UN ESPACE, TOUS VOS OUTILS</span>
+              <h2>Les essentiels de votre <em>activité.</em></h2>
+              <p>Retrouvez les principaux modules disponibles dans StylePro Manager.</p>
+            </div>
+            <div className="landing-module-grid">
+              <article><span>▦</span><strong>Tableau de bord</strong><small>Vue d'ensemble et indicateurs</small></article>
+              <article><span>◇</span><strong>Catalogue produits</strong><small>Articles, tailles et couleurs</small></article>
+              <article><span>▤</span><strong>Gestion du stock</strong><small>Quantités et mouvements</small></article>
+              <article><span>◫</span><strong>Caisse & ventes</strong><small>Encaissements et historique</small></article>
+              <article><span>↗</span><strong>Achats & fournisseurs</strong><small>Commandes et réceptions</small></article>
+              <article><span>♧</span><strong>Clients</strong><small>Fiches et suivi commercial</small></article>
+              <article><span>✂</span><strong>Atelier & production</strong><small>Suivi de fabrication</small></article>
+              <article><span>⇢</span><strong>Livraisons</strong><small>Préparation et suivi</small></article>
+              <article><span>▣</span><strong>Commandes web</strong><small>Demandes de votre boutique</small></article>
+              <article><span>↶</span><strong>Retours</strong><small>Retours et remboursements</small></article>
+              <article><span>◉</span><strong>Finances & dépenses</strong><small>Suivi des opérations</small></article>
+              <article><span>⌗</span><strong>QR & code-barres</strong><small>Identification des articles</small></article>
+            </div>
+          </section>
+
+          <section className="landing-editorial">
+            <div className="landing-editorial-copy">
+              <span className="landing-kicker">UNE GESTION PLUS FLUIDE</span>
+              <h2>De la boutique au mobile, gardez <em>le fil.</em></h2>
+              <p>Consultez vos opérations depuis une interface adaptée à votre rythme : ordinateur, tablette et téléphone.</p>
+              <a className="landing-text-link" href="/demo">Explorer l'expérience démo <span>↗</span></a>
+            </div>
+            <div className="landing-editorial-images">
+              <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=85" alt="Utilisation d'une solution de paiement en boutique" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=900&q=85" alt="Sélection de vêtements dans une boutique" loading="lazy" />
+            </div>
+          </section>
+
+          <section className="landing-values">
+            <article><span>✧</span><strong>Centralisation</strong><small>Vos opérations réunies dans un seul espace.</small></article>
+            <article><span>◇</span><strong>Clarté</strong><small>Des informations accessibles et structurées.</small></article>
+            <article><span>⌁</span><strong>Suivi</strong><small>Une meilleure visibilité sur votre activité.</small></article>
+            <article><span>◎</span><strong>Multi-boutiques</strong><small>Un accès organisé selon vos boutiques.</small></article>
+          </section>
+
+          <section className="landing-cta">
+            <img src="https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1800&q=85" alt="" loading="lazy" />
+            <div><span className="landing-kicker">STYLEPRO MANAGER</span><h2>Votre boutique mérite une gestion <em>plus sereine.</em></h2><p>Découvrez les outils qui accompagnent votre activité au quotidien.</p><a href="/demo">Explorer la démonstration <span>↗</span></a></div>
+          </section>
+          <footer className="landing-footer"><strong>STYLEPRO <span>MANAGER</span></strong><span>Gestion commerciale · Expérience connectée</span><span>© {new Date().getFullYear()} StylePro Manager</span></footer>
+        </section>
+        </>
       ) : (
         <div className={`workspace ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
           {mobileMenuOpen && (
