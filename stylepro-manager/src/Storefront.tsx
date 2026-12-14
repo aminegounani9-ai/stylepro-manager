@@ -18,7 +18,7 @@ const SHOP_AR: Record<string, string> = {
   'Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.':'اكتشف تشكيلتنا واختر المقاسات والألوان التي تفضلها. اختيارك القادم بانتظارك.',
   'Explorer la collection':'اكتشف التشكيلة','Articles sélectionnés':'منتجات مختارة','Contact direct boutique':'تواصل مباشر مع المتجر',
   'LA SÉLECTION':'مختاراتنا','Nos articles':'منتجاتنا','Des pièces disponibles, prêtes à être commandées.':'منتجات متاحة وجاهزة للطلب.',
-  'Rechercher un article…':'ابحث عن منتج…','Tout':'الكل','Disponible':'متوفر','COLLECTION':'التشكيلة',
+  'Rechercher un article…':'ابحث عن منتج…','Tout':'الكل','Disponible':'متوفر','Rupture de stock':'نفد من المخزون','Indisponible':'غير متوفر','COLLECTION':'التشكيلة',
   'Standard':'قياسي','Couleur standard':'لون قياسي','dispo.':'متاح','Aucun article disponible pour cette recherche.':'لا توجد منتجات متاحة لهذا البحث.',
   'VOTRE BOUTIQUE EN LIGNE':'متجرك الإلكتروني','Un choix simple.':'اختيار سهل.','Un style qui vous ressemble.':'أسلوب يعبر عنك.',
   'Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.':'اختر منتجاتك ومقاساتك وألوانك، ثم أرسل طلبك إلى المتجر. سيؤكد فريقنا التوفر النهائي وتفاصيل التوصيل مباشرة.',
@@ -124,6 +124,7 @@ export default function Storefront() {
   const storyPhoto = landingPhotos.story
 
   function add(product: Product, variant: Variant) {
+    if (variant.available <= 0) return
     setCart(current => {
       const existing = current.find(line => line.variant.id === variant.id)
       if (existing) return current.map(line => line.variant.id === variant.id ? { ...line, quantity: Math.min(variant.available, line.quantity + 1) } : line)
@@ -187,7 +188,21 @@ export default function Storefront() {
     <main id="catalogue" className="shop-catalogue">
       <div className="shop-section-heading"><div><span className="shop-eyebrow">{t('LA SÉLECTION')}</span><h2>{t('Nos articles')}</h2><p>{t('Des pièces disponibles, prêtes à être commandées.')}</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Rechercher un article…')}/></label></div>
       <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
-      {products.length ? <div className="shop-grid">{products.map(product => <article className="shop-product" key={product.id}><div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}<span className="shop-stock-pill">{t('Disponible')}</span></div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className="shop-variant-list">{product.variants.map(variant => <div className="shop-variant" key={variant.id}><div><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')} · {variant.available} {t('dispo.')}</span></div><strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={`${t('Ajouter')} ${product.name}`} onClick={() => add(product, variant)}><Plus size={17}/></button></div>)}</div></div></article>)}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
+      {products.length ? <div className="shop-grid">{products.map(product => {
+        const hasStock = product.variants.some(variant => variant.available > 0)
+        return <article className={"shop-product" + (hasStock ? "" : " is-out-of-stock")} key={product.id}>
+          <div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}
+            <span className={"shop-stock-pill" + (hasStock ? "" : " is-out-of-stock")}>{t(hasStock ? 'Disponible' : 'Rupture de stock')}</span>
+          </div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}
+            <div className="shop-variant-list">{product.variants.map(variant => {
+              const available = variant.available > 0
+              return <div className={"shop-variant" + (available ? "" : " is-unavailable")} key={variant.id}>
+                <div className="shop-variant-details"><b>{variant.size || t('Standard')}</b><span>{variant.color || t('Couleur standard')}</span><small className={available ? "variant-available" : "variant-unavailable"}><i/>{t(available ? 'Disponible' : 'Indisponible')}</small></div>
+                <strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong><button aria-label={t('Ajouter') + " " + product.name} disabled={!available} onClick={() => add(product, variant)}><Plus size={17}/></button>
+              </div>
+            })}</div>
+          </div></article>
+      })}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
     </main>
     <section className="shop-story-strip">
       {storyPhoto && <div className="shop-story-image"><img src={storyPhoto} alt={t('LE STYLE AU QUOTIDIEN')} loading="lazy"/></div>}
