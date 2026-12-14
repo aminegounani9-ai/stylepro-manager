@@ -757,3 +757,130 @@ html[dir="rtl"]:has(.storefront) .shop-stock-pill{left:auto;right:15px}
 }
 @media(max-width:380px){.shop-grid{grid-template-columns:1fr}.shop-product-image{aspect-ratio:4/3}}
 @media(prefers-reduced-motion:reduce){.shop-product,.shop-product-image>img,.shop-primary{transition:none!important}}
+
+
+/* Storefront product cards: show the complete product photo and make variant actions explicit */
+.storefront .shop-product-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 4.6;
+  background: #f5f5ef;
+  overflow: hidden;
+}
+.storefront .shop-product-image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center;
+  padding: 12px;
+  transform: none !important;
+}
+.storefront .shop-product:hover .shop-product-image > img {
+  transform: none !important;
+}
+.storefront .shop-variant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+}
+.storefront .shop-variant-attributes {
+  display: grid;
+  gap: 5px;
+  color: #526252;
+  font-size: 10px;
+}
+.storefront .shop-variant-attributes b {
+  font-weight: 600;
+}
+.storefront .shop-variant > strong {
+  white-space: nowrap;
+  font-size: 13px;
+  color: #314b36;
+}
+.storefront .shop-variant .shop-add-to-cart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 126px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #526f55;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease, transform .2s ease, opacity .2s ease;
+}
+.storefront .shop-variant .shop-add-to-cart:hover:not(:disabled) {
+  background: #3f5b43;
+  transform: translateY(-1px);
+}
+.storefront .shop-variant .shop-add-to-cart:disabled {
+  background: #e8e9e3;
+  color: #999;
+  cursor: not-allowed;
+  opacity: .8;
+}
+.storefront .shop-variant .shop-add-to-cart svg {
+  flex: 0 0 auto;
+}
+.storefront .shop-cart-line span {
+  display: block;
+  margin: 5px 0;
+  color: #778176;
+  font-size: 12px;
+}
+.storefront .shop-cart-line strong {
+  display: block;
+  color: #34483a;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .storefront .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .storefront .shop-product {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .storefront .shop-product-image {
+    width: 100%;
+    aspect-ratio: 4 / 3.5;
+    min-height: 0;
+  }
+  .storefront .shop-product-image > img {
+    padding: 10px;
+  }
+  .storefront .shop-product-info {
+    padding: 15px 16px 17px;
+  }
+  .storefront .shop-product-info h3 {
+    font-size: 17px;
+  }
+  .storefront .shop-variant {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 12px 0;
+  }
+  .storefront .shop-variant .shop-add-to-cart {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 40px;
+  }
+  .storefront .shop-variant > strong {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .storefront .shop-product-image {
+    aspect-ratio: 4 / 3.3;
+  }
+}
