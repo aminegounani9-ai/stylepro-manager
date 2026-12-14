@@ -123,7 +123,7 @@ html[dir="rtl"]:has(.storefront) .shop-footer-contact{direction:rtl}
 .shop-announcement{background:#777a61;color:#fffaf0;letter-spacing:2.2px}
 .shop-header{background:#f8f5ed;border-color:#e5ddcf}
 .shop-brand-mark{background:#444b3d}
-.shop-hero{min-height:590px;padding:86px max(9vw,28px);background-color:#777a61;background-image:linear-gradient(90deg,rgba(43,48,38,.72),rgba(43,48,38,.18)),url('https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=2000&q=90');background-size:cover;background-position:center 38%;color:#fffaf0}
+.shop-hero{min-height:590px;padding:86px max(9vw,28px);background-color:#777a61;background-image:linear-gradient(115deg,rgba(43,48,38,.88),rgba(43,48,38,.58));background-size:cover;background-position:center 38%;color:#fffaf0}
 .shop-hero.has-photo{background-size:cover;background-position:center}
 .shop-hero-copy{max-width:610px}
 .shop-eyebrow{color:#a99a79}
