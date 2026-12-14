@@ -7833,7 +7833,7 @@ const loadPromotions = useCallback(async () => {
                         {productImageFiles.map((file, index) => <div className="product-gallery-thumb is-new" key={`${file.name}-${index}`}><img src={URL.createObjectURL(file)} alt={file.name}/><button type="button" onClick={() => setProductImageFiles(current => current.filter((_, i) => i !== index))}>Retirer</button></div>)}
                       </div>}
                     </div>
-
+                  </div>
 
                   <div className="product-variants-heading">
                     <div>
