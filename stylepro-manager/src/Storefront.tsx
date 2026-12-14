@@ -4,7 +4,7 @@ import { supabase } from './lib/supabase'
 import './storefront.css'
 
 type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number }
-type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; category: string | null; brand: string | null; variants: Variant[] }
+type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; images?: string[]; category: string | null; brand: string | null; variants: Variant[] }
 type StorefrontData = { store: { id: string; name: string; currency: string }; products: Product[] }
 type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null }
 type CartLine = { variant: Variant; product: Product; quantity: number }
@@ -68,6 +68,7 @@ export default function Storefront() {
   const [shippingRates, setShippingRates] = useState<ShippingRate[]>([])
   const [selectedWilaya, setSelectedWilaya] = useState('')
   const [notice, setNotice] = useState('')
+  const [galleryIndex, setGalleryIndex] = useState<Record<string, number>>({})
 
   useEffect(() => {
     let alive = true
@@ -82,7 +83,13 @@ export default function Storefront() {
         if (!alive) return
         if (rpcError) throw rpcError
         if (!result?.store) throw new Error(t('Cette boutique est introuvable ou indisponible.'))
-        setData(result as StorefrontData)
+        const storefrontProducts = await Promise.all(((result.products ?? []) as Product[]).map(async product => {
+          const { data: files } = await supabase.storage.from('product-images').list(`${storeId}/${product.id}`, { limit: 30, sortBy: { column: 'name', order: 'asc' } })
+          const storedImages = (files ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => supabase.storage.from('product-images').getPublicUrl(`${storeId}/${product.id}/${file.name}`).data.publicUrl)
+          const images = [...new Set([...(product.image_url ? [product.image_url] : []), ...storedImages])]
+          return { ...product, images }
+        }))
+        setData({ ...(result as StorefrontData), products: storefrontProducts })
         const [{ data: identityResult }, { data: landingFiles }] = await Promise.all([
           supabase.rpc('get_public_store_identity', { p_store_id: storeId }),
           supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
@@ -179,19 +186,21 @@ export default function Storefront() {
       <div className="shop-hero-copy"><span className="shop-eyebrow">{t('STYLE • QUALITÉ • ÉLÉGANCE')}</span><h1>{t('Trouvez votre')}<br/><em>{t('style unique.')}</em></h1><p>{t('Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.')}</p><a href="#catalogue" className="shop-primary">{t('Explorer la collection')} <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> {t('Articles sélectionnés')}</span><span><Truck size={16}/> {t('Contact direct boutique')}</span></div></div>
       {!heroPhoto && <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>{t('YOUR STYLE')}<br/>{t('YOUR STORY')}</span></div><span className="shop-art-note">{t('NEW')}<br/>{t('SEASON')}</span></div>}
     </section>
-    <section className="shop-discovery">
-      <div className="shop-discovery-heading"><span className="shop-eyebrow">{t('LES COUPS DE CŒUR')}</span><h2>{t('Découvrez nos univers')}</h2></div>
-      <div className="shop-discovery-grid">
-        {(['Mode & nouveautés', 'Les essentiels', 'Sélection boutique'] as const).map((label, index) => <a href="#catalogue" className="shop-discovery-card" key={label}>{discoveryPhotos[index] && <img src={discoveryPhotos[index]} alt={t(label)} loading="lazy" />}<span><small>0{index + 1} · {t(index === 0 ? 'COLLECTION' : index === 1 ? 'SÉLECTION' : 'STYLE')}</small><strong>{t(label)}</strong><b>{t('Voir les articles')} ↗</b></span></a>)}
-      </div>
-    </section>
     <main id="catalogue" className="shop-catalogue">
       <div className="shop-section-heading"><div><span className="shop-eyebrow">{t('LA SÉLECTION')}</span><h2>{t('Nos articles')}</h2><p>{t('Des pièces disponibles, prêtes à être commandées.')}</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Rechercher un article…')}/></label></div>
       <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
       {products.length ? <div className="shop-grid">{products.map(product => {
         const hasStock = product.variants.some(variant => variant.available > 0)
         return <article className={"shop-product" + (hasStock ? "" : " is-out-of-stock")} key={product.id}>
-          <div className="shop-product-image">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy"/> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}
+          <div className="shop-product-image">
+            {(product.images?.length || product.image_url) ? <>
+              <img src={(product.images?.[galleryIndex[product.id] ?? 0] || product.image_url || '')} alt={product.name} loading="lazy"/>
+              {(product.images?.length || 0) > 1 && <div className="shop-gallery-controls">
+                <button type="button" aria-label="Photo précédente" onClick={() => setGalleryIndex(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) - 1 + (product.images?.length || 1)) % (product.images?.length || 1) }))}><ArrowRight className="gallery-prev" size={15}/></button>
+                <span>{(galleryIndex[product.id] ?? 0) + 1} / {product.images?.length}</span>
+                <button type="button" aria-label="Photo suivante" onClick={() => setGalleryIndex(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) + 1) % (product.images?.length || 1) }))}><ArrowRight size={15}/></button>
+              </div>}
+            </> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}
             <span className={"shop-stock-pill" + (hasStock ? "" : " is-out-of-stock")}>{t(hasStock ? 'Disponible' : 'Rupture de stock')}</span>
           </div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}
             <div className="shop-variant-list">{product.variants.map(variant => {
