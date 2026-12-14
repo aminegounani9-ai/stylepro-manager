@@ -30,7 +30,7 @@ export default function StorePrintSettings({
   const [notice, setNotice] = useState('')
   const [landingPhotos, setLandingPhotos] = useState<Record<string, string>>({})
   const [photoUploading, setPhotoUploading] = useState<string | null>(null)
-  const photoSlots = [{ key: 'hero', label: 'Photo principale de la page d’accueil' }, { key: 'gallery-1', label: 'Photo galerie 1' }, { key: 'gallery-2', label: 'Photo galerie 2' }]
+  const photoSlots = [{ key: 'hero', label: 'Photo principale de la page d’accueil' }, { key: 'discovery-1', label: 'Photo collection 1' }, { key: 'discovery-2', label: 'Photo collection 2' }, { key: 'discovery-3', label: 'Photo collection 3' }, { key: 'story', label: 'Photo section éditoriale' }]
 
   const load = useCallback(async () => {
     if (!storeId) { setLoading(false); return }
@@ -154,7 +154,7 @@ export default function StorePrintSettings({
             </div>
           </div>
           <div className="storefront-photo-settings">
-            <div className="storefront-photo-heading"><strong>Photos de la landing page</strong><small>Ajoutez une grande photo de couverture et deux photos de galerie. Elles seront visibles par les clients sur la boutique en ligne.</small></div>
+            <div className="storefront-photo-heading"><strong>Photos de la landing page</strong><small>Choisissez vous-même les 5 photos affichées sur votre boutique : couverture, trois cartes de collection et section éditoriale. Aucune photo automatique ne sera utilisée.</small></div>
             <div className="storefront-photo-grid">
               {photoSlots.map(slot => <div className="storefront-photo-card" key={slot.key}>
                 <div className="storefront-photo-preview">{landingPhotos[slot.key] ? <img src={landingPhotos[slot.key]} alt={slot.label}/> : <ImagePlus size={25}/>}</div>
