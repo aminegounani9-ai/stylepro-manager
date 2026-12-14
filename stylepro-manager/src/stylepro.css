@@ -8049,3 +8049,11 @@ body { min-height: 100svh; }
 .operations-reservations-table-wrap td small{display:block;color:var(--text-muted,#78817c);margin-top:3px}
 .customer-deposit-form .customer-deposit-field small{display:block;margin-top:5px;color:var(--text-muted,#78817c);font-size:12px}
 @media(max-width:760px){.operations-reservations-report{padding:12px}.operations-reservations-report .operations-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.operations-reservations-table-wrap table{min-width:720px}}
+
+/* Product gallery import controls: mobile-friendly repeated single-photo selection */
+.product-gallery-import-actions{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.product-gallery-import-button{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:10px 15px;border:1px solid var(--border-color,#d8d3c8);border-radius:12px;background:var(--surface-color,#fff);color:var(--text-color,#303a32);font-weight:650;cursor:pointer}
+.product-gallery-import-button.secondary{background:transparent}
+.product-gallery-import-button input[type=file]{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}
+.product-gallery-import-button:focus-within{outline:2px solid var(--primary-color,#71866b);outline-offset:3px}
+@media(max-width:600px){.product-gallery-import-actions{display:grid;grid-template-columns:1fr}.product-gallery-import-button{width:100%;min-height:46px}}
