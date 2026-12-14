@@ -7820,27 +7820,18 @@ const loadPromotions = useCallback(async () => {
                       <div className="product-gallery-editor-heading"><strong>Galerie photos de l’article</strong><span>Ajoutez plusieurs vues : face, dos, détails, couleurs…</span></div>
                       <div className="product-gallery-import-actions">
                         <label className="product-gallery-import-button">
-                          <span>＋ Ajouter une photo</span>
-                          <input type="file" accept="image/*" onChange={event => {
-                            const file = event.target.files?.[0]
-                            if (file && file.size <= 5 * 1024 * 1024) {
-                              setProductImageFiles(current => [...current, file])
+                          <span>＋ Choisir des photos</span>
+                          <input type="file" accept="image/*" multiple onChange={event => {
+                            const files = Array.from(event.target.files ?? []).filter(file => file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024)
+                            if (files.length) {
+                              setProductImageFiles(current => [...current, ...files])
                               setProductImageRemove(false)
                             }
                             event.currentTarget.value = ''
                           }} />
                         </label>
-                        <label className="product-gallery-import-button secondary">
-                          <span>Importer plusieurs photos</span>
-                          <input type="file" accept="image/*" multiple onChange={event => {
-                            const files = Array.from(event.target.files ?? []).filter(file => file.size <= 5 * 1024 * 1024)
-                            setProductImageFiles(current => [...current, ...files])
-                            setProductImageRemove(false)
-                            event.currentTarget.value = ''
-                          }} />
-                        </label>
                       </div>
-                      <small>Sur téléphone, si la galerie Android ne permet pas la sélection multiple, appuyez sur « Ajouter une photo » autant de fois que nécessaire. Les photos s’accumulent sans remplacer les précédentes. JPG, PNG ou WebP · 5 Mo maximum par photo.</small>
+                      <small>Sélectionnez une ou plusieurs photos en une seule fois. Vous pouvez rouvrir ce bouton pour en ajouter d’autres. JPG, PNG ou WebP · 5 Mo maximum par photo.</small>
                       {(productGalleryUrls.length > 0 || productImageFiles.length > 0) && <div className="product-gallery-preview">
                         {productGalleryUrls.map((url, index) => <div className="product-gallery-thumb" key={url}><img src={url} alt={`Photo ${index + 1} de l’article`}/><span>Enregistrée</span></div>)}
                         {productImageFiles.map((file, index) => <div className="product-gallery-thumb is-new" key={`${file.name}-${index}`}><img src={URL.createObjectURL(file)} alt={file.name}/><button type="button" onClick={() => setProductImageFiles(current => current.filter((_, i) => i !== index))}>Retirer</button></div>)}
