@@ -1687,6 +1687,9 @@ export default function App() {
   const [storeName, setStoreName] = useState('')
   const [stores, setStores] = useState<StoreRow[]>([])
   const [storeId, setStoreId] = useState('')
+  const [landingSettings, setLandingSettings] = useState<{ landing_enabled: boolean; landing_button_visible: boolean; [key: string]: unknown }>({ landing_enabled: true, landing_button_visible: false })
+  const [landingSettingsLoaded, setLandingSettingsLoaded] = useState(false)
+  const [landingSettingsSaving, setLandingSettingsSaving] = useState(false)
   useEffect(() => {
     if (storeId) localStorage.setItem('stylepro-active-store-id', storeId)
     else localStorage.removeItem('stylepro-active-store-id')
@@ -1702,6 +1705,52 @@ export default function App() {
       })
     return () => { active = false }
   }, [storeId])
+  useEffect(() => {
+    let active = true
+    if (!storeId) {
+      setLandingSettings({ landing_enabled: true, landing_button_visible: false })
+      setLandingSettingsLoaded(false)
+      return () => { active = false }
+    }
+    void supabase.from('store_settings').select('settings').eq('store_id', storeId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          console.warn('Impossible de charger les paramètres Landing Page.', error)
+          setLandingSettings({ landing_enabled: true, landing_button_visible: false })
+        } else {
+          const saved = (data?.settings && typeof data.settings === 'object' ? data.settings : {}) as Record<string, unknown>
+          setLandingSettings({ ...saved, landing_enabled: saved.landing_enabled !== false, landing_button_visible: saved.landing_button_visible === true })
+        }
+        setLandingSettingsLoaded(true)
+      })
+    return () => { active = false }
+  }, [storeId])
+
+  async function saveLandingSettings() {
+    if (!storeId || !(currentRole === 'admin' || isGlobalAdmin)) return
+    setLandingSettingsSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const { data: existing, error: readError } = await supabase.from('store_settings').select('settings').eq('store_id', storeId).maybeSingle()
+      if (readError) throw readError
+      const merged = {
+        ...(existing?.settings && typeof existing.settings === 'object' ? existing.settings as Record<string, unknown> : {}),
+        landing_enabled: landingSettings.landing_enabled,
+        landing_button_visible: landingSettings.landing_button_visible,
+      }
+      const { error: saveError } = await supabase.from('store_settings').upsert({ store_id: storeId, settings: merged }, { onConflict: 'store_id' })
+      if (saveError) throw saveError
+      setLandingSettings(merged)
+      setMessage('Les paramètres de la Landing Page ont été enregistrés.')
+    } catch (cause) {
+      setError(cause instanceof Error ? 'Paramètres Landing Page : ' + cause.message : 'Impossible d’enregistrer les paramètres Landing Page.')
+    } finally {
+      setLandingSettingsSaving(false)
+    }
+  }
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentView, setCurrentView] = useState<
   | 'dashboard'
@@ -5138,6 +5187,25 @@ const loadPromotions = useCallback(async () => {
               <ChartNoAxesCombined size={19} /> <span>Situation financière</span>
             </button>
 
+            {landingSettingsLoaded && landingSettings.landing_enabled && landingSettings.landing_button_visible && storeId && (
+              <a
+                className="nav-item"
+                href={"https://stylepro-manager.vercel.app/shop/" + encodeURIComponent(storeId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={event => {
+                  const invoke = (window as Window & { __TAURI_INTERNALS__?: { invoke?: (command: string, args?: Record<string, string>) => Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
+                  if (invoke) {
+                    event.preventDefault()
+                    const url = "https://stylepro-manager.vercel.app/shop/" + encodeURIComponent(storeId)
+                    void invoke('open_external_url', { url }).catch(error => console.error('Impossible d’ouvrir la Landing Page.', error))
+                  }
+                }}
+              >
+                <Globe2 size={19} /> <span>Landing Page</span>
+              </a>
+            )}
+
             <p className="sidebar-group-label">ANALYSE</p>
             <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'statistics' ? 'active' : ''}`} onClick={() => setCurrentView('statistics')}>
               <ChartNoAxesCombined size={19} /> <span>Statistiques</span>
@@ -7236,6 +7304,37 @@ const loadPromotions = useCallback(async () => {
                   <div><h2>Configuration de la boutique</h2><p>Identité, coordonnées et paramètres de livraison.</p></div>
                 </div>
                 <StorePrintSettings key={storeId} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Boutique'} canEdit={currentRole === 'admin' || currentRole === 'manager' || isGlobalAdmin} />
+
+                {(currentRole === 'admin' || isGlobalAdmin) && (
+                  <section id="settings-landing" className="panel" style={{ marginTop: 18 }}>
+                    <div className="panel-title">
+                      <Globe2 size={21} />
+                      <div>
+                        <h2>Accès à la Landing Page</h2>
+                        <p>Contrôlez l’accès public et l’affichage du bouton pour les utilisateurs de cette boutique.</p>
+                      </div>
+                    </div>
+                    <label className="field" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 18 }}>
+                      <input type="checkbox" checked={landingSettings.landing_enabled} onChange={event => setLandingSettings(current => ({ ...current, landing_enabled: event.target.checked }))} disabled={!landingSettingsLoaded || landingSettingsSaving} />
+                      <span>
+                        <strong>Activer la Landing Page</strong>
+                        <small style={{ display: 'block', opacity: 0.72 }}>Si désactivée, les visiteurs ne pourront plus ouvrir la boutique, même avec le lien direct.</small>
+                      </span>
+                    </label>
+                    <label className="field" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
+                      <input type="checkbox" checked={landingSettings.landing_button_visible} onChange={event => setLandingSettings(current => ({ ...current, landing_button_visible: event.target.checked }))} disabled={!landingSettingsLoaded || landingSettingsSaving || !landingSettings.landing_enabled} />
+                      <span>
+                        <strong>Afficher le bouton Landing Page aux utilisateurs</strong>
+                        <small style={{ display: 'block', opacity: 0.72 }}>Affiche ou masque le raccourci dans le menu latéral des utilisateurs autorisés.</small>
+                      </span>
+                    </label>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+                      <button type="button" className="primary-button" onClick={() => void saveLandingSettings()} disabled={!landingSettingsLoaded || landingSettingsSaving}>
+                        {landingSettingsSaving ? 'Enregistrement…' : 'Enregistrer les paramètres'}
+                      </button>
+                    </div>
+                  </section>
+                )}
 
                 <section id="settings-appearance" className="panel appearance-panel">
                   <div className="panel-title">
