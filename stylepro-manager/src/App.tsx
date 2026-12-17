@@ -1706,7 +1706,7 @@ export default function App() {
     return () => { active = false }
   }, [storeId])
   // Resetting the local Landing Page state when the selected store is cleared is intentional.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+  /* eslint-disable react-hooks/set-state-in-effect -- Store changes must reset the local Landing Page settings. */
   useEffect(() => {
     let active = true
     if (!storeId) {
@@ -1728,6 +1728,7 @@ export default function App() {
       })
     return () => { active = false }
   }, [storeId])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function saveLandingSettings() {
     if (!storeId || !(currentRole === 'admin' || isGlobalAdmin)) return
