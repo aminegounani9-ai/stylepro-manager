@@ -157,6 +157,8 @@ export default function OwnerControlCenter() {
     }
   }, [])
 
+  // Initial data loading and the one-minute refresh are intentionally started by this effect.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     void load()
     const timer = window.setInterval(() => void load(), 60_000)
