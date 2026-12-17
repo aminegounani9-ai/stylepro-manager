@@ -1705,6 +1705,8 @@ export default function App() {
       })
     return () => { active = false }
   }, [storeId])
+  // Resetting the local Landing Page state when the selected store is cleared is intentional.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     let active = true
     if (!storeId) {
