@@ -979,6 +979,7 @@ export const ARABIC_STRINGS: Record<string, string> = {
   "Livraison {} : {}": "التوصيل {}: {}",
   "Confirmer & créer BL": "تأكيد وإنشاء وصل توصيل",
   "Signature": "التوقيع",
+  "Nuit": "الليل",
   "Street": "ستريت",
   "Douceur": "النعومة",
   "Épure": "البساطة",
