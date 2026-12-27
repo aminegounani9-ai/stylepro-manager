@@ -1,3 +1,4 @@
+import { uiText } from './i18n/translate'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { ReactNode } from 'react'
 import { Truck, Plus, RefreshCw, Search, Package, ClipboardList, MapPin, Phone, User, Eye, RotateCcw, Printer, CheckCircle2, Clock3, AlertCircle, X, Trash2, Filter } from 'lucide-react'
@@ -347,7 +348,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         return setError(`Stock insuffisant pour ${item.variant?.sku || 'un article'} dans ${sourceName}. Choisissez l'autre emplacement si le stock y est disponible.`)
       }
     }
-    if (!window.confirm('Confirmer la sortie du BL-' + delivery.delivery_number + ' avec les emplacements sélectionnés ? Le stock sera déduit de chaque emplacement.')) return
+    if (!window.confirm(uiText('Confirmer la sortie du BL-' + delivery.delivery_number + ' avec les emplacements sélectionnés ? Le stock sera déduit de chaque emplacement.'))) return
     setSaving(true); setError(''); setNotice('')
     try {
       const keyStorage = `stylepro:idempotency:confirm-delivery-sources:${storeId}:${delivery.id}`

@@ -1,3 +1,4 @@
+import { translateDocument } from '../i18n/translate'
 export type PrintPageFormat = 'auto' | 'a4' | 'a4-landscape' | 'thermal'
 
 type PrintProfile = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null }
@@ -91,6 +92,7 @@ export function openPrintPreview({
   .document-content table{width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;margin:12px 0}
   .document-content th,.document-content td{min-width:0;padding:${isThermal ? '4px 3px' : '8px'};border:1px solid #d8dce2;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
   .document-content th{background:#f0ece4;color:#24354b;font-weight:800}
+  [dir=rtl] :is(.document-content th,.document-content td){text-align:right}
   .document-content tr{break-inside:avoid}
   .document-content .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
   .document-content .summary-card{border:1px solid #d8dce2;border-radius:8px;padding:9px}
@@ -137,6 +139,7 @@ export function openPrintPreview({
 </body>
 </html>`)
   popup.document.close()
+  translateDocument(popup.document)
   popup.document.getElementById('print-document')?.addEventListener('click', () => popup.print())
   popup.document.getElementById('close-preview')?.addEventListener('click', () => popup.close())
   return true

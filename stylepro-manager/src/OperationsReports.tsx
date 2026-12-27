@@ -1,3 +1,4 @@
+import { uiText } from './i18n/translate'
 import { useEffect, useMemo, useState } from 'react'
 import { Download, FileText, Printer, PackageCheck, WalletCards, CalendarDays } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -185,7 +186,7 @@ export default function OperationsReports({ storeId, sales, expenses, returns, l
     <table><thead><tr><th>Référence</th><th>Stock actuel</th><th>Seuil minimum</th><th>Manque</th></tr></thead><tbody>${stockRows || '<tr><td colspan="4">Aucune alerte de stock chargée.</td></tr>'}</tbody></table>
     <p>Rapport calculé à partir des enregistrements chargés dans StylePro Manager. Le solde indicatif n'est ni un bénéfice net comptable certifié ni un comptage physique de caisse.</p>`
     const opened = openPrintPreview({ title: 'Rapport de gestion', storeName, subtitle: `Période : ${dateFrom} → ${dateTo} · Devise : ${currency}`, content, format: 'a4' })
-    if (!opened) window.alert('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
+    if (!opened) window.alert(uiText('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.'))
   }
 
   return <section className="panel operations-reports">
