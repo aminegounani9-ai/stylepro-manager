@@ -9,15 +9,15 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
   }
   
   /* HERO */
   
   .atelier-hero,
   .atelier-card {
-    background: var(--surface, #fbf8f3);
-    border: 1px solid var(--border, #e8dfd3);
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 18px;
     box-shadow: 0 5px 20px rgba(70, 48, 27, 0.045);
   }
@@ -34,8 +34,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    background: #eee3d5;
-    color: #765638;
+    background: var(--soft);
+    color: var(--accent);
     border-radius: 14px;
   }
   
@@ -55,23 +55,23 @@
   }
   
   .atelier-eyebrow {
-    font-size: 10px;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 600;
     letter-spacing: 1.5px;
-    color: #987653;
+    color: var(--accent);
   }
   
   .atelier-hero h1 {
     font-size: 25px;
     margin: 3px 0;
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
   }
   
   .atelier-hero p,
   .atelier-section-heading p,
   .atelier-size-header p {
     margin: 4px 0 0;
-    color: var(--text-muted, #82776b);
+    color: var(--text-muted);
     font-size: 13px;
   }
   
@@ -116,9 +116,9 @@
     flex-direction: column;
     gap: 7px;
     min-width: 0;
-    color: var(--text-primary, #393129);
+    color: var(--text-primary);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
   }
   
   .atelier-field input,
@@ -129,10 +129,10 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    border: 1px solid var(--border, #ded3c6);
+    border: 1px solid var(--border);
     border-radius: 9px;
-    background: var(--input-bg, #fffdfa);
-    color: var(--text-primary, #302a24);
+    background: var(--input-bg);
+    color: var(--text-primary);
     padding: 11px 12px;
     font: inherit;
     font-weight: 400;
@@ -169,7 +169,7 @@
     gap: 13px;
     padding: 17px;
     margin-top: 18px;
-    background: var(--surface-soft, #f5efe7);
+    background: var(--surface-soft);
     border-radius: 13px;
   }
   
@@ -189,9 +189,9 @@
     align-items: center;
     gap: 9px;
     padding: 12px;
-    background: var(--surface-soft, #f5efe7);
+    background: var(--surface-soft);
     border-radius: 10px;
-    color: #866744;
+    color: var(--accent);
     min-width: 0;
   }
   
@@ -203,13 +203,13 @@
   }
   
   .atelier-supplier-details small {
-    font-size: 10px;
-    color: var(--text-muted, #887d70);
+    font-size: 12px;
+    color: var(--text-muted);
   }
   
   .atelier-supplier-details strong {
     font-size: 12px;
-    color: var(--text-primary, #393129);
+    color: var(--text-primary);
     overflow-wrap: anywhere;
   }
   
@@ -226,7 +226,7 @@
     padding: 10px 14px;
     font: inherit;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
     transition: 0.18s;
   }
@@ -234,7 +234,7 @@
   .atelier-primary-button {
     background: #765638;
     color: white;
-    border: 1px solid #765638;
+    border: 1px solid var(--accent);
   }
   
   .atelier-primary-button:hover {
@@ -242,25 +242,25 @@
   }
   
   .atelier-secondary-button {
-    background: var(--surface-soft, #f5efe7);
-    color: var(--text-primary, #514435);
-    border: 1px solid var(--border, #e1d6c9);
+    background: var(--surface-soft);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
   }
   
   .atelier-secondary-button:hover {
-    border-color: #ad8b68;
-    background: #eee4d8;
+    border-color: var(--accent);
+    background: var(--soft);
   }
   
   .atelier-icon-button {
     padding: 8px;
     background: transparent;
-    color: #806747;
-    border: 1px solid var(--border, #e1d6c9);
+    color: var(--accent);
+    border: 1px solid var(--border);
   }
   
   .atelier-icon-button:hover {
-    background: #f1e8dd;
+    background: var(--soft);
   }
   
   .atelier-primary-button:disabled,
@@ -274,12 +274,12 @@
   .atelier-auto-number,
   .atelier-count,
   .atelier-model-stat {
-    background: #efe5d9;
-    color: #765638;
+    background: var(--soft);
+    color: var(--accent);
     border-radius: 30px;
     padding: 7px 11px;
-    font-size: 10px;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 600;
     white-space: nowrap;
   }
   
@@ -301,9 +301,9 @@
   .atelier-model-card {
     margin: 17px 0;
     padding: 18px;
-    border: 1px solid var(--border, #e4d9cc);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: var(--surface-soft, #faf6f0);
+    background: var(--surface-soft);
   }
   
   .atelier-model-title {
@@ -314,10 +314,10 @@
   }
   
   .atelier-model-title > div > span {
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 1.3px;
-    color: #9a7956;
-    font-weight: 800;
+    color: var(--accent);
+    font-weight: 600;
   }
   
   .atelier-model-title h3,
@@ -351,10 +351,10 @@
     align-items: center;
     gap: 6px;
     padding: 8px 11px;
-    border: 1px solid var(--border, #dfd4c8);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: var(--surface, #fffdfa);
-    font-size: 11px;
+    background: var(--surface);
+    font-size: 12px;
     cursor: pointer;
   }
   
@@ -363,9 +363,9 @@
   }
   
   .atelier-size-chip.selected {
-    border-color: #a98763;
-    background: #f0e6da;
-    color: #674a2e;
+    border-color: var(--accent);
+    background: var(--soft);
+    color: var(--accent);
   }
   
   /* SIZE TABLE */
@@ -380,20 +380,20 @@
     width: 100%;
     border-collapse: collapse;
     min-width: 780px;
-    font-size: 11px;
+    font-size: 12px;
   }
   
   .atelier-size-table th {
     text-align: left;
     padding: 10px;
-    background: var(--surface-soft, #eee6dc);
-    color: var(--text-muted, #766a5e);
-    font-size: 10px;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+    font-size: 12px;
   }
   
   .atelier-size-table td {
     padding: 8px;
-    border-bottom: 1px solid var(--border, #e8dfd5);
+    border-bottom: 1px solid var(--border);
   }
   
   .atelier-size-table input {
@@ -402,9 +402,9 @@
   }
   
   .atelier-line-total {
-    font-weight: 800;
+    font-weight: 600;
     white-space: nowrap;
-    color: #765638;
+    color: var(--accent);
   }
   
   /* MODEL SUMMARY */
@@ -414,12 +414,12 @@
     flex-wrap: wrap;
     gap: 18px;
     margin-top: 13px;
-    color: var(--text-muted, #82776b);
-    font-size: 11px;
+    color: var(--text-muted);
+    font-size: 12px;
   }
   
   .atelier-model-summary b {
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
     margin-left: 4px;
   }
   
@@ -434,22 +434,22 @@
   
   .atelier-cost-strip > div {
     padding: 13px;
-    background: var(--surface-soft, #f2ebe2);
-    border: 1px solid var(--border, #e9dfd4);
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
     border-radius: 10px;
     min-width: 0;
   }
   
   .atelier-cost-strip small {
     display: block;
-    color: var(--text-muted, #83786c);
-    font-size: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
     margin-bottom: 6px;
   }
   
   .atelier-cost-strip strong {
     font-size: 13px;
-    color: var(--text-primary, #493b2d);
+    color: var(--text-primary);
     overflow-wrap: anywhere;
   }
   
@@ -474,13 +474,13 @@
   }
   
   .atelier-alert.error {
-    background: #fff0ed;
+    background: var(--soft);
     color: #a43f30;
     border: 1px solid #f1c8c0;
   }
   
   .atelier-alert.success {
-    background: #edf7ed;
+    background: var(--soft);
     color: #356a3d;
     border: 1px solid #cde5cf;
   }
@@ -500,9 +500,9 @@
     flex: 1;
     max-width: 560px;
     padding-left: 12px;
-    border: 1px solid var(--border, #ded3c6);
+    border: 1px solid var(--border);
     border-radius: 10px;
-    color: #927656;
+    color: var(--accent);
   }
   
   .atelier-search input {
@@ -523,15 +523,15 @@
     align-items: center;
     gap: 13px;
     padding: 13px;
-    border: 1px solid var(--border, #e8dfd5);
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: var(--surface, #fffdfa);
+    background: var(--surface);
   }
   
   .atelier-production-number {
     font-size: 13px;
-    font-weight: 900;
-    color: #806044;
+    font-weight: 600;
+    color: var(--accent);
   }
   
   .atelier-production-main {
@@ -547,8 +547,8 @@
   
   .atelier-production-main span,
   .atelier-production-main small {
-    font-size: 10px;
-    color: var(--text-muted, #82776b);
+    font-size: 12px;
+    color: var(--text-muted);
     overflow-wrap: anywhere;
   }
   
@@ -559,12 +559,12 @@
   }
   
   .atelier-production-metric small {
-    font-size: 9px;
-    color: var(--text-muted, #82776b);
+    font-size: 12px;
+    color: var(--text-muted);
   }
   
   .atelier-production-metric strong {
-    font-size: 11px;
+    font-size: 12px;
   }
   
   .atelier-row-actions {
@@ -576,7 +576,7 @@
     grid-column: 1 / -1;
     padding: 14px;
     margin-top: 5px;
-    border-top: 1px solid var(--border, #e8dfd5);
+    border-top: 1px solid var(--border);
   }
   
   .atelier-detail-grid {
@@ -587,13 +587,13 @@
   }
   
   .atelier-detail-grid span {
-    font-size: 11px;
-    color: var(--text-muted, #82776b);
+    font-size: 12px;
+    color: var(--text-muted);
   }
   
   .atelier-detail-grid b {
     display: block;
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
     margin-top: 3px;
   }
   
@@ -603,19 +603,19 @@
     align-items: center;
     gap: 12px;
     padding: 10px 0;
-    border-top: 1px dashed var(--border, #dfd5c9);
-    font-size: 11px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
   }
   
   .atelier-model-history code {
-    background: #eee4d8;
-    color: #765638;
+    background: var(--soft);
+    color: var(--accent);
     padding: 4px 7px;
     border-radius: 5px;
   }
   
   .atelier-model-history small {
-    color: var(--text-muted, #82776b);
+    color: var(--text-muted);
   }
   
   /* EMPTY STATE AND FOOTER */
@@ -627,13 +627,13 @@
     flex-direction: column;
     gap: 9px;
     padding: 35px;
-    color: var(--text-muted, #82776b);
+    color: var(--text-muted);
     font-size: 12px;
   }
   
   .atelier-footnote {
-    font-size: 11px;
-    color: var(--text-muted, #82776b);
+    font-size: 12px;
+    color: var(--text-muted);
     text-align: center;
     margin: 0 0 8px;
   }
@@ -657,47 +657,47 @@
   .dark .atelier-hero,
   .dark .atelier-card,
   .dark .atelier-production-row {
-    background: var(--surface, #211f1c);
-    border-color: var(--border, #403a33);
+    background: var(--surface, var(--surface));
+    border-color: var(--border, var(--border));
   }
   
   .dark .atelier-model-card,
   .dark .atelier-inline-form,
   .dark .atelier-cost-strip > div,
   .dark .atelier-supplier-details > div {
-    background: var(--surface-soft, #29251f);
-    border-color: var(--border, #403a33);
+    background: var(--surface-soft, var(--soft));
+    border-color: var(--border, var(--border));
   }
   
   .dark .atelier-field input,
   .dark .atelier-field select,
   .dark .atelier-size-table input,
   .dark .atelier-search input {
-    background: #211f1c;
-    color: #eee6dc;
-    border-color: #494137;
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
   }
   
   .dark .atelier-size-chip {
-    background: #25211d;
-    border-color: #494137;
-    color: #eee6dc;
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
   }
   
   .dark .atelier-size-chip.selected {
-    background: #493927;
+    background: var(--soft);
     border-color: #96734e;
   }
   
   .dark .atelier-cost-strip strong,
   .dark .atelier-supplier-details strong,
   .dark .atelier-model-summary b {
-    color: #eee6dc;
+    color: var(--text);
   }
   
   .dark .atelier-size-table th {
-    background: #393128;
-    color: #d1c3b2;
+    background: var(--soft);
+    color: var(--muted);
   }
   
   .dark .atelier-alert.error {
@@ -837,9 +837,9 @@
     flex-direction: column;
     gap: 7px;
     min-width: 0;
-    color: var(--text-primary, #393129);
+    color: var(--text-primary);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
   }
   
   .atelier-module input:not([type="checkbox"]),
@@ -848,10 +848,10 @@
     width: 100%;
     min-width: 0;
     padding: 11px 12px;
-    border: 1px solid var(--border, #ded3c6);
+    border: 1px solid var(--border);
     border-radius: 9px;
-    background: var(--input-bg, #fffdfa);
-    color: var(--text-primary, #302a24);
+    background: var(--input-bg);
+    color: var(--text-primary);
     font: inherit;
     font-size: 13px;
     outline: none;
@@ -895,15 +895,15 @@
     gap: 13px;
     margin: 17px 0;
     padding: 19px;
-    border: 1px solid var(--border, #e4d9cc);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: var(--surface-soft, #faf6f0);
+    background: var(--surface-soft);
   }
   
   .atelier-module .atelier-model-history h3 {
     grid-column: 1 / -1;
     margin: 0;
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
     font-size: 15px;
   }
   
@@ -911,14 +911,14 @@
     align-items: center;
     padding: 13px;
     border-radius: 11px;
-    background: var(--surface-soft, #f5efe7);
+    background: var(--surface-soft);
   }
   
   .atelier-module .atelier-size-options > strong {
     width: 100%;
     margin-top: 5px;
-    color: #765638;
-    font-size: 11px;
+    color: var(--accent);
+    font-size: 12px;
   }
   
   .atelier-module .atelier-size-options label {
@@ -927,9 +927,9 @@
     align-items: center;
     gap: 6px;
     padding: 8px 11px;
-    border: 1px solid var(--border, #dfd4c8);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: var(--surface, #fffdfa);
+    background: var(--surface);
     cursor: pointer;
   }
   
@@ -941,9 +941,9 @@
   
   .atelier-module .atelier-detail-grid {
     padding: 17px;
-    border: 1px solid var(--border, #e8dfd5);
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: var(--surface-soft, #f5efe7);
+    background: var(--surface-soft);
   }
   
   .atelier-module .atelier-detail-grid span {
@@ -974,17 +974,17 @@
     gap: 5px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: #e7f2e7;
+    background: var(--soft);
     color: #356a3d;
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     white-space: nowrap;
   }
   
   .atelier-module .atelier-expanded {
     width: 100%;
     min-width: 0;
-    background: var(--surface-soft, #faf6f0);
+    background: var(--surface-soft);
     border-radius: 10px;
   }
   
@@ -993,27 +993,27 @@
   }
   
   .dark .atelier-module label {
-    color: #e8dfd4;
+    color: var(--text);
   }
   
   .dark .atelier-module input:not([type="checkbox"]),
   .dark .atelier-module select,
   .dark .atelier-module textarea {
-    background: #211f1c;
-    color: #eee6dc;
-    border-color: #494137;
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-model-history,
   .dark .atelier-module .atelier-detail-grid,
   .dark .atelier-module .atelier-size-options {
-    background: #29251f;
-    border-color: #403a33;
+    background: var(--soft);
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-size-options label {
-    background: #211f1c;
-    color: #eee6dc;
+    background: var(--surface);
+    color: var(--text);
   }
   
   .dark .atelier-module .atelier-stock-integrated {
@@ -1123,7 +1123,7 @@
   
   .atelier-module .atelier-section-heading h2 {
     font-size: 16px !important;
-    font-weight: 750;
+    font-weight: 600;
   }
   
   .atelier-module .atelier-section-icon {
@@ -1170,7 +1170,7 @@
   
   .atelier-module .atelier-form-grid label {
     gap: 5px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
   }
   
   .atelier-module .atelier-form-grid input,
@@ -1210,9 +1210,9 @@
     width: 100% !important;
     margin: 12px 0 !important;
     padding: 14px 16px !important;
-    border: 1px solid var(--border, #e4d9cc) !important;
+    border: 1px solid var(--border) !important;
     border-radius: 12px !important;
-    background: var(--surface-soft, #faf6f0) !important;
+    background: var(--surface-soft) !important;
   }
   
   /* MODEL HEADER */
@@ -1223,7 +1223,7 @@
     gap: 10px !important;
     margin-bottom: 11px !important;
     padding-bottom: 9px !important;
-    border-bottom: 1px solid var(--border, #e4d9cc);
+    border-bottom: 1px solid var(--border);
   }
   
   .atelier-module .atelier-model-title h3 {
@@ -1232,7 +1232,7 @@
   }
   
   .atelier-module .atelier-model-title > div > span {
-    font-size: 9px !important;
+    font-size: 12px !important;
   }
   
   /* MODEL INPUTS — compact aligned grid */
@@ -1246,7 +1246,7 @@
   
   .atelier-module .atelier-model-card label,
   .atelier-module .atelier-model-history label {
-    font-size: 10px !important;
+    font-size: 12px !important;
     gap: 4px !important;
   }
   
@@ -1257,7 +1257,7 @@
     height: 35px !important;
     min-height: 35px !important;
     padding: 7px 9px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
   }
   
   /* SIZE SECTION */
@@ -1284,26 +1284,26 @@
     align-items: center !important;
     gap: 5px !important;
     padding: 6px 9px !important;
-    border: 1px solid var(--border, #dfd4c8);
+    border: 1px solid var(--border);
     border-radius: 7px !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
   }
   
   /* SIZE TABLE */
   .atelier-module .atelier-size-table-wrap {
     margin-top: 9px !important;
-    border: 1px solid var(--border, #e4d9cc);
+    border: 1px solid var(--border);
     border-radius: 9px;
   }
   
   .atelier-module .atelier-size-table {
     min-width: 650px !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
   }
   
   .atelier-module .atelier-size-table th {
     padding: 8px !important;
-    font-size: 9px !important;
+    font-size: 12px !important;
   }
   
   .atelier-module .atelier-size-table td {
@@ -1314,7 +1314,7 @@
     min-width: 65px !important;
     height: 32px !important;
     padding: 6px 7px !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
   }
   
   /* MODEL TOTALS */
@@ -1322,8 +1322,8 @@
     gap: 10px 17px !important;
     margin-top: 10px !important;
     padding-top: 9px;
-    border-top: 1px dashed var(--border, #dfd5c9);
-    font-size: 10px !important;
+    border-top: 1px dashed var(--border);
+    font-size: 12px !important;
   }
   
   /* COST SUMMARY */
@@ -1338,7 +1338,7 @@
   }
   
   .atelier-module .atelier-cost-strip small {
-    font-size: 9px !important;
+    font-size: 12px !important;
   }
   
   .atelier-module .atelier-cost-strip strong {
@@ -1350,15 +1350,15 @@
   .atelier-module .atelier-secondary-button {
     min-height: 35px !important;
     padding: 8px 12px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     border-radius: 8px !important;
   }
   
   /* DARK MODE */
   .dark .atelier-module .atelier-model-card,
   .dark .atelier-module .atelier-model-history {
-    background: #29251f !important;
-    border-color: #403a33 !important;
+    background: var(--soft) !important;
+    border-color: var(--border) !important;
   }
   
   /* TABLET */
@@ -1417,15 +1417,15 @@
     --atelier-line: #e6ddd1;
     --atelier-muted: #897e72;
     --atelier-shadow: 0 8px 25px rgba(67, 47, 29, .055);
-    color: var(--text-primary, #302a24);
+    color: var(--text-primary);
   }
   
   /* HERO */
   .atelier-module .atelier-hero {
     position: relative;
     overflow: hidden;
-    border: 1px solid #e6d9c9;
-    background: linear-gradient(115deg, #f8f2e9 0%, #fffdfa 65%, #eee2d3 100%);
+    border: 1px solid var(--border);
+    background: linear-gradient(115deg, var(--soft) 0%, var(--surface) 65%, var(--soft) 100%);
     box-shadow: var(--atelier-shadow);
   }
   
@@ -1454,44 +1454,44 @@
   
   .atelier-module .atelier-hero h1 {
     letter-spacing: -.5px;
-    font-weight: 800;
+    font-weight: 600;
   }
   
   /* MAIN CARDS */
   .atelier-module .atelier-card {
     border: 1px solid var(--atelier-line);
-    background: var(--surface, #fffdfa);
+    background: var(--surface);
     border-radius: 15px;
     box-shadow: var(--atelier-shadow);
     transition: box-shadow .2s ease, border-color .2s ease;
   }
   
   .atelier-module .atelier-card:hover {
-    border-color: #d7c4ae;
+    border-color: var(--border);
     box-shadow: 0 10px 28px rgba(67, 47, 29, .075);
   }
   
   /* SECTION TITLES */
   .atelier-module .atelier-section-heading {
     padding-bottom: 12px;
-    border-bottom: 1px solid #eee7de;
+    border-bottom: 1px solid var(--border);
   }
   
   .atelier-module .atelier-section-icon {
-    background: linear-gradient(145deg, #f1e7da, #e7d7c5);
-    color: #765638;
-    border: 1px solid #e5d7c7;
+    background: linear-gradient(145deg, var(--soft), var(--soft));
+    color: var(--accent);
+    border: 1px solid var(--border);
   }
   
   .atelier-module .atelier-section-heading h2 {
-    color: #493b2d;
+    color: var(--text);
     letter-spacing: -.2px;
   }
   
   /* LABELS */
   .atelier-module label {
-    color: #645747;
-    font-weight: 700;
+    color: var(--muted);
+    font-weight: 600;
     letter-spacing: .1px;
   }
   
@@ -1499,16 +1499,16 @@
   .atelier-module input:not([type="checkbox"]),
   .atelier-module select,
   .atelier-module textarea {
-    border: 1px solid #e2d8cb;
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: #fffefa;
-    color: #3d342b;
+    background: var(--surface);
+    color: var(--text);
     transition: all .18s ease;
   }
   
   .atelier-module input::placeholder,
   .atelier-module textarea::placeholder {
-    color: #b1a79b;
+    color: var(--muted);
   }
   
   .atelier-module input:hover,
@@ -1522,42 +1522,42 @@
   .atelier-module textarea:focus {
     border-color: #9b754e;
     box-shadow: 0 0 0 3px rgba(155, 117, 78, .11);
-    background: #fff;
+    background: var(--surface);
   }
   
   /* SUPPLIER SECTION */
   .atelier-module .atelier-inline-form {
-    background: #f7f2eb;
-    border: 1px solid #e9dfd2;
+    background: var(--soft);
+    border: 1px solid var(--border);
   }
   
   .atelier-module .atelier-supplier-details > div {
-    background: #f8f4ee;
-    border: 1px solid #eee5da;
+    background: var(--soft);
+    border: 1px solid var(--border);
     transition: transform .18s ease, background .18s ease;
   }
   
   .atelier-module .atelier-supplier-details > div:hover {
     transform: translateY(-2px);
-    background: #f1e8dc;
+    background: var(--soft);
   }
   
   /* MODEL CARDS */
   .atelier-module .atelier-model-card,
   .atelier-module .atelier-model-history {
     position: relative;
-    border: 1px solid #e5d9ca !important;
-    background: linear-gradient(145deg, #fcfaf6, #f7f1e9) !important;
+    border: 1px solid var(--border) !important;
+    background: linear-gradient(145deg, var(--surface), var(--soft)) !important;
     box-shadow: 0 3px 12px rgba(67, 47, 29, .035);
   }
   
   .atelier-module .atelier-model-title {
-    border-bottom: 1px solid #e8ded1;
+    border-bottom: 1px solid var(--border);
   }
   
   .atelier-module .atelier-model-title h3 {
-    color: #59432e;
-    font-weight: 800;
+    color: var(--accent);
+    font-weight: 600;
   }
   
   .atelier-module .atelier-model-title > div > span {
@@ -1566,20 +1566,20 @@
   
   /* SIZE SELECTORS */
   .atelier-module .atelier-size-options {
-    background: #f4eee6;
-    border: 1px solid #e9dfd3;
+    background: var(--soft);
+    border: 1px solid var(--border);
   }
   
   .atelier-module .atelier-size-options label {
-    background: #fffdfa;
-    border: 1px solid #e4d9cc;
-    color: #655340;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--accent);
     transition: all .15s ease;
   }
   
   .atelier-module .atelier-size-options label:hover {
     border-color: #b28c64;
-    background: #f6eee4;
+    background: var(--soft);
   }
   
   .atelier-module .atelier-size-options input:checked {
@@ -1588,8 +1588,8 @@
   
   /* TABLE */
   .atelier-module .atelier-size-table-wrap {
-    border: 1px solid #e7ddd1;
-    background: #fffdfa;
+    border: 1px solid var(--border);
+    background: var(--surface);
     box-shadow: 0 2px 8px rgba(67, 47, 29, .025);
   }
   
@@ -1599,30 +1599,30 @@
   }
   
   .atelier-module .atelier-size-table th {
-    background: #eee5da;
-    color: #695744;
-    font-weight: 800;
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 600;
     letter-spacing: .3px;
   }
   
   .atelier-module .atelier-size-table td {
     background: transparent;
-    border-bottom: 1px solid #eee8df;
+    border-bottom: 1px solid var(--border);
   }
   
   .atelier-module .atelier-size-table tbody tr:hover td {
-    background: #faf6f0;
+    background: var(--soft);
   }
   
   .atelier-module .atelier-line-total {
-    color: #765638;
-    font-weight: 800;
+    color: var(--accent);
+    font-weight: 600;
   }
   
   /* FINANCIAL SUMMARY */
   .atelier-module .atelier-cost-strip > div {
-    background: linear-gradient(145deg, #faf6f0, #f1e8dc);
-    border: 1px solid #e7dbcd;
+    background: linear-gradient(145deg, var(--soft), var(--soft));
+    border: 1px solid var(--border);
     transition: transform .18s ease, box-shadow .18s ease;
   }
   
@@ -1632,14 +1632,14 @@
   }
   
   .atelier-module .atelier-cost-strip strong {
-    color: #60462f;
-    font-weight: 800;
+    color: var(--accent);
+    font-weight: 600;
   }
   
   /* BUTTONS */
   .atelier-module .atelier-primary-button {
     background: linear-gradient(135deg, #866444, #62452e);
-    border: 1px solid #62452e;
+    border: 1px solid var(--accent);
     color: #fff;
     box-shadow: 0 3px 9px rgba(98, 69, 46, .15);
     transition: all .2s ease;
@@ -1652,50 +1652,50 @@
   }
   
   .atelier-module .atelier-secondary-button {
-    background: #f6f1e9;
-    border: 1px solid #e3d7c9;
-    color: #634d37;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    color: var(--accent);
     transition: all .18s ease;
   }
   
   .atelier-module .atelier-secondary-button:hover:not(:disabled) {
-    background: #eee3d6;
-    border-color: #cbb398;
+    background: var(--soft);
+    border-color: var(--border);
   }
   
   .atelier-module .atelier-icon-button {
-    background: #faf6f0;
-    border: 1px solid #e6dbcf;
-    color: #806044;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    color: var(--accent);
   }
   
   .atelier-module .atelier-icon-button:hover {
-    background: #eee3d6;
-    color: #59402b;
+    background: var(--soft);
+    color: var(--accent);
   }
   
   /* HISTORY */
   .atelier-module .atelier-production-row {
-    border: 1px solid #e8dfd4;
-    background: #fffdfa;
+    border: 1px solid var(--border);
+    background: var(--surface);
     transition: all .18s ease;
   }
   
   .atelier-module .atelier-production-row:hover {
-    border-color: #cdb79e;
+    border-color: var(--border);
     box-shadow: 0 4px 14px rgba(67, 47, 29, .06);
   }
   
   .atelier-module .atelier-production-number {
-    color: #896746;
-    background: #f1e8dd;
+    color: var(--accent);
+    background: var(--soft);
     border-radius: 8px;
     padding: 7px;
     text-align: center;
   }
   
   .atelier-module .atelier-expanded {
-    background: #f8f4ee;
+    background: var(--soft);
     border-radius: 10px;
   }
   
@@ -1707,40 +1707,40 @@
   
   /* DARK MODE */
   .dark .atelier-module .atelier-hero {
-    background: linear-gradient(115deg, #302920, #24211d);
-    border-color: #514333;
+    background: linear-gradient(115deg, var(--soft), var(--surface));
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-section-heading {
-    border-color: #403a33;
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-section-heading h2,
   .dark .atelier-module .atelier-model-title h3 {
-    color: #eee3d5;
+    color: var(--text);
   }
   
   .dark .atelier-module label {
-    color: #d8cabb;
+    color: var(--muted);
   }
   
   .dark .atelier-module .atelier-model-card,
   .dark .atelier-module .atelier-model-history {
-    background: linear-gradient(145deg, #2c2822, #25221e) !important;
-    border-color: #494035 !important;
+    background: linear-gradient(145deg, var(--soft), var(--surface)) !important;
+    border-color: var(--border) !important;
   }
   
   .dark .atelier-module .atelier-inline-form,
   .dark .atelier-module .atelier-size-options,
   .dark .atelier-module .atelier-expanded {
-    background: #29251f;
-    border-color: #494035;
+    background: var(--soft);
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-supplier-details > div,
   .dark .atelier-module .atelier-cost-strip > div {
     background: #302a23;
-    border-color: #494035;
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-cost-strip strong,
@@ -1749,12 +1749,12 @@
   }
   
   .dark .atelier-module .atelier-size-table-wrap {
-    background: #24211d;
-    border-color: #494035;
+    background: var(--surface);
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-size-table th {
-    background: #393128;
+    background: var(--soft);
     color: #e5d6c4;
   }
   
@@ -1763,8 +1763,8 @@
   }
   
   .dark .atelier-module .atelier-production-row {
-    background: #25221e;
-    border-color: #494035;
+    background: var(--surface);
+    border-color: var(--border);
   }
   
   .dark .atelier-module .atelier-production-row:hover {
@@ -1780,11 +1780,11 @@
   .dark .atelier-module .atelier-icon-button {
     background: #302a23;
     color: #e5d6c4;
-    border-color: #514333;
+    border-color: var(--border);
   }
   
 
 /* Atelier report paper selector */
-.atelier-report-format{display:flex;flex-direction:column;gap:5px;min-width:125px;color:var(--muted,#786f61);font-size:10px;font-weight:700}
-.atelier-report-format select{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--border,#e6ddd0);border-radius:9px;background:var(--surface,#fffdf9);color:var(--text,#30291f);font:inherit}
+.atelier-report-format{display:flex;flex-direction:column;gap:5px;min-width:125px;color:var(--muted);font-size:12px;font-weight:600}
+.atelier-report-format select{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
 @media(max-width:650px){.atelier-report-format{min-width:100px;flex:1}}
