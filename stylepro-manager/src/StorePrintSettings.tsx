@@ -3,7 +3,7 @@ import { ImagePlus, MapPin, MessageCircle, Phone, Save, Trash2, Upload } from 'l
 import { supabase } from './lib/supabase'
 import './store-print-settings.css'
 import StoreShippingRates from './StoreShippingRates'
-import StorefrontThemePicker from './StorefrontThemePicker'
+import StorefrontThemePicker from './storefront/ThemePicker'
 
 type PrintProfile = {
   store_id: string
