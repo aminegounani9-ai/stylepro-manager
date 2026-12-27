@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { ClipboardList, Plus, RefreshCw, Truck, Printer, Search, PackageCheck, X, FileText, History } from 'lucide-react'
+import SupplierDebts from './SupplierDebts'
 import { supabase } from './lib/supabase'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
 import './purchases-pro.css'
@@ -13,7 +14,7 @@ type DraftLine = { variant_id:string; quantity:string; unit_cost:string; discoun
 const today=()=>new Date().toISOString().slice(0,10)
 const money=(v:number,c:string)=>new Intl.NumberFormat('fr-DZ',{maximumFractionDigits:2}).format(v)+' '+c
 
-export default function PurchasesModule({storeId,userId,storeName,currency='DZD'}:{storeId:string;userId:string;storeName:string;currency?:string}) {
+export default function PurchasesModule({storeId,userId,storeName,currency='DZD',canCancel=false}:{storeId:string;userId:string;storeName:string;currency?:string;canCancel?:boolean}) {
  const [suppliers,setSuppliers]=useState<Supplier[]>([])
  const [locations,setLocations]=useState<Location[]>([])
  const [variants,setVariants]=useState<Variant[]>([])
@@ -153,7 +154,7 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
   const content='<p>Date : '+escapePrintHtml(order.order_date)+' · Livraison prévue : '+escapePrintHtml(order.expected_date||'—')+'</p>'+invoiceInfo+table+'<h2>Total : '+money(Number(order.total),currency)+'</h2><p>'+escapePrintHtml(order.notes||'')+'</p>'+(thermal?'':'<p>Signature fournisseur : ____________________ &nbsp; Réception : ____________________</p>')
   openPrintPreview({storeName,title:'Bon de commande fournisseur',subtitle:order.order_number+' · '+supplierName(order.supplier_id),format:thermal?'thermal':'auto',content})
  }
- return <section className="panel purchases-module">
+ return <><section className="panel purchases-module">
   <div className="panel-title"><ClipboardList size={22}/><div><h2>Gestion des achats</h2><p>Commandes fournisseurs, réceptions et entrées de stock · {storeName}</p></div><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualiser</button><button type="button" className="primary-button" aria-expanded={showForm} aria-controls="purchase-order-form" onClick={(event)=>{event.preventDefault();event.stopPropagation();setError('');setNotice('');setShowForm(true)}}><Plus size={16}/> {showForm?'Bon ouvert':'Nouveau bon'}</button></div>
   {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
   <div className="purchase-kpis"><div><small>Bons de commande</small><strong>{orders.length}</strong><span>Toutes périodes</span></div><div><small>Commandes ouvertes</small><strong>{orders.filter(x=>['draft','ordered','part_received'].includes(x.status)).length}</strong><span>Brouillons et livraisons en cours</span></div><div><small>Livraisons en retard</small><strong>{orders.filter(x=>['ordered','part_received'].includes(x.status)&&!!x.expected_date&&x.expected_date<currentDate).length}</strong><span>Date prévue dépassée</span></div><div><small>Montant des achats</small><strong>{money(orders.reduce((a,x)=>a+Number(x.total),0),currency)}</strong><span>Montant total des bons</span></div></div>
@@ -183,4 +184,5 @@ export default function PurchasesModule({storeId,userId,storeName,currency='DZD'
   {invoiceEditing&&<div className="purchase-modal-backdrop"><div className="purchase-modal"><div className="panel-heading"><div><h3>Facture fournisseur</h3><p>{invoiceEditing.order_number} · {supplierName(invoiceEditing.supplier_id)}</p></div><button className="icon-button" onClick={()=>setInvoiceEditing(null)}><X size={16}/></button></div><label className="field">Numéro de facture<input value={invoiceDraft.number} onChange={e=>setInvoiceDraft(p=>({...p,number:e.target.value}))} placeholder="Référence facture fournisseur"/></label><label className="field">Date de facture<input type="date" value={invoiceDraft.date} onChange={e=>setInvoiceDraft(p=>({...p,date:e.target.value}))}/></label><label className="field">Date d'échéance<input type="date" value={invoiceDraft.due} onChange={e=>setInvoiceDraft(p=>({...p,due:e.target.value}))}/></label><button className="primary-button" onClick={()=>void saveInvoice()} disabled={saving}>{saving?'Enregistrement…':'Enregistrer la facture'}</button></div></div>}
   {receiving&&<div className="purchase-modal-backdrop"><div className="purchase-modal"><div className="panel-heading"><div><h3>Réception marchandises</h3><p>{receiving.order_number} · {supplierName(receiving.supplier_id)}</p></div><button className="icon-button" onClick={()=>setReceiving(null)}><X size={16}/></button></div><label className="field">Emplacement de réception<select value={receiveLocation} onChange={e=>setReceiveLocation(e.target.value)}>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>{(lines[receiving.id]||[]).map(x=><div className="purchase-receive-line" key={x.id}><span>{variants.find(v=>v.id===x.variant_id)?.sku||x.variant_id.slice(0,8)}<small>Commandé : {x.quantity_ordered} · Déjà reçu : {x.quantity_received} · Reste : {x.quantity_ordered-x.quantity_received}</small></span><label className="field">Quantité reçue<input type="number" min="0" max={x.quantity_ordered-x.quantity_received} value={receiveQty[x.id]||'0'} onChange={e=>setReceiveQty(p=>({...p,[x.id]:e.target.value}))}/></label></div>)}<button className="primary-button" disabled={saving} onClick={()=>void confirmReceipt()}><Truck size={16}/> Confirmer la réception</button></div></div>}
  </section>
+ <SupplierDebts storeId={storeId} userId={userId} currency={currency} canCancel={canCancel} refreshKey={orders}/></>
 }

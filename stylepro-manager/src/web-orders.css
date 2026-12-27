@@ -2,3 +2,5 @@
 .web-order-report-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .web-order-report-actions select{min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
 @media(max-width:760px){.web-order-report-actions{width:100%}.web-order-report-actions>*{flex:1;min-width:0}}
+
+@layer stylepro-ui{.app .web-order-risk{background:var(--bad-bg)!important;color:var(--bad)!important;font-weight:600!important;padding:9px 12px!important;border-radius:10px!important}}

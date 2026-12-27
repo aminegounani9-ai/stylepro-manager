@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react'
-import { ArrowRight, CheckCircle2, MapPin, Minus, Phone, Plus, ShoppingBag, Trash2, Truck, User, X } from 'lucide-react'
+import { ArrowRight, Check, CheckCircle2, MapPin, Minus, Phone, Plus, ShoppingBag, Trash2, Truck, User, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import Modal from './Modal'
 import { lowestPrice, readStored, store as remember } from './shop'
@@ -18,6 +18,7 @@ type Props = {
   lines: CartLine[]
   suggestions: Product[]
   rates: ShippingRate[]
+  promotionsReady: boolean
   wilaya: string
   t: Translate
   word: Word
@@ -25,7 +26,7 @@ type Props = {
   onWilaya: (code: string) => void
   onQuantity: (variantId: string, quantity: number) => void
   onOpen: (product: Product) => void
-  onOrdered: () => void
+  onOrdered: (number: string, value: number) => void
   onClose: () => void
 }
 
@@ -33,7 +34,7 @@ const CUSTOMER_KEY = 'stylepro-shop-customer'
 const EMPTY: Customer = { name: '', phone: '', address: '' }
 const validPhone = (phone: string) => /^(0|213|00213)[2-7]\d{7,8}$/.test(phone.replace(/\D/g, ''))
 
-export default function CartDrawer({ storeId, currency, language, lines, suggestions, rates, wilaya, t, word, money, onWilaya, onQuantity, onOpen, onOrdered, onClose }: Props) {
+export default function CartDrawer({ storeId, currency, language, lines, suggestions, rates, promotionsReady, wilaya, t, word, money, onWilaya, onQuantity, onOpen, onOrdered, onClose }: Props) {
   const [step, setStep] = useState<'cart' | 'delivery'>('cart')
   const [saved] = useState(() => readStored<Customer | null>(CUSTOMER_KEY, null))
   const [customer, setCustomer] = useState<Customer>(saved ?? EMPTY)
@@ -44,8 +45,28 @@ export default function CartDrawer({ storeId, currency, language, lines, suggest
   const [orderNumber, setOrderNumber] = useState('')
   const rate = rates.find(item => item.wilaya_code === wilaya)
   const shipping = Number(rate?.delivery_price ?? 0)
-  const total = lines.reduce((sum, line) => sum + Number(line.variant.sale_price) * line.quantity, 0)
+  const [code, setCode] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [codeError, setCodeError] = useState<ShopText | ''>('')
+  // A code is worth what the database says for one exact cart: changing the cart asks for a new answer.
+  const [quote, setQuote] = useState<{ code: string; cart: string; total: number } | null>(null)
+  const cartKey = lines.map(line => `${line.variant.id}:${line.quantity}`).join()
+  const items = lines.map(line => ({ variant_id: line.variant.id, quantity: line.quantity }))
+  const subtotal = lines.reduce((sum, line) => sum + Number(line.variant.sale_price) * line.quantity, 0)
+  const applied = quote?.cart === cartKey ? quote : null
+  const total = applied?.total ?? subtotal
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
+
+  async function applyCode(event: FormEvent) {
+    event.preventDefault()
+    if (!code.trim() || checking) return
+    setChecking(true); setCodeError(''); setQuote(null)
+    const { data, error } = await supabase.rpc('quote_web_order', { p_store_id: storeId, p_items: items, p_promo_code: code })
+    if (error) setCodeError('Impossible de vérifier ce code. Réessayez.')
+    else if (data.code_error) setCodeError(/trop petit/.test(data.code_error) ? 'Votre panier est trop petit pour ce code.' : 'Ce code promo n’est pas valable.')
+    else { setQuote({ code: data.code, cart: cartKey, total: Number(data.final_subtotal) }); setCode('') }
+    setChecking(false)
+  }
 
   function edit(field: keyof Customer, value: string) {
     setCustomer(current => ({ ...current, [field]: value }))
@@ -66,18 +87,21 @@ export default function CartDrawer({ storeId, currency, language, lines, suggest
     setSending(true)
     setFailure('')
     try {
-      const { data, error } = await supabase.rpc('submit_web_order', {
+      const order = {
         p_store_id: storeId,
         p_customer_name: customer.name.trim(),
         p_customer_phone: customer.phone.trim(),
         p_customer_note: `Livraison: ${rate.wilaya_code} - ${rate.wilaya_name} | Tarif: ${shipping} ${currency}`,
         p_delivery_address: customer.address.trim(),
-        p_items: lines.map(line => ({ variant_id: line.variant.id, quantity: line.quantity })),
-      })
+        p_items: items,
+      }
+      const { data, error } = promotionsReady
+        ? await supabase.rpc('submit_web_order_with_promotions', { ...order, p_promo_code: applied?.code ?? null })
+        : await supabase.rpc('submit_web_order', order)
       if (error) throw error
       remember(CUSTOMER_KEY, keep ? customer : null)
       setOrderNumber(String(data.order_number))
-      onOrdered()
+      onOrdered(String(data.order_number), Number(data.final_subtotal ?? total))
     } catch (reason: unknown) {
       // The database explains refusals (stock, closed shop) in French only.
       const message = language === 'fr' ? (reason as { message?: string } | null)?.message : ''
@@ -110,7 +134,7 @@ export default function CartDrawer({ storeId, currency, language, lines, suggest
         <div className="sf-drawer-scroll">
           <ul className="sf-lines">{lines.map(({ product, variant, quantity }) => <li key={variant.id}>
             <button type="button" className="sf-thumb" onClick={() => onOpen(product)} aria-label={`${t('Voir l’article')} : ${product.name}`}>{product.images[0] ? <img src={product.images[0]} alt="" /> : <ShoppingBag size={22} />}</button>
-            <div><b dir="auto">{product.name}</b><span>{[variant.size, variant.color].filter((value): value is string => Boolean(value)).map(word).join(language === 'ar' ? '، ' : ', ')}</span><strong><bdi>{money(Number(variant.sale_price) * quantity)}</bdi></strong></div>
+            <div><b dir="auto">{product.name}</b><span>{[variant.size, variant.color].filter((value): value is string => Boolean(value)).map(word).join(language === 'ar' ? '، ' : ', ')}</span><strong><bdi>{money(Number(variant.sale_price) * quantity)}</bdi>{variant.full_price && <s><bdi>{money(variant.full_price * quantity)}</bdi></s>}</strong></div>
             <div className="sf-quantity">
               <button type="button" onClick={() => onQuantity(variant.id, quantity - 1)} aria-label={t(quantity > 1 ? 'Diminuer la quantité' : 'Retirer')}>{quantity > 1 ? <Minus size={16} /> : <Trash2 size={16} />}</button>
               <b>{quantity}</b>
@@ -122,7 +146,17 @@ export default function CartDrawer({ storeId, currency, language, lines, suggest
           </button>)}</div></div>}
         </div>
         <footer>
-          <dl><div className="is-total"><dt>{t('Sous-total')}</dt><dd><bdi>{money(total)}</bdi></dd></div></dl>
+          {promotionsReady && (applied
+            ? <p className="sf-code is-on"><Check size={17} /><span>{t('Code appliqué')} : <bdi>{applied.code}</bdi></span><button type="button" className="sf-link" onClick={() => setQuote(null)}>{t('Retirer')}</button></p>
+            : <form className="sf-code" onSubmit={event => void applyCode(event)}>
+              <input value={code} onChange={event => { setCode(event.target.value); setCodeError('') }} placeholder={t('Code promo')} aria-label={t('Code promo')} aria-invalid={Boolean(codeError)} autoCapitalize="characters" autoComplete="off" maxLength={30} />
+              <button className="sf-button is-soft" disabled={!code.trim() || checking}>{t('Appliquer')}</button>
+              {codeError && <p role="alert">{t(codeError)}</p>}
+            </form>)}
+          <dl>
+            {applied && <div><dt>{t('Réduction')}</dt><dd><bdi>−{money(Math.round((subtotal - total) * 100) / 100)}</bdi></dd></div>}
+            <div className="is-total"><dt>{t('Sous-total')}</dt><dd><bdi>{money(total)}</bdi></dd></div>
+          </dl>
           {rates.length === 0 && <p className="sf-failure">{t('La livraison en ligne n’est pas encore configurée. Contactez la boutique pour commander.')}</p>}
           <button type="button" className="sf-button" disabled={rates.length === 0} onClick={() => setStep('delivery')}>{t('Continuer vers la livraison')}<ArrowRight size={18} /></button>
         </footer>

@@ -63,4 +63,13 @@ export const POS_AR_TRANSLATIONS: Record<string, string> = {
   'Validation…': 'جارٍ التأكيد…',
   'Ouvrir la caisse pour encaisser': 'افتح الصندوق للتحصيل',
   'Choisissez la taille et la couleur': 'اختر المقاس واللون',
+  'Crédit': 'دين',
+  'Utiliser les points': 'استعمال النقاط',
+  'Acompte en espèces': 'العربون نقداً',
+  'À payer avant le': 'يُدفع قبل',
+  'Reste à crédit': 'الباقي ديناً',
+  'Choisissez un client enregistré': 'اختر زبوناً مسجلاً',
+  'Vendre à crédit': 'بيع بالدين',
+  '{} pts = {}': '{} نقطة = {}',
+  '{} pts': '{} نقطة',
 }

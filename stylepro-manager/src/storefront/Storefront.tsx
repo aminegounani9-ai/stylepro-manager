@@ -12,6 +12,7 @@ import { DEFAULT_STOREFRONT_THEME, STOREFRONT_THEMES, findStorefrontTheme, loadT
 import type { ShopLanguage, StorefrontThemeId } from './themes'
 import { isShopText, translate, translateCatalogue, wilayaName } from './translations'
 import type { ShopText } from './translations'
+import { loadPixels, trackShop } from './pixels'
 import { useShopData } from './useShopData'
 import './themes.css'
 import './storefront.css'
@@ -75,6 +76,11 @@ export default function Storefront() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.querySelector('.storefront')!).getPropertyValue('--sf-bg').trim())
   }, [data, theme, preview, themeKey])
 
+  const metaPixel = data?.identity.meta_pixel_id ?? ''
+  const tiktokPixel = data?.identity.tiktok_pixel_id ?? ''
+  // The owner trying themes is not a visitor.
+  useEffect(() => { if (!preview) loadPixels(metaPixel, tiktokPixel) }, [metaPixel, tiktokPixel, preview])
+
   const catalogue = useMemo(() => data?.products ?? [], [data])
   const sizes = useMemo(() => availableSizes(catalogue), [catalogue])
   const size = sizes.includes(chosenSize) ? chosenSize : ''
@@ -103,7 +109,7 @@ export default function Storefront() {
   if (error) return frame(<><Store size={40} strokeWidth={1.4} /><h1>{t('Boutique indisponible')}</h1><p>{isShopText(error) ? t(error) : error}</p>{error !== 'Lien boutique invalide.' && <button type="button" className="sf-button" onClick={retry}>{t('Réessayer')}</button>}</>)
   if (!data) return frame(<div className="sf-loading" role="status"><i /><i /><i /><span>{t('Préparation de la boutique…')}</span></div>)
 
-  const { store, identity, photos, rates } = data
+  const { store, identity, photos, rates, promotionsReady } = data
   const currency = language === 'ar' && store.currency === 'DZD' ? 'د.ج' : store.currency
   const money = (value: number) => `${value.toLocaleString('fr-DZ')} ${currency}`
   const phoneDigits = (identity.whatsapp || identity.phone || '').replace(/\D/g, '')
@@ -123,6 +129,7 @@ export default function Storefront() {
     else window.history.pushState({ shopArticle: true }, '', url)
     setCartOpen(false)
     setArticleId(product.id)
+    trackShop('ViewContent', { ids: [product.id], value: lowestPrice(product), currency: store.currency })
     save('seen', setSeen, [product.id, ...seen.filter(id => id !== product.id)].slice(0, 12))
   }
   function closeArticle() {
@@ -134,7 +141,8 @@ export default function Storefront() {
   function setQuantity(id: string, quantity: number) {
     save('cart', setCart, quantity > 0 ? cart.map(line => line.id === id ? { ...line, quantity } : line) : cart.filter(line => line.id !== id))
   }
-  function add(_product: Product, variant: Variant) {
+  function add(product: Product, variant: Variant) {
+    trackShop('AddToCart', { ids: [product.id], value: Number(variant.sale_price), currency: store.currency })
     const existing = lines.find(line => line.variant.id === variant.id)
     save('cart', setCart, existing
       ? cart.map(line => line.id === variant.id ? { ...line, quantity: Math.min(variant.available, existing.quantity + 1) } : line)
@@ -245,7 +253,7 @@ export default function Storefront() {
 
     {article && !cartOpen && <ProductSheet key={article.id} product={article} similar={similarProducts(catalogue, [article], 4)} size={size} favorite={favorites.includes(article.id)} whatsappHref={whatsappHref} cartCount={itemCount} t={t} word={word} money={money}
       onAdd={add} onFavorite={toggleFavorite} onOpen={openArticle} onOpenCart={() => { closeArticle(); setCartOpen(true) }} onClose={closeArticle} />}
-    {cartOpen && <CartDrawer storeId={storeId} currency={store.currency} language={language} lines={lines} suggestions={similarProducts(catalogue, lines.map(line => line.product), 3)} rates={rates} wilaya={wilaya} t={t} word={word} money={money}
-      onWilaya={code => save('wilaya', setWilaya, code)} onQuantity={setQuantity} onOpen={openArticle} onOrdered={() => save('cart', setCart, [])} onClose={() => setCartOpen(false)} />}
+    {cartOpen && <CartDrawer storeId={storeId} currency={store.currency} language={language} lines={lines} suggestions={similarProducts(catalogue, lines.map(line => line.product), 3)} rates={rates} promotionsReady={promotionsReady} wilaya={wilaya} t={t} word={word} money={money}
+      onWilaya={code => save('wilaya', setWilaya, code)} onQuantity={setQuantity} onOpen={openArticle} onOrdered={(number, value) => { trackShop('Purchase', { ids: [...new Set(lines.map(line => line.product.id))], value, currency: store.currency, order: number }); save('cart', setCart, []) }} onClose={() => setCartOpen(false)} />}
   </div>
 }

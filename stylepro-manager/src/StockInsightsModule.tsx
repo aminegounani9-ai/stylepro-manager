@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Barcode, RefreshCw, ShoppingCart, TrendingUp, PackageX, ClipboardCheck, CheckCircle2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { fetchAll } from './lib/paging'
 import './stock-insights.css'
 
 type Variant = { id:string; product_id:string; sku:string; barcode:string|null; size:string|null; color:string|null; min_stock:number; purchase_cost:number; active:boolean; created_at:string }
@@ -31,27 +32,25 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
     if (!storeId) return
     setLoading(true); setError('')
     try {
+      const since=new Date(Date.now()-90*86400000).toISOString()
       const [v,p,l,m,s] = await Promise.all([
-        supabase.from('product_variants').select('id,product_id,sku,barcode,size,color,min_stock,purchase_cost,active,created_at').eq('store_id',storeId).eq('active',true),
-        supabase.from('products').select('id,name').eq('store_id',storeId),
+        fetchAll<Variant>((from,to)=>supabase.from('product_variants').select('id,product_id,sku,barcode,size,color,min_stock,purchase_cost,active,created_at').eq('store_id',storeId).eq('active',true).order('id').range(from,to)),
+        fetchAll<Product>((from,to)=>supabase.from('products').select('id,name').eq('store_id',storeId).order('id').range(from,to)),
         supabase.from('stock_locations').select('id,name').eq('store_id',storeId).order('name'),
-        supabase.from('stock_movements').select('variant_id,location_id,quantity_delta,created_at').eq('store_id',storeId).order('created_at',{ascending:false}).limit(10000),
-        supabase.from('sales').select('id,created_at,status').eq('store_id',storeId).gte('created_at',new Date(Date.now()-90*86400000).toISOString()).order('created_at',{ascending:false}),
+        fetchAll<Movement>((from,to)=>supabase.from('stock_movements').select('id,variant_id,location_id,quantity_delta,created_at').eq('store_id',storeId).order('id').range(from,to)),
+        fetchAll<Sale>((from,to)=>supabase.from('sales').select('id,created_at,status').eq('store_id',storeId).gte('created_at',since).order('id').range(from,to)),
       ])
-      for (const result of [v,p,l,m,s]) if (result.error) throw result.error
-      const saleIds=(s.data??[]).map(x=>x.id)
+      if (l.error) throw l.error
       const items: SaleItem[]=[]
-      for(let offset=0;offset<saleIds.length;offset+=500){
-        const batch=saleIds.slice(offset,offset+500)
-        if(!batch.length) continue
-        const {data,error:itemsError}=await supabase.from('sale_items').select('sale_id,variant_id,quantity').eq('store_id',storeId).in('sale_id',batch)
-        if(itemsError) throw itemsError
-        items.push(...(data??[]) as SaleItem[])
+      // Small batches: the ids travel in the address of the request, which has a maximum length.
+      for(let offset=0;offset<s.length;offset+=150){
+        const batch=s.slice(offset,offset+150).map(sale=>sale.id)
+        items.push(...await fetchAll<SaleItem>((from,to)=>supabase.from('sale_items').select('id,sale_id,variant_id,quantity').eq('store_id',storeId).in('sale_id',batch).order('id').range(from,to)))
       }
       setAnalysisNow(Date.now())
-      setVariants((v.data??[]) as Variant[]); setProducts((p.data??[]) as Product[])
-      setLocations((l.data??[]) as Location[]); setMovements((m.data??[]) as Movement[])
-      setSales((s.data??[]) as Sale[]); setSaleItems(items)
+      setVariants(v); setProducts(p)
+      setLocations((l.data??[]) as Location[]); setMovements(m)
+      setSales(s); setSaleItems(items)
       setCountLocation(current=>current || (l.data??[]).find(x=>/boutique/i.test(x.name))?.id || (l.data??[])[0]?.id || '')
     } catch(e) { setError(e instanceof Error?e.message:'Impossible de charger les analyses du stock.') }
     finally { setLoading(false) }
@@ -88,11 +87,12 @@ export default function StockInsightsModule({ storeId, userId, currency='DZD' }:
     if(!selectedVariant||!countLocation||!userId) return
     const actual=Number(counted)
     if(!Number.isInteger(actual)||actual<0){setError('La quantité comptée doit être un entier positif ou zéro.');return}
-    const current=stockByVariant[selectedVariant.id]?.[countLocation]??0
-    const delta=actual-current
-    if(delta===0){setError('Le stock théorique correspond déjà à la quantité comptée.');return}
     setCountBusy(true);setError('')
     try{
+      // A sale may have gone through since the page was opened: compare with the stock of this very moment.
+      const moves=await fetchAll<{quantity_delta:number}>((from,to)=>supabase.from('stock_movements').select('id,quantity_delta').eq('store_id',storeId).eq('variant_id',selectedVariant.id).eq('location_id',countLocation).order('id').range(from,to))
+      const delta=actual-moves.reduce((sum,move)=>sum+Number(move.quantity_delta),0)
+      if(delta===0){setError('Le stock théorique correspond déjà à la quantité comptée.');return}
       const {error:insertError}=await supabase.from('stock_movements').insert({
         store_id:storeId,variant_id:selectedVariant.id,location_id:countLocation,
         movement_type:'adjustment',quantity_delta:delta,reason:'Inventaire par scan code-barres',created_by:userId,

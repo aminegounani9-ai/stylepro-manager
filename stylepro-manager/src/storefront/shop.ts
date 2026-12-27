@@ -1,9 +1,10 @@
 import type { ShopText } from './translations'
 
-export type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number }
+export type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number; /** Price before the promotion, when there is one. */ full_price?: number }
 export type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; images: string[]; category: string | null; brand: string | null; variants: Variant[] }
 export type ShopStore = { id: string; name: string; currency: string }
-export type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null; landing_theme?: string | null }
+export type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null; landing_theme?: string | null; meta_pixel_id?: string | null; tiktok_pixel_id?: string | null }
+export type Promotion = { name: string; discount_type: 'percent' | 'amount'; discount_value: number; end_at: string; product_ids: string[] }
 export type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 export type CartLine = { variant: Variant; product: Product; quantity: number }
 export type Translate = (value: ShopText) => string
@@ -16,6 +17,19 @@ const ALL_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL'
 export const inStock = (product: Product) => product.variants.filter(variant => variant.available > 0)
 export const lowestPrice = (product: Product) => Math.min(...product.variants.map(variant => Number(variant.sale_price)))
 export const hasSeveralPrices = (product: Product) => new Set(product.variants.map(variant => Number(variant.sale_price))).size > 1
+const cents = (value: number) => Math.round(value * 100) / 100
+/** Applies the best promotion of an article, with the same rule as the till and the database. */
+export function withPromotion(product: Product, promotions: Promotion[]): Product {
+  const offers = promotions.filter(promotion => promotion.product_ids.includes(product.id))
+  if (!offers.length) return product
+  return { ...product, variants: product.variants.map(variant => {
+    const price = Number(variant.sale_price)
+    const discount = Math.max(...offers.map(offer => offer.discount_type === 'percent' ? cents(price * Math.min(100, Math.max(0, Number(offer.discount_value))) / 100) : Math.min(price, Math.max(0, Number(offer.discount_value)))))
+    return discount > 0 ? { ...variant, sale_price: cents(price - discount), full_price: price } : variant
+  }) }
+}
+/** Biggest reduction of an article in percent, 0 without promotion. */
+export const reduction = (product: Product) => Math.max(0, ...product.variants.map(variant => variant.full_price ? Math.round((1 - variant.sale_price / variant.full_price) * 100) : 0))
 /** Lower case without accents, so "ete" finds "Été". */
 export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 

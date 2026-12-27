@@ -130,7 +130,8 @@ html[dir="rtl"] .app .dashboard-content .caisse.caisse.caisse .caisse-search inp
 
 .caisse-segments { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); }
 .app .caisse-segments button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 600; }
-.app .caisse-methods button { min-height: 42px; font-size: 14px; }
+.app .caisse-methods button { min-height: 42px; padding-inline: 4px; gap: 5px; font-size: 13.5px; }
+.caisse-methods svg { flex: none; }
 .app .caisse-segments button[aria-pressed="true"] { background: var(--surface); color: var(--caisse-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
 
 .caisse-checkout { flex: 0 0 auto; display: grid; gap: 8px; padding: 8px 16px 16px; border-top: 1px solid var(--border); }
@@ -143,6 +144,11 @@ html[dir="rtl"] .app .dashboard-content .caisse.caisse.caisse .caisse-search inp
 .app .caisse-customer-picker > button { display: flex; justify-content: space-between; gap: 10px; min-height: 40px; align-items: center; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; text-align: start; }
 .app .caisse-customer-picker > button:hover { background: var(--caisse-tint); }
 
+.app .dashboard-content .caisse.caisse.caisse .caisse-points { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 0 12px; border-radius: 10px; background: var(--caisse-tint); font-size: 14px; }
+.app .dashboard-content .caisse.caisse.caisse .caisse-points input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; }
+.app .dashboard-content .caisse.caisse.caisse .caisse-cash input[type="date"] { width: 170px; font-size: 15px; font-weight: 600; }
+.caisse-points strong { margin-inline-start: auto; white-space: nowrap; }
+.app .caisse .caisse-pick { min-height: 44px; border: 0; cursor: pointer; }
 .caisse-cash { display: grid; gap: 8px; }
 .app .dashboard-content .caisse.caisse.caisse .caisse-cash label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .app .dashboard-content .caisse.caisse.caisse .caisse-cash input { width: 150px; height: 44px; margin: 0; text-align: end; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }

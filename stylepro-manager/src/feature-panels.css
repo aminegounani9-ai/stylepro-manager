@@ -1,0 +1,39 @@
+/* Shared look of the credit, supplier debt, parcel, stock count, exchange and settings panels.
+   Same layer as stylepro-ui.css, for the reason explained there. */
+@layer stylepro-ui {
+  .app .fp { margin-top: 18px !important; }
+  .app .fp-kpis { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; gap: 12px !important; margin: 16px 0 !important; }
+  .app .fp-kpis > div { display: grid !important; gap: 4px !important; padding: 14px 16px !important; border: 1px solid var(--border) !important; border-radius: 14px !important; background: var(--surface-soft) !important; }
+  .app .fp-kpis span { color: var(--muted) !important; font-size: 13px !important; }
+  .app .fp-kpis strong { font-size: 19px !important; font-variant-numeric: tabular-nums !important; }
+  .app .fp-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important; gap: 12px !important; align-items: end !important; margin: 14px 0 !important; padding: 16px !important; border: 1px solid var(--accent-line) !important; border-radius: 14px !important; background: var(--surface-soft) !important; }
+  .app .fp-form > :is(h3, p) { grid-column: 1 / -1 !important; margin: 0 !important; }
+  .app .fp-form p { color: var(--muted) !important; }
+  .app .fp-actions { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; }
+  .app .fp-check { display: flex !important; align-items: center !important; gap: 10px !important; min-height: 44px !important; }
+  .app .fp-check input { width: 20px !important; height: 20px !important; min-height: 0 !important; flex: none !important; }
+  .app .fp-tag { display: inline-flex !important; align-items: center !important; gap: 5px !important; padding: 4px 9px !important; border-radius: 99px !important; font-size: 12.5px !important; font-weight: 600 !important; background: var(--soft) !important; color: var(--text) !important; }
+  .app .fp-tag.is-ok { background: var(--ok-bg) !important; color: var(--ok) !important; }
+  .app .fp-tag.is-warn { background: var(--warn-bg) !important; color: var(--warn) !important; }
+  .app .fp-tag.is-bad { background: var(--bad-bg) !important; color: var(--bad) !important; }
+  .app .fp-tag.is-info { background: var(--info-bg) !important; color: var(--info) !important; }
+  .app .fp-note { margin: 10px 0 !important; padding: 11px 14px !important; border-radius: 12px !important; background: var(--info-bg) !important; color: var(--info) !important; }
+  .app .fp-note.is-bad { background: var(--bad-bg) !important; color: var(--bad) !important; }
+  .app .fp-note.is-ok { background: var(--ok-bg) !important; color: var(--ok) !important; }
+  .app .fp small { display: block !important; color: var(--muted) !important; }
+  .app .fp-lines { display: grid !important; gap: 8px !important; margin: 12px 0 !important; }
+  .app .fp-lines > div { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; padding: 10px 12px !important; border: 1px solid var(--border) !important; border-radius: 12px !important; }
+  .app .fp-lines input { width: 88px !important; }
+  .app .fp-form > .fp-check { grid-column: 1 / -1 !important; }
+  .app .fp-exchange { margin: 16px 0 !important; padding: 16px !important; border: 1px solid var(--accent-line) !important; border-radius: 14px !important; }
+  .app .fp-exchange h3 { margin: 0 0 10px !important; }
+  .app .fp > .panel-heading { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; }
+  .app .fp > .fp-actions { margin: 14px 0 !important; }
+  .app .fp > .fp-form + .panel-title { margin-top: 24px !important; }
+  .app .dashboard-content .fp.fp .icon-button.icon-button { width: 42px !important; min-width: 42px !important; height: 42px !important; padding: 0 !important; display: inline-grid !important; place-items: center !important; }
+  .app .fp svg { flex: none !important; }
+  .app .dashboard-content .fp.fp .icon-button.icon-button svg { width: 18px !important; height: 18px !important; }
+  .app .fp-form > .fp-actions { flex-wrap: nowrap !important; }
+  .app .fp-form > .fp-actions .primary-button { white-space: nowrap !important; }
+  .app .fp-form > :is(.field, .fp-actions) { margin: 0 !important; }
+}
