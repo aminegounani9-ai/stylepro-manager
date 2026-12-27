@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, MessageCircle, Send, Sparkles, X, RotateCcw, LoaderCircle, Store } from 'lucide-react'
+import { Bot, Send, Sparkles, X, RotateCcw, LoaderCircle, Store } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import './stylepro-assistant.css'
 
@@ -171,9 +171,17 @@ export default function StyleProAssistant({ storeId, storeName, userId, language
         aria-label={open ? 'Fermer StylePro AI' : 'Ouvrir StylePro AI'}
         aria-expanded={open}
       >
-        <span className="stylepro-ai-fab-halo" />
-        {open ? <X size={25} /> : <><Sparkles size={15} className="stylepro-ai-fab-spark" /><MessageCircle size={26} /></>}
-        {!open && <span className="stylepro-ai-fab-label">AI</span>}
+        <span className="stylepro-ai-fab-ring" aria-hidden="true" />
+        <span className="stylepro-ai-fab-core" aria-hidden="true">
+          {open ? <X size={22} /> : (
+            <svg viewBox="0 0 28 28" width="28" height="28" fill="currentColor">
+              <path className="stylepro-ai-star" d="M12 4.5c.9 5.2 2.8 7.1 8 8-5.2.9-7.1 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.2-.9 7.1-2.8 8-8Z" />
+              <path className="stylepro-ai-star is-second" d="M21.5 2.5c.4 2.3 1.2 3.1 3.5 3.5-2.3.4-3.1 1.2-3.5 3.5-.4-2.3-1.2-3.1-3.5-3.5 2.3-.4 3.1-1.2 3.5-3.5Z" />
+              <path className="stylepro-ai-star is-third" d="M21 18c.4 2.3 1.2 3.1 3.5 3.5-2.3.4-3.1 1.2-3.5 3.5-.4-2.3-1.2-3.1-3.5-3.5 2.3-.4 3.1-1.2 3.5-3.5Z" />
+            </svg>
+          )}
+        </span>
+        {!open && <span className="stylepro-ai-fab-tip" aria-hidden="true">Assistant IA</span>}
       </button>
     </>
   )

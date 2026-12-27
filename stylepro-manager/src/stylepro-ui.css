@@ -193,8 +193,10 @@
   .app .sync-status-badge:is(.offline, .has-pending) { background: var(--warn-bg) !important; color: var(--warn) !important; }
   .app .sync-status-badge.has-errors { background: var(--bad-bg) !important; color: var(--bad) !important; }
   .app .topbar .header-actions .icon-button { width: 40px !important; height: 40px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: var(--r-control) !important; background: var(--soft) !important; color: var(--text) !important; justify-content: center !important; }
+  .app .topbar .header-actions .header-scan { display: none !important; background: var(--accent) !important; color: var(--on-accent) !important; }
+  .app .topbar .header-actions .header-scan.is-active { background: var(--thread) !important; color: #1c1503 !important; }
   .app .topbar .header-actions .icon-button svg { flex: none !important; width: 19px !important; height: 19px !important; transition: rotate .3s var(--ease) !important; }
-  .app .topbar .header-actions .icon-button:hover { background: var(--accent-soft) !important; color: var(--accent) !important; }
+  .app .topbar .header-actions .icon-button:hover:not(.header-scan) { background: var(--accent-soft) !important; color: var(--accent) !important; }
   .app .topbar .header-actions .icon-button:hover svg { rotate: 14deg !important; }
   .app .notification-badge { border-color: var(--surface) !important; background: var(--bad) !important; color: var(--surface) !important; font-weight: 700 !important; }
   .app :is(.notification-popover, .ws-account-menu) {
@@ -206,6 +208,7 @@
     transform-origin: top right !important;
     animation: ws-pop .2s var(--ease) backwards !important;
   }
+  @media (min-width: 761px) { html[dir="rtl"] .app .notification-popover { right: auto !important; left: 0 !important; transform-origin: top left !important; } }
   .app .notification-popover :is(strong, p) { color: var(--text) !important; }
   .app .notification-popover :is(small, .notification-popover-head span) { color: var(--muted) !important; font-size: 13px !important; }
   .app .notification-order:hover { background: var(--soft) !important; }
@@ -483,6 +486,7 @@
   .app :is(.primary-button, .secondary-button, .icon-button, .atelier-primary-button, .atelier-secondary-button, .livraison-btn, .expenses-add, .label-btn, .customer-deposit-primary, .cash-register-action, .view-switch-button):active:not(:disabled) { translate: 0 0 !important; scale: .97 !important; transition-duration: .06s !important; }
   .app .caisse button { transition: scale .12s, background-color .16s, border-color .16s, box-shadow .2s !important; }
   .app .caisse button:active:not(:disabled) { scale: .97 !important; }
+  .app .caisse.caisse .caisse-tile:disabled { opacity: 1 !important; }
   .app .dashboard-content button svg { transition: rotate .35s var(--ease), translate .2s var(--ease) !important; }
   .app .dashboard-content button:hover:not(:disabled) :is(.lucide-refresh-cw, .lucide-rotate-ccw):not(.spin) { rotate: 120deg !important; }
   .app .dashboard-content button:hover:not(:disabled) .lucide-plus:not(.caisse *) { rotate: 90deg !important; }
@@ -676,8 +680,27 @@
   .app .auth-security { color: var(--muted) !important; font-size: 12px !important; }
 
   /* ---------- Assistant launcher ---------- */
-  .app .stylepro-ai-fab { width: 52px !important; height: 52px !important; border: 0 !important; background: var(--rail) !important; box-shadow: 0 4px 14px rgb(12 20 16 / 28%) !important; animation: none !important; }
-  .app :is(.stylepro-ai-fab-halo, .stylepro-ai-fab-label, .stylepro-ai-fab-spark) { display: none !important; }
+  /* Bottom corner on every screen, below the till's basket column, so it never covers a total or a pay button. */
+  .app .stylepro-ai-fab { position: fixed !important; inset: auto 20px 12px auto !important; z-index: 1080 !important; display: grid !important; place-items: center !important; width: 50px !important; height: 50px !important; padding: 0 !important; border: 0 !important; border-radius: 17px !important; background: none !important; color: #fff !important; box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--primary) 75%, #000) !important; cursor: pointer !important; transition: scale .3s var(--ease) !important; animation: ai-arrive .5s var(--ease) backwards !important; }
+  .app .stylepro-ai-fab:hover { scale: 1.07 !important; }
+  .app .stylepro-ai-fab:active { scale: .94 !important; }
+  .app .stylepro-ai-fab:focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
+  .app .stylepro-ai-fab-ring { position: absolute !important; inset: 0 !important; overflow: hidden !important; border-radius: inherit !important; background: var(--primary) !important; }
+  .app .stylepro-ai-fab-ring::before { content: '' !important; position: absolute !important; inset: -50% !important; background: conic-gradient(var(--thread), #ff7d8f 18%, color-mix(in oklab, var(--primary) 60%, #fff) 38%, var(--primary) 62%, var(--thread)) !important; animation: ai-turn 5s linear infinite !important; }
+  .app .stylepro-ai-fab-core { position: absolute !important; inset: 2.5px !important; display: grid !important; place-items: center !important; border-radius: 14.5px !important; background: linear-gradient(150deg, color-mix(in oklab, var(--primary) 78%, #fff), var(--primary) 45%, var(--rail)) !important; }
+  .app .stylepro-ai-star { transform-box: fill-box !important; transform-origin: center !important; animation: ai-twinkle 3.6s ease-in-out infinite !important; }
+  .app .stylepro-ai-star:is(.is-second, .is-third) { fill: var(--thread) !important; animation-delay: -1.2s !important; }
+  .app .stylepro-ai-star.is-third { fill: #fff !important; animation-delay: -2.4s !important; }
+  .app .stylepro-ai-fab-tip { position: absolute !important; inset-block-start: 50% !important; inset-inline-end: calc(100% + 10px) !important; translate: 0 -50% !important; padding: 7px 12px !important; border-radius: 10px !important; background: var(--rail) !important; color: #fff !important; font: 600 13px/1.3 var(--font-ui) !important; white-space: nowrap !important; opacity: 0 !important; pointer-events: none !important; transition: opacity .18s !important; }
+  @media (hover: hover) { .app .stylepro-ai-fab:is(:hover, :focus-visible) .stylepro-ai-fab-tip { opacity: 1 !important; } }
+  .app .stylepro-ai-panel { bottom: 76px !important; right: 20px !important; }
+  .owner-shortcut { right: 84px !important; bottom: 18px !important; }
+  html[dir="rtl"] .owner-shortcut { right: auto !important; left: 84px !important; }
+  @media (max-width: 1020px) { body:has(.caisse-cart-bar) .owner-shortcut { bottom: 86px !important; } }
+  @media (min-width: 761px) and (max-width: 1020px) { .app .caisse-cart-bar.caisse-cart-bar { inset-inline-start: calc(var(--rail-w) + 12px) !important; } }
+  @keyframes ai-arrive { from { opacity: 0; scale: .5; } }
+  @keyframes ai-turn { to { rotate: 1turn; } }
+  @keyframes ai-twinkle { 0%, 55%, 100% { scale: 1; rotate: 0deg; } 75% { scale: .62; rotate: 45deg; } }
 
   /* ---------- Tablet & phone ---------- */
   /* Till: drawer session and invoices keep their layout, only the hard-coded beige goes */
@@ -795,6 +818,17 @@
     .app .dashboard-content .panel-title > button { flex: 0 0 auto !important; }
     .app .auth-card { padding: 24px 18px !important; }
     .app .stylepro-ai-fab { right: 14px !important; bottom: calc(var(--bottom-h) + 12px) !important; }
+    /* Owner button and assistant sit in opposite corners; above the cart bar only its icon stays. */
+    .owner-shortcut { right: auto !important; left: 14px !important; bottom: calc(66px + env(safe-area-inset-bottom) + 14px) !important; min-height: 46px !important; }
+    html[dir="rtl"] .owner-shortcut { right: 14px !important; left: auto !important; }
+    body:has(.caisse-cart-bar) .owner-shortcut { gap: 0 !important; width: 46px !important; min-width: 0 !important; padding: 0 !important; justify-content: center !important; bottom: calc(66px + env(safe-area-inset-bottom) + 78px) !important; font-size: 0 !important; }
+    body:has(.stylepro-ai-panel, .caisse-cart.is-open) .owner-shortcut { display: none !important; }
+    /* A scrollable body would be the sticky header's container and carry it away: only the page may scroll. */
+    html { scroll-padding-top: 116px !important; }
+    body { overflow: visible !important; }
+    .app .topbar .header-actions { gap: 6px !important; }
+    .app .topbar .header-actions .header-scan { display: inline-flex !important; }
+    .app .caisse-error { top: calc(var(--topbar-h) + 8px) !important; }
     .app .stylepro-ai-panel { bottom: calc(var(--bottom-h) + 74px) !important; height: min(610px, calc(100dvh - var(--bottom-h) - 90px)) !important; }
   }
   /* Finishing: toolbars on one line, balanced indicator rows, legible small print. */
@@ -838,7 +872,6 @@
   .app .dashboard-content .stock-insights-head > button { flex: 0 0 auto !important; margin: 0 !important; margin-inline-start: auto !important; }
   .app .dashboard-content .stock-insights-module :is(h3 + *, header > span) { white-space: nowrap !important; }
   .app .dashboard-content .livraison-page select:not(.x *, .y *) { padding-inline-end: 34px !important; min-width: 150px !important; }
-  .app .stylepro-ai-fab { border: 1px solid color-mix(in srgb, #fff 22%, transparent) !important; }
   .app .dashboard-content .stock-insights-head:not(.x *, .y *) { flex-flow: row wrap !important; }
   .app .dashboard-content .stock-insights-head > div { flex: 1 1 260px !important; margin: 0 !important; padding: 0 !important; }
   .app .dashboard-content .movement-history-heading h3:not(.x *, .y *) { color: var(--text) !important; }
@@ -848,8 +881,8 @@
   html[dir="rtl"] .app .brand { flex-direction: row !important; }
   html[dir="rtl"] .app .topbar { padding: 0 0 0 20px !important; }
   html[dir="rtl"] .app .ws-tabs button[aria-current]::after { animation-name: ws-sew-rtl !important; }
-  html[dir="rtl"] .app .stylepro-ai-fab { right: auto !important; left: 24px !important; }
-  html[dir="rtl"] .app .stylepro-ai-panel { right: auto !important; left: 24px !important; }
+  html[dir="rtl"] .app .stylepro-ai-fab { right: auto !important; left: 20px !important; }
+  html[dir="rtl"] .app .stylepro-ai-panel { right: auto !important; left: 20px !important; }
   @keyframes ws-sew-rtl { from { clip-path: inset(0 0 0 100%) !important; } to { clip-path: inset(0) !important; } }
   @media (max-width: 1240px) and (min-width: 761px) { html[dir="rtl"] .app .topbar:has(.ws-tabs) { padding: 0 calc(var(--rail-w) + 20px) 0 20px !important; } }
   @media (max-width: 760px) {

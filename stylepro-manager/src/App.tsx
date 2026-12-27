@@ -34,6 +34,7 @@ import {
   Activity,
   Globe2,
   X,
+  ScanLine,
   Bell,
   Sparkles,
 } from 'lucide-react'
@@ -1574,7 +1575,12 @@ const translationAppliedText = new WeakMap<Text, string>()
 const translationOriginalAttributes = new WeakMap<Element, Map<string, string>>()
 const translationAppliedAttributes = new WeakMap<Element, Map<string, string>>()
 
-const MOVEMENT_LABELS: Record<string, string> = { in: 'Entrée', out: 'Sortie', adjustment: 'Correction inventaire' }
+const SALE_STATUS_LABELS: Record<string, string> = { completed: 'Terminée', pending: 'En attente', cancelled: 'Annulée' }
+const MOVEMENT_LABELS: Record<string, string> = {
+  in: 'Entrée', out: 'Sortie', adjustment: 'Correction inventaire', opening: 'Stock initial', purchase: 'Entrée de stock',
+  sale: 'Vente', return: 'Retour client', transfer_in: 'Transfert entrant', transfer_out: 'Transfert sortant',
+  damage: 'Sortie de stock', delivery_out: 'Sortie livraison', reservation: 'Réservation', reservation_cancel: 'Réservation annulée',
+}
 
 const STOCK_LOCATIONS = {
   boutique: '5f2ccda1-58c1-4282-997b-309698834ad7',
@@ -2095,7 +2101,7 @@ export default function App() {
       }).join('')
       const content = `<div class="summary-grid">
         <div class="summary-card"><span>Facture de vente</span><strong>#${receipt.sale_number}</strong></div>
-        <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(receipt.status)}</strong></div>
+        <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(SALE_STATUS_LABELS[receipt.status] ?? receipt.status)}</strong></div>
       </div>
       <p><strong>Date :</strong> ${escapePrintHtml(new Date(receipt.created_at).toLocaleString('fr-DZ'))}</p>
       <p><strong>Client :</strong> ${escapePrintHtml(receipt.customer_name)}${receipt.customer_phone ? ' · ' + escapePrintHtml(receipt.customer_phone) : ''}</p>
@@ -2309,6 +2315,7 @@ const filteredStockVariants = posVariants.filter(variant => {
     return () => window.clearTimeout(timer)
   }, [currentView, cameraOpen])
   const scannerBusyRef = useRef(false)
+  const scanHandlerRef = useRef<(code: string) => void>(() => {})
   const lastScannedCodeRef = useRef('')
   const lastScannedAtRef = useRef(0)
   const scannerAudioContextRef = useRef<AudioContext | null>(null)
@@ -3322,6 +3329,9 @@ async function findProductByScannedCode(rawCode: string) {
   }
 }  
 
+// La caméra reste ouverte pendant plusieurs lectures : elle doit toujours lire le panier et le stock du dernier rendu.
+useEffect(() => { scanHandlerRef.current = handleScannedCode })
+
 async function startPOSCamera() {
   if (scannerRef.current?.isScanning) return
 
@@ -3369,7 +3379,7 @@ async function startPOSCamera() {
         },
         aspectRatio: 1,
       },
-      decodedText => handleScannedCode(decodedText),
+      decodedText => { scanHandlerRef.current(decodedText) },
       () => {}
     )
   } catch (e) {
@@ -3405,6 +3415,33 @@ async function stopPOSCamera() {
   scannerRef.current = null
   setCameraOpen(false)
 }
+
+/** Bouton de scan de l'en-tête : ouvre la caisse, puis la caméra. */
+async function toggleHeaderScanner() {
+  if (cameraOpen) return stopPOSCamera()
+  setCurrentView('sales')
+  setError('')
+  setMessage('')
+  const deadline = Date.now() + 4000
+  while (!document.getElementById(scannerElementId) && Date.now() < deadline) {
+    await new Promise(resolve => window.setTimeout(resolve, 40))
+  }
+  if (!document.getElementById(scannerElementId)) return
+  await startPOSCamera()
+  document.getElementById(scannerElementId)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+// Quitter la caisse éteint la caméra.
+useEffect(() => {
+  if (currentView === 'sales') return
+  const scanner = scannerRef.current
+  if (!scanner) return
+  scannerRef.current = null
+  void (async () => {
+    try { if (scanner.isScanning) await scanner.stop() } catch { /* La caméra peut déjà être arrêtée. */ }
+    setCameraOpen(false)
+  })()
+}, [currentView])
 
   function addPOSItem(v: POSVariant): boolean {
   const product = products.find(
@@ -4926,6 +4963,18 @@ const loadPromotions = useCallback(async () => {
           <span className={`system-status ${isOnline ? 'is-online' : 'is-offline'}`} role="status" aria-live="polite" title={isOnline ? 'Connexion Internet détectée' : 'Aucune connexion Internet détectée'}>
             <span className="status-dot" /> {isOnline ? 'En ligne' : 'Hors ligne'}
           </span>
+          {user && storeId && hasModuleView('sales') && (
+            <button
+              type="button"
+              className={cameraOpen ? 'icon-button header-scan is-active' : 'icon-button header-scan'}
+              onClick={() => void toggleHeaderScanner()}
+              aria-pressed={cameraOpen}
+              aria-label={cameraOpen ? 'Fermer le scanner' : 'Scanner un article'}
+              title={cameraOpen ? 'Fermer le scanner' : 'Scanner un article'}
+            >
+              {cameraOpen ? <X size={20} /> : <ScanLine size={20} />}
+            </button>
+          )}
           {user && storeId && <SyncStatus storeId={storeId} isOnline={isOnline} />}
           {user && storeId && ['admin', 'manager'].includes(currentRole || '') && (
             <div ref={notificationsRef} className="notification-menu">
@@ -6031,7 +6080,7 @@ const loadPromotions = useCallback(async () => {
                             <td>{new Date(sale.created_at).toLocaleString('fr-DZ')}</td>
                             <td>{posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage'}</td>
                             <td>{Number(sale.total).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {sale.currency || 'DZD'}</td>
-                            <td><span className={`sales-history-status status-${sale.status}`}>{sale.status === 'completed' ? 'Terminée' : sale.status === 'pending' ? 'En attente' : sale.status === 'cancelled' ? 'Annulée' : sale.status}</span></td>
+                            <td><span className={`sales-history-status status-${sale.status}`}>{SALE_STATUS_LABELS[sale.status] ?? sale.status}</span></td>
                             <td>
                               <div className="invoice-history-actions">
                                 <button type="button" className="secondary-button"
@@ -6418,7 +6467,7 @@ const loadPromotions = useCallback(async () => {
                     <TrendingUp size={20} />
                     <div>
                       <h2>{promotionEditingId ? 'Modifier la promotion' : 'Nouvelle promotion'}</h2>
-                      <p>Une remise par produit. Les promotions ne sont pas encore appliquées automatiquement à la caisse.</p>
+                      <p>Une remise par produit. Une promotion active s’applique automatiquement à la caisse.</p>
                     </div>
                   </div>
 
