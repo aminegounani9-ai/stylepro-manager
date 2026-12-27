@@ -83,7 +83,9 @@ import OperationsReports from './OperationsReports'
 import ExpensesModule from './ExpensesModule'
 import FinancialDashboard from './FinancialDashboard'
 import './returns-enhancements.css'
-import CashRegisterPanel from './CashRegisterPanel'
+import PosTerminal from './PosTerminal'
+import type { PosReceipt } from './PosTerminal'
+import { POS_AR_TRANSLATIONS } from './posTranslations'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
 import CustomerDepositsModule from './CustomerDepositsModule'
@@ -1572,7 +1574,7 @@ Object.assign(UI_TRANSLATIONS, {
 function translateArabicText(value: string): string {
   const trimmed = value.trim()
   if (!trimmed) return value
-  const translated = UI_TRANSLATIONS[trimmed] ?? EXTRA_AR_TRANSLATIONS[trimmed] ?? MODULE_AR_TRANSLATIONS[trimmed]
+  const translated = UI_TRANSLATIONS[trimmed] ?? EXTRA_AR_TRANSLATIONS[trimmed] ?? MODULE_AR_TRANSLATIONS[trimmed] ?? POS_AR_TRANSLATIONS[trimmed]
   return translated ? value.replace(trimmed, translated) : value
 }
 
@@ -1592,6 +1594,9 @@ const APP_MODULE_FOR_VIEW: Record<string, string> = {
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
   statistics: 'dashboard', labels: 'labels', promotions: 'promotions', expenses: 'expenses', financial: 'expenses', purchases: 'purchases', settings: 'settings',
 }
+
+/** Heure courante, lue au rendu pour savoir si une promotion est active. */
+const currentTime = () => Date.now()
 
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => (localStorage.getItem('stylepro-language') as AppLanguage) || 'fr')
@@ -1705,6 +1710,8 @@ export default function App() {
       })
     return () => { active = false }
   }, [storeId])
+  // Resetting the local Landing Page state when the selected store is cleared is intentional.
+  /* eslint-disable react-hooks/set-state-in-effect -- Store changes must reset the local Landing Page settings. */
   useEffect(() => {
     let active = true
     if (!storeId) {
@@ -1726,6 +1733,7 @@ export default function App() {
       })
     return () => { active = false }
   }, [storeId])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function saveLandingSettings() {
     if (!storeId || !(currentRole === 'admin' || isGlobalAdmin)) return
@@ -1776,6 +1784,7 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [isGlobalAdmin, setIsGlobalAdmin] = useState(false)
   const [modulePermissions, setModulePermissions] = useState<Record<string, { can_view: boolean; can_add: boolean; can_edit: boolean; can_delete: boolean }>>({})
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- The callback is an effect dependency and must stay stable.
   const hasModuleView = useCallback((moduleKey: string) => currentRole === 'admin' || modulePermissions[moduleKey]?.can_view === true, [currentRole, modulePermissions])
   useEffect(() => {
     let cancelled = false
@@ -1909,19 +1918,13 @@ export default function App() {
 >('all')
   const [posCart, setPosCart] = useState<POSCartItem[]>([])
   const [activeCashSessionId, setActiveCashSessionId] = useState<string | null>(null)
-  const [posSearch, setPosSearch] = useState('')
-  const [posCategoryFilter, setPosCategoryFilter] = useState('')
-  const [posBrandFilter, setPosBrandFilter] = useState('')
-  const [posSizeFilter, setPosSizeFilter] = useState('')
-  const [posColorFilter, setPosColorFilter] = useState('')
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'card' | 'mixed'>('cash')
   const [posCashReceived, setPosCashReceived] = useState('')
-  const [posCardAmount, setPosCardAmount] = useState('')
   const getPOSApplicablePromotion = (i: POSCartItem): PromotionRow | null => {
     const variant = posVariants.find(v => v.id === i.variant_id)
     if (!variant) return null
 
-    const now = Date.now()
+    const now = currentTime()
     const eligible = promotions.filter(p => {
       const linkedProducts = promotionProductIdsByPromotion[p.id] ?? []
       return p.is_active
@@ -1964,23 +1967,21 @@ export default function App() {
   const posSubtotal = posCart.reduce((n, i) => n + i.unit_price * i.quantity, 0)
   const posDiscountTotal = posCart.reduce((n, i) => n + getPOSLineDiscount(i), 0)
   const posPaymentTotal = Math.max(0, Math.round((posSubtotal - posDiscountTotal) * 100) / 100)
-  const posCashValue = Math.max(0, Number(posCashReceived) || 0)
-  const posCardValue = Math.max(0, Number(posCardAmount) || 0)
-  const posPaidValue = posPaymentMethod === 'cash'
-    ? posCashValue
-    : posPaymentMethod === 'card'
-      ? posPaymentTotal
-      : posCashValue + posCardValue
-  const posChangeValue = posPaymentMethod === 'cash'
-    ? Math.max(0, posCashValue - posPaymentTotal)
-    : Math.max(0, posPaidValue - posPaymentTotal)
-  const posRemainingValue = Math.max(0, posPaymentTotal - posPaidValue)
+  const posCashValue = Math.round(Math.max(0, Number(posCashReceived) || 0) * 100) / 100
+  // En mixte, la part carte complète automatiquement la part en espèces.
+  const posCardValue = Math.max(0, Math.round((posPaymentTotal - posCashValue) * 100) / 100)
+  // Sans montant saisi, le client a donné l'appoint.
+  const posCashGiven = posCashReceived.trim() === '' ? posPaymentTotal : posCashValue
+  const posChangeValue = posPaymentMethod === 'cash' ? Math.max(0, Math.round((posCashGiven - posPaymentTotal) * 100) / 100) : 0
+  const posRemainingValue = posPaymentMethod === 'cash' ? Math.max(0, Math.round((posPaymentTotal - posCashGiven) * 100) / 100) : 0
+  const posPaymentReady = posPaymentMethod === 'card'
+    || (posPaymentMethod === 'cash' ? posRemainingValue === 0 : posCashValue > 0 && posCardValue > 0)
   const [posCustomerId, setPosCustomerId] = useState('')
   const [posBusy, setPosBusy] = useState(false)
-  const [lastReceipt, setLastReceipt] = useState<{sale_number: number; total: number} | null>(null)
+  const posBusyRef = useRef(false)
+  const [lastReceipt, setLastReceipt] = useState<PosReceipt | null>(null)
   const [salesHistory, setSalesHistory] = useState<{id: string; sale_number: number; total: number; status: string; created_at: string; currency: string; customer_id: string | null}[]>([])
   const [salesHistoryLoading, setSalesHistoryLoading] = useState(false)
-  const [salesHistoryVisible, setSalesHistoryVisible] = useState(false)
   const [salesHistorySearch, setSalesHistorySearch] = useState('')
   const [salesHistoryFrom, setSalesHistoryFrom] = useState('')
   const [salesHistoryTo, setSalesHistoryTo] = useState('')
@@ -2301,8 +2302,7 @@ const filteredStockVariants = posVariants.filter(variant => {
     } catch { /* Notifications are optional and must never block business actions. */ }
   }, [analytics.lowStock, notificationsEnabled, storeId])
 
-  const [scannerCode, setScannerCode] = useState('')
-  const [cameraOpen, setCameraOpen] = useState(false)
+    const [cameraOpen, setCameraOpen] = useState(false)
   const [scannerMessage, setScannerMessage] = useState('')
   const [scannedProductId, setScannedProductId] = useState<string | null>(null)
   const [scannedVariantId, setScannedVariantId] = useState<string | null>(null)
@@ -2321,7 +2321,8 @@ const filteredStockVariants = posVariants.filter(variant => {
   // Focus the USB/Bluetooth barcode scanner input whenever the cashier opens POS.
   // Do not steal focus while the camera scanner is active or while the cashier is elsewhere.
   useEffect(() => {
-    if (currentView !== 'sales' || cameraOpen) return
+    // Sur écran tactile, le focus ouvrirait le clavier virtuel par-dessus les articles.
+    if (currentView !== 'sales' || cameraOpen || !window.matchMedia('(pointer: fine)').matches) return
     const timer = window.setTimeout(() => scannerInputRef.current?.focus(), 180)
     return () => window.clearTimeout(timer)
   }, [currentView, cameraOpen])
@@ -3206,17 +3207,21 @@ function playPOSScanSound() {
   }
 }
 
-function handleScannedCode(rawCode: string) {
+/** Renvoie true si le code correspond à un article. */
+function handleScannedCode(rawCode: string, source: 'camera' | 'keyboard' = 'camera'): boolean {
   const code = rawCode.trim()
-  if (!code || scannerBusyRef.current) return
+  // L'anti-doublon ne concerne que les flux caméra : avec une douchette, chaque lecture est
+  // volontaire et deux pièces identiques scannées à la suite doivent compter deux fois.
+  const throttled = source === 'camera'
+  if (!code || (throttled && scannerBusyRef.current)) return false
 
   // Évite d'ajouter plusieurs fois le même article tant que son code reste devant l'objectif.
   const now = Date.now()
-  if (code === lastScannedCodeRef.current && now - lastScannedAtRef.current < 1800) return
+  if (throttled && code === lastScannedCodeRef.current && now - lastScannedAtRef.current < 1800) return false
   lastScannedCodeRef.current = code
   lastScannedAtRef.current = now
 
-  scannerBusyRef.current = true
+  scannerBusyRef.current = throttled
   setScannerMessage('')
 
   try {
@@ -3234,7 +3239,7 @@ function handleScannedCode(rawCode: string) {
     if (!variant) {
       setScannerMessage(`Code introuvable : ${code}`)
       setError('')
-      return
+      return false
     }
 
     const product = products.find(
@@ -3243,7 +3248,7 @@ function handleScannedCode(rawCode: string) {
 
     if (!product) {
       setScannerMessage('Produit inactif ou introuvable.')
-      return
+      return true
     }
 
     const stock = posStocks[variant.id] ?? 0
@@ -3252,7 +3257,7 @@ function handleScannedCode(rawCode: string) {
 
     if (stock <= currentQuantity) {
       setScannerMessage(`Stock insuffisant : ${product.name}`)
-      return
+      return true
     }
 
     const added = addPOSItem(variant)
@@ -3260,10 +3265,10 @@ function handleScannedCode(rawCode: string) {
 if (added) {
   playPOSScanSound()
   setScannerMessage(`Article ajouté : ${product.name}`)
-  setPosSearch('')
 } else {
   setScannerMessage(`Ajout impossible : ${product.name}`)
 }
+    return true
   } finally {
     window.setTimeout(() => {
       scannerBusyRef.current = false
@@ -3810,6 +3815,7 @@ async function stopPOSCamera() {
   }
 
   async function finishPOS() {
+    if (posBusyRef.current) return
     if (!storeId || posCart.length === 0) { setError('Le panier est vide.'); return }
     if (!activeCashSessionId) {
       setError(navigator.onLine
@@ -3821,18 +3827,15 @@ async function stopPOSCamera() {
       setError('Vérifiez les quantités : elles doivent être entières et ne pas dépasser le stock disponible.')
       return
     }
-    if (posPaymentMethod === 'cash' && posCashValue < posPaymentTotal) {
+    if (posPaymentMethod === 'cash' && posRemainingValue > 0) {
       setError('Le montant reçu en espèces est insuffisant pour valider la vente.')
       return
     }
-    if (posPaymentMethod === 'mixed' && (
-      Math.round(posPaidValue * 100) !== Math.round(posPaymentTotal * 100)
-      || posCashValue <= 0
-      || posCardValue <= 0
-    )) {
-      setError('Le paiement mixte doit correspondre exactement au total, avec des montants positifs en espèces et par carte.')
+    if (posPaymentMethod === 'mixed' && !posPaymentReady) {
+      setError('En paiement mixte, la part en espèces doit être supérieure à zéro et inférieure au total.')
       return
     }
+    posBusyRef.current = true
     setPosBusy(true)
     setError('')
     setMessage('')
@@ -3855,7 +3858,7 @@ async function stopPOSCamera() {
           operation: 'upsert',
           payload: { ...requestPayload, payment_method: posPaymentMethod, cash_amount: posPaymentMethod === 'cash' ? posPaymentTotal : posCashValue, card_amount: posPaymentMethod === 'card' ? posPaymentTotal : posCardValue, cash_session_id: activeCashSessionId },
         })
-        setMessage('Vente enregistrée localement. Elle sera envoyée automatiquement au retour de la connexion.')
+        setLastReceipt({ sale_number: null, total: posPaymentTotal, change: posChangeValue })
       } else {
         const key = getStableIdempotencyKey(`pos-sale:${storeId}`, requestPayload)
         const { data, error } = await supabase.rpc('create_pos_sale_paid_idempotent', {
@@ -3872,21 +3875,28 @@ async function stopPOSCamera() {
         const row = Array.isArray(data) ? data[0] : data
         if (!row || row.sale_number == null) throw new Error('La vente n’a pas retourné de numéro de reçu.')
         localStorage.removeItem(`stylepro:idempotency:pos-sale:${storeId}:${operationFingerprint(requestPayload)}`)
-        setLastReceipt({sale_number: Number(row.sale_number), total: Number(row.total)})
-        setMessage(`Vente #${row.sale_number} enregistrée avec succès.`)
-        await Promise.all([loadPOSData(), loadProducts()])
+        setLastReceipt({ sale_number: Number(row.sale_number), total: Number(row.total), change: posChangeValue })
       }
+      // La vente est acquise : on vide le panier avant d'actualiser le stock. Si l'actualisation
+      // échouait avec un panier encore plein, une nouvelle validation créerait une vente en double.
       setPosCart([])
+      setPosStocks(current => {
+        const next = { ...current }
+        for (const item of items) next[item.variant_id] = (next[item.variant_id] ?? 0) - item.quantity
+        return next
+      })
       setPosCustomerId('')
       setPosCashReceived('')
-      setPosCardAmount('')
       setPosPaymentMethod('cash')
+      setScannerMessage('')
+      if (navigator.onLine) void loadPOSData().catch(cause => console.warn('Actualisation du stock impossible après la vente.', cause))
     } catch (e) {
       const message = e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
         ? e.message
         : e instanceof Error ? e.message : 'Échec de la vente.'
       setError(message)
     } finally {
+      posBusyRef.current = false
       setPosBusy(false)
     }
   }
@@ -5232,7 +5242,7 @@ const loadPromotions = useCallback(async () => {
           </aside>
 
           <section className="dashboard-content">
-            {error && <div className="alert error"><AlertCircle size={18} />{error}</div>}
+            {error && currentView !== 'sales' && <div className="alert error"><AlertCircle size={18} />{error}</div>}
             {message && <div className="alert success">{message}</div>}
 
             {currentView === 'mobileBoutique' ? (
@@ -6041,464 +6051,112 @@ const loadPromotions = useCallback(async () => {
     )}
   </section>
 ) : currentView === 'sales' ? (
-              <section className="panel pos-panel">
-                <CashRegisterPanel storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} onSessionChange={setActiveCashSessionId} />
-                <div className="panel-heading">
-                  <div className="panel-title"><ShoppingBag size={22}/><div><h2>Ventes / Caisse</h2><p>Ajoutez les articles puis validez la vente.</p></div></div>
-                  <button type="button" className="secondary-button" onClick={() => void loadPOSData().catch(e => setError(e.message))} disabled={posBusy}><RefreshCw size={16}/> Actualiser</button>
-                </div>
-                {lastReceipt && (
-                  <div className="alert success sales-receipt-alert">
-                    <div>
-                      <strong>Facture #{lastReceipt.sale_number}</strong>
-                      <span> — {lastReceipt.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</span>
-                    </div>
-                    <button type="button" className="secondary-button"
-                      disabled={receiptLoading}
-                      onClick={() => void openInvoicePreview(undefined, lastReceipt.sale_number)}>
-                      <Printer size={16} /> {receiptLoading ? 'Chargement…' : 'Aperçu / Imprimer'}
-                    </button>
+              <PosTerminal
+                storeId={storeId}
+                userId={user.id}
+                storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}
+                currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+                products={products}
+                variants={posVariants}
+                stocks={posStocks}
+                categories={categories}
+                brands={brands}
+                customers={posCustomers}
+                lines={posCart.map(item => ({
+                  ...item,
+                  lineTotal: getPOSLineTotal(item),
+                  lineDiscount: getPOSLineDiscount(item),
+                  promotionName: getPOSApplicablePromotion(item)?.name ?? null,
+                }))}
+                onCartChange={setPosCart}
+                onAdd={variantId => {
+                  const variant = posVariants.find(item => item.id === variantId)
+                  if (variant) { setScannerMessage(''); addPOSItem(variant) }
+                }}
+                onScan={code => handleScannedCode(code, 'keyboard')}
+                subtotal={posSubtotal}
+                discountTotal={posDiscountTotal}
+                total={posPaymentTotal}
+                customerId={posCustomerId}
+                onCustomerChange={setPosCustomerId}
+                paymentMethod={posPaymentMethod}
+                onPaymentMethodChange={method => { setPosPaymentMethod(method); setPosCashReceived('') }}
+                cashReceived={posCashReceived}
+                onCashReceivedChange={setPosCashReceived}
+                cardValue={posCardValue}
+                changeValue={posChangeValue}
+                remainingValue={posRemainingValue}
+                paymentReady={posPaymentReady}
+                busy={posBusy}
+                onCheckout={() => void finishPOS()}
+                receipt={lastReceipt}
+                receiptLoading={receiptLoading}
+                onPrintReceipt={() => { if (lastReceipt?.sale_number) void openInvoicePreview(undefined, lastReceipt.sale_number) }}
+                onDismissReceipt={() => setLastReceipt(null)}
+                error={error}
+                onDismissError={() => setError('')}
+                sessionId={activeCashSessionId}
+                onSessionChange={setActiveCashSessionId}
+                onRefresh={() => void loadPOSData().catch(e => setError(e.message))}
+                onOpenHistory={() => void loadSalesHistory()}
+                searchRef={scannerInputRef}
+                scannerMessage={scannerMessage}
+                cameraOpen={cameraOpen}
+                cameraElementId={scannerElementId}
+                onToggleCamera={() => void (cameraOpen ? stopPOSCamera() : startPOSCamera())}
+                mobileConnected={Boolean(mobileSession)}
+                mobileQr={mobileQr}
+                mobileExpiresAt={mobileSession?.expires_at ?? null}
+                mobileBusy={mobileBusy}
+                onToggleMobile={() => void (mobileSession ? closeMobileScannerSession() : createMobileScannerSession())}
+                history={<section className="caisse-history">
+                <form className="sales-history-search sales-history-filters" onSubmit={e => { e.preventDefault(); void loadSalesHistory() }}>
+                  <input value={salesHistorySearch} onChange={e => setSalesHistorySearch(e.target.value)} placeholder="N° facture, nom ou téléphone client" />
+                  <label>Date début<input type="date" value={salesHistoryFrom} onChange={e => setSalesHistoryFrom(e.target.value)} /></label>
+                  <label>Date fin<input type="date" value={salesHistoryTo} onChange={e => setSalesHistoryTo(e.target.value)} /></label>
+                  <select aria-label="Filtrer par statut" value={salesHistoryStatus} onChange={e => setSalesHistoryStatus(e.target.value)}>
+                    <option value="all">Tous les statuts</option><option value="completed">Terminées</option><option value="pending">En attente</option><option value="cancelled">Annulées</option>
+                  </select>
+                  <button type="submit" className="secondary-button" disabled={salesHistoryLoading}>Filtrer</button>
+                  <button type="button" className="secondary-button" disabled={salesHistoryLoading}
+                    onClick={() => { setSalesHistorySearch(''); setSalesHistoryFrom(''); setSalesHistoryTo(''); setSalesHistoryStatus('all'); window.setTimeout(() => void loadSalesHistory(), 0) }}>Réinitialiser</button>
+                </form>
+                {salesHistory.length > 0 && (
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th>Facture</th><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th><th>Action</th></tr></thead>
+                      <tbody>
+                        {salesHistory.map(sale => (
+                          <tr key={sale.id}>
+                            <td><strong>#{sale.sale_number}</strong></td>
+                            <td>{new Date(sale.created_at).toLocaleString('fr-DZ')}</td>
+                            <td>{posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage'}</td>
+                            <td>{Number(sale.total).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {sale.currency || 'DZD'}</td>
+                            <td><span className={`sales-history-status status-${sale.status}`}>{sale.status === 'completed' ? 'Terminée' : sale.status === 'pending' ? 'En attente' : sale.status === 'cancelled' ? 'Annulée' : sale.status}</span></td>
+                            <td>
+                              <div className="invoice-history-actions">
+                                <button type="button" className="secondary-button"
+                                  disabled={receiptLoading}
+                                  onClick={() => void openInvoicePreview(sale.id)}>
+                                  <Printer size={15} /> Aperçu / Imprimer
+                                </button>
+                                <button type="button" className="secondary-button"
+                                  onClick={() => { setReturnSearch(String(sale.sale_number)); setCurrentView('returns'); setError(''); setMessage('') }}>
+                                  <Eye size={15} /> Retour
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
-
-                <section className="sales-history">
-                  <div className="sales-history-heading">
-                    <div>
-                      <h3>Historique des factures</h3>
-                      <p>Consultez les dernières ventes enregistrées et retrouvez leur numéro.</p>
-                    </div>
-                    <button type="button" className="secondary-button"
-                      disabled={salesHistoryLoading || !storeId}
-                      aria-expanded={salesHistoryVisible}
-                      onClick={() => {
-                        if (salesHistoryVisible) setSalesHistoryVisible(false)
-                        else { setSalesHistoryVisible(true); void loadSalesHistory() }
-                      }}>
-                      {salesHistoryVisible ? <Eye size={16} /> : <RefreshCw size={16} />}
-                      {salesHistoryLoading ? 'Chargement…' : salesHistoryVisible ? 'Masquer les factures' : 'Afficher les factures'}
-                    </button>
-                  </div>
-                  {salesHistoryVisible && <>
-                  <form className="sales-history-search sales-history-filters" onSubmit={e => { e.preventDefault(); void loadSalesHistory() }}>
-                    <input value={salesHistorySearch} onChange={e => setSalesHistorySearch(e.target.value)} placeholder="N° facture, nom ou téléphone client" />
-                    <label>Date début<input type="date" value={salesHistoryFrom} onChange={e => setSalesHistoryFrom(e.target.value)} /></label>
-                    <label>Date fin<input type="date" value={salesHistoryTo} onChange={e => setSalesHistoryTo(e.target.value)} /></label>
-                    <select aria-label="Filtrer par statut" value={salesHistoryStatus} onChange={e => setSalesHistoryStatus(e.target.value)}>
-                      <option value="all">Tous les statuts</option><option value="completed">Terminées</option><option value="pending">En attente</option><option value="cancelled">Annulées</option>
-                    </select>
-                    <button type="submit" className="secondary-button" disabled={salesHistoryLoading}>Filtrer</button>
-                    <button type="button" className="secondary-button" disabled={salesHistoryLoading}
-                      onClick={() => { setSalesHistorySearch(''); setSalesHistoryFrom(''); setSalesHistoryTo(''); setSalesHistoryStatus('all'); window.setTimeout(() => void loadSalesHistory(), 0) }}>Réinitialiser</button>
-                  </form>
-                  {salesHistory.length > 0 && (
-                    <div className="table-wrap">
-                      <table>
-                        <thead><tr><th>Facture</th><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th><th>Action</th></tr></thead>
-                        <tbody>
-                          {salesHistory.map(sale => (
-                            <tr key={sale.id}>
-                              <td><strong>#{sale.sale_number}</strong></td>
-                              <td>{new Date(sale.created_at).toLocaleString('fr-DZ')}</td>
-                              <td>{posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage'}</td>
-                              <td>{Number(sale.total).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {sale.currency || 'DZD'}</td>
-                              <td><span className={`sales-history-status status-${sale.status}`}>{sale.status === 'completed' ? 'Terminée' : sale.status === 'pending' ? 'En attente' : sale.status === 'cancelled' ? 'Annulée' : sale.status}</span></td>
-                              <td>
-                                <div className="invoice-history-actions">
-                                  <button type="button" className="secondary-button"
-                                    disabled={receiptLoading}
-                                    onClick={() => void openInvoicePreview(sale.id)}>
-                                    <Printer size={15} /> Aperçu / Imprimer
-                                  </button>
-                                  <button type="button" className="secondary-button"
-                                    onClick={() => { setReturnSearch(String(sale.sale_number)); setCurrentView('returns'); setError(''); setMessage('') }}>
-                                    <Eye size={15} /> Retour
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  {!salesHistory.length && !salesHistoryLoading && (
-                    <p className="muted">Aucune facture ne correspond aux critères sélectionnés.</p>
-                  )}
-                  </>}
-                </section>
-                <div className="pos-scanner-tools">
-  <label className="field">
-    Scanner USB / recherche
-    <input
-      ref={scannerInputRef}
-      value={scannerCode}
-      onChange={e => setScannerCode(e.target.value)}
-      onKeyDown={e => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          const code = scannerCode
-          setScannerCode('')
-          handleScannedCode(code)
-          window.setTimeout(() => scannerInputRef.current?.focus(), 0)
-        }
-      }}
-      placeholder="Scannez un code puis Entrée"
-      autoComplete="off"
-    />
-  </label>
-
-  {!cameraOpen ? (
-    <button
-      type="button"
-      className="secondary-button"
-      onClick={() => void startPOSCamera()}
-    >
-      <QrCode size={17} /> Scanner avec la caméra
-    </button>
-  ) : (
-    <button
-      type="button"
-      className="secondary-button"
-      onClick={() => void stopPOSCamera()}
-    >
-      Fermer la caméra
-    </button>
-  )}
-
-  {scannerMessage && (
-    <p role="status" className="scanner-message">
-      {scannerMessage}
-    </p>
-  )}
-
-  <div
-    id={scannerElementId}
-    className="pos-camera-viewfinder"
-    style={{
-      display: cameraOpen ? 'block' : 'none',
-      width: '100%',
-      maxWidth: 520,
-      minHeight: cameraOpen ? 260 : 0,
-      overflow: 'hidden',
-      borderRadius: 14,
-    }}
-  />
-</div>
-
-<div className="mobile-link-panel">
-  <button
-    type="button"
-    className="secondary-button"
-    onClick={() => void createMobileScannerSession()}
-    disabled={mobileBusy || !storeId || !user}
-  >
-    {mobileBusy ? 'Connexion…' : 'Relier un téléphone'}
-  </button>
-
-  {mobileSession && (
-    <div className="mobile-link-card">
-      <h3>Scanner mobile connecté</h3>
-      <p>Connectez le téléphone au même compte autorisé, puis scannez ce QR.</p>
-      {mobileQr && <img src={mobileQr} alt="QR de connexion du scanner mobile" />}
-      <p className="scanner-message">
-        Expiration : {new Date(mobileSession.expires_at).toLocaleString('fr-DZ')}
-      </p>
-      <button
-        type="button"
-        className="secondary-button"
-        onClick={() => void closeMobileScannerSession()}
-      >
-        Fermer la session
-      </button>
-    </div>
-  )}
-</div>
-
-<div className="pos-filter-panel">
-  <label className="field">
-    Recherche article
-    <input
-      value={posSearch}
-      onChange={e => setPosSearch(e.target.value)}
-      placeholder="Nom, SKU, code-barres ou QR"
-    />
-  </label>
-  <div className="pos-filter-grid">
-    <label className="field">
-      Catégorie
-      <select value={posCategoryFilter} onChange={e => setPosCategoryFilter(e.target.value)}>
-        <option value="">Toutes les catégories</option>
-        {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-      </select>
-    </label>
-    <label className="field">
-      Marque
-      <select value={posBrandFilter} onChange={e => setPosBrandFilter(e.target.value)}>
-        <option value="">Toutes les marques</option>
-        {brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-      </select>
-    </label>
-    <label className="field">
-      Taille
-      <select value={posSizeFilter} onChange={e => setPosSizeFilter(e.target.value)}>
-        <option value="">Toutes les tailles</option>
-        {[...new Set(posVariants.map(v => v.size).filter((value): value is string => Boolean(value)))].sort().map(size =>
-          <option key={size} value={size}>{size}</option>
-        )}
-      </select>
-    </label>
-    <label className="field">
-      Couleur
-      <select value={posColorFilter} onChange={e => setPosColorFilter(e.target.value)}>
-        <option value="">Toutes les couleurs</option>
-        {[...new Set(posVariants.map(v => v.color).filter((value): value is string => Boolean(value)))].sort().map(color =>
-          <option key={color} value={color}>{color}</option>
-        )}
-      </select>
-    </label>
-  </div>
-  {(posSearch || posCategoryFilter || posBrandFilter || posSizeFilter || posColorFilter) && (
-    <button
-      type="button"
-      className="secondary-button pos-clear-filters"
-      onClick={() => {
-        setPosSearch('')
-        setPosCategoryFilter('')
-        setPosBrandFilter('')
-        setPosSizeFilter('')
-        setPosColorFilter('')
-      }}
-    >
-      Effacer les filtres
-    </button>
-  )}
-</div>
-                <label className="field">Client (facultatif)
-                  <select value={posCustomerId} onChange={e => setPosCustomerId(e.target.value)}>
-                    <option value="">Client de passage</option>
-                    {posCustomers.map(c => <option key={c.id} value={c.id}>{c.full_name}{c.phone ? ` — ${c.phone}` : ''}</option>)}
-                  </select>
-                </label>
-                <div className="pos-layout">
-                  <div className="pos-products">
-                    <h3>Articles actifs</h3>
-                    <div className="pos-results-count">
-                    {posVariants.filter(v => {
-                        const p = products.find(x => x.id === v.product_id && x.active)
-                        const q = posSearch.trim().toLowerCase()
-                        return Boolean(
-                          p &&
-                          (!q || [p.name, v.sku, v.barcode ?? '', v.qr_token ?? ''].some(value => value.toLowerCase().includes(q))) &&
-                          (!posCategoryFilter || p.category_id === posCategoryFilter) &&
-                          (!posBrandFilter || p.brand_id === posBrandFilter) &&
-                          (!posSizeFilter || v.size === posSizeFilter) &&
-                          (!posColorFilter || v.color === posColorFilter)
-                        )
-                      }).length} variante(s) trouvée(s)
-                    </div>
-                    <div className="pos-product-list" aria-label="Liste des articles disponibles">
-                    {posVariants.filter(v => {
-                      const p = products.find(x => x.id === v.product_id && x.active)
-                      const q = posSearch.trim().toLowerCase()
-                      return Boolean(
-                        p &&
-                        (!q || [p.name, v.sku, v.barcode ?? '', v.qr_token ?? ''].some(value => value.toLowerCase().includes(q))) &&
-                        (!posCategoryFilter || p.category_id === posCategoryFilter) &&
-                        (!posBrandFilter || p.brand_id === posBrandFilter) &&
-                        (!posSizeFilter || v.size === posSizeFilter) &&
-                        (!posColorFilter || v.color === posColorFilter)
-                      )
-                    }).map(v => {
-                      const p = products.find(x => x.id === v.product_id && x.active)
-                      const stock = posStocks[v.id] ?? 0
-                      const categoryName = categories.find(item => item.id === p?.category_id)?.name
-                      const brandName = brands.find(item => item.id === p?.brand_id)?.name
-                      return <button type="button" className="pos-product" key={v.id} disabled={stock <= 0} onClick={() => addPOSItem(v)}>
-                        <div className="pos-product-main">
-                          <strong className="pos-product-name">{p?.name ?? 'Article sans nom'}</strong>
-                          {p?.description && <span className="pos-product-description">{p.description}</span>}
-                          <div className="pos-product-meta">
-                            <span className="pos-product-ref">Référence : {v.sku}</span>
-                            {v.barcode && <span>Code-barres : {v.barcode}</span>}
-                            {v.qr_token && <span>Code QR : {v.qr_token}</span>}
-                          </div>
-                          <div className="pos-product-tags">
-                            {categoryName && <span>Catégorie : {categoryName}</span>}
-                            {brandName && <span>Marque : {brandName}</span>}
-                            {p?.target_audience && <span>{p.target_audience === 'women' ? 'Femme' : p.target_audience === 'men' ? 'Homme' : p.target_audience === 'children' ? 'Enfant' : p.target_audience}</span>}
-                            {v.size && <span>Taille : {v.size}</span>}
-                            {v.color && <span>Couleur : {v.color}</span>}
-                          </div>
-                          <span className={stock <= 0 ? "pos-stock-warning" : stock <= Number(v.min_stock ?? 0) ? "pos-stock-warning" : "pos-stock-ok"}>
-                            {stock > 0 ? `Stock disponible : ${stock} pièce(s)` : 'Rupture de stock'}
-                          </span>
-                          <span className="pos-product-min-stock">Seuil d’alerte : {Number(v.min_stock ?? 0)} pièce(s)</span>
-                          <div className="pos-product-price">
-                            <small>PRIX DE VENTE</small>
-                            <strong>{Number(v.sale_price).toLocaleString('fr-DZ')} DZD</strong>
-                          </div>
-                        </div>
-                      </button>
-                    })}
-                    {!posVariants.some(v => {
-                      const p = products.find(x => x.id === v.product_id && x.active)
-                      const q = posSearch.trim().toLowerCase()
-                      return Boolean(
-                        p &&
-                        (!q || [p.name, v.sku, v.barcode ?? '', v.qr_token ?? ''].some(value => value.toLowerCase().includes(q))) &&
-                        (!posCategoryFilter || p.category_id === posCategoryFilter) &&
-                        (!posBrandFilter || p.brand_id === posBrandFilter) &&
-                        (!posSizeFilter || v.size === posSizeFilter) &&
-                        (!posColorFilter || v.color === posColorFilter)
-                      )
-                    }) && <div className="empty-state"><Package size={26}/><p>Aucun article ne correspond aux filtres.</p><button type="button" className="secondary-button" onClick={() => { setPosSearch(''); setPosCategoryFilter(''); setPosBrandFilter(''); setPosSizeFilter(''); setPosColorFilter('') }}>Réinitialiser</button></div>}
-
-                    </div>
-                  </div>
-                  <div className="pos-cart"><h3>Panier ({posCart.reduce((n,i) => n + i.quantity, 0)})</h3>
-                    {!posCart.length ? <div className="empty-state"><ShoppingBag size={26}/><p>Ajoutez des articles au panier.</p></div> :
-                      posCart.map(i => <div className="pos-cart-row" key={i.variant_id}>
-                        <div className="pos-cart-info">
-                          <strong>{i.name}</strong>
-                          <small className="pos-cart-sku">Réf. {i.sku}</small>
-                          <div className="pos-item-tags">
-                            {i.size && <span>Taille : {i.size}</span>}
-                            {i.color && <span>Couleur : {i.color}</span>}
-                          </div>
-                          <small>Prix original : {i.unit_price.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD / unité</small>
-                          <div className="pos-discount-controls">
-                            <label>
-                              Type de réduction
-                              <select
-                                disabled={Boolean(getPOSApplicablePromotion(i))}
-                                value={i.discount_type}
-                                onChange={e => setPosCart(cart => cart.map(x =>
-                                  x.variant_id === i.variant_id
-                                    ? {...x, discount_type: e.target.value as 'amount' | 'percent'}
-                                    : x
-                                ))}
-                              >
-                                <option value="amount">Montant (DZD / unité)</option>
-                                <option value="percent">Pourcentage (%)</option>
-                              </select>
-                            </label>
-                            <label>
-                              Réduction
-                              <input
-                                type="number"
-                                disabled={Boolean(getPOSApplicablePromotion(i))}
-                                min="0"
-                                max={i.discount_type === 'percent' ? 100 : i.unit_price}
-                                step="0.01"
-                                value={i.discount_value}
-                                onChange={e => {
-                                  const raw = e.target.value
-                                  const parsed = raw === '' ? 0 : Number(raw)
-                                  const max = i.discount_type === 'percent' ? 100 : i.unit_price
-                                  const value = Number.isFinite(parsed)
-                                    ? Math.min(max, Math.max(0, parsed))
-                                    : 0
-                                  setPosCart(cart => cart.map(x =>
-                                    x.variant_id === i.variant_id
-                                      ? {...x, discount_value: value}
-                                      : x
-                                  ))
-                                }}
-                              />
-                            </label>
-                          </div>
-                          {getPOSApplicablePromotion(i) && (
-                            <small className="promotion-status is-active">
-                              Promotion appliquée : {getPOSApplicablePromotion(i)!.name}
-                            </small>
-                          )}
-                          <small>
-                            Réduction : {getPOSLineDiscount(i).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD
-                          </small>
-                          <small>
-                            Prix net / unité : {(i.unit_price - getPOSUnitDiscount(i)).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD
-                          </small>
-                          <small className={i.stock - i.quantity <= 2 ? "pos-stock-warning" : "pos-stock-ok"}>
-                            Stock disponible après vente : {i.stock - i.quantity}
-                          </small>
-                        </div>
-                        <div className="pos-quantity">
-                          <button type="button" className="secondary-button" onClick={() => setPosCart(cart => cart.flatMap(x => x.variant_id !== i.variant_id ? [x] : x.quantity > 1 ? [{...x, quantity:x.quantity-1}] : []))}>−</button>
-                          <strong>{i.quantity}</strong>
-                          <button type="button" className="secondary-button" disabled={i.quantity >= i.stock} onClick={() => setPosCart(cart => cart.map(x => x.variant_id === i.variant_id && x.quantity < x.stock ? {...x, quantity:x.quantity+1} : x))}>+</button>
-                        </div>
-                        <div className="pos-line-total">
-                          {getPOSLineDiscount(i) > 0 && (
-                            <small className="pos-original-total">
-                              {(i.unit_price * i.quantity).toLocaleString('fr-DZ')} DZD
-                            </small>
-                          )}
-                          <strong>{getPOSLineTotal(i).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong>
-                        </div>
-                      </div>)}
-                    <div className="pos-summary">
-                      <div className="pos-summary-line">
-                        <span>Nombre d’articles</span>
-                        <strong>{posCart.reduce((n, i) => n + i.quantity, 0)}</strong>
-                      </div>
-                      <div className="pos-summary-line">
-                        <span>Montant avant réduction</span>
-                        <strong>{posSubtotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong>
-                      </div>
-                      <div className="pos-summary-line">
-                        <span>Réductions</span>
-                        <strong>- {posDiscountTotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong>
-                      </div>
-                      <div className="pos-total">
-                        <span>Total à payer</span>
-                        <strong>{posPaymentTotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong>
-                      </div>
-                    </div>
-                    <section className="pos-payment-panel" aria-label="Calcul du paiement">
-                      <h3>Mode de paiement</h3>
-                      <label className="field">
-                        Moyen de paiement
-                        <select value={posPaymentMethod} onChange={e => setPosPaymentMethod(e.target.value as 'cash' | 'card' | 'mixed')}>
-                          <option value="cash">Espèces</option>
-                          <option value="card">Carte bancaire</option>
-                          <option value="mixed">Mixte : espèces + carte</option>
-                        </select>
-                      </label>
-                      {posPaymentMethod !== 'card' && (
-                        <label className="field">
-                          {posPaymentMethod === 'mixed' ? 'Montant en espèces (DZD)' : 'Montant reçu (DZD)'}
-                          <input type="number" min="0" step="0.01" inputMode="decimal"
-                            value={posCashReceived}
-                            onChange={e => setPosCashReceived(e.target.value)}
-                            placeholder="0,00" />
-                        </label>
-                      )}
-                      {posPaymentMethod === 'mixed' && (
-                        <label className="field">
-                          Montant payé par carte (DZD)
-                          <input type="number" min="0" step="0.01" inputMode="decimal"
-                            value={posCardAmount}
-                            onChange={e => setPosCardAmount(e.target.value)}
-                            placeholder="0,00" />
-                        </label>
-                      )}
-                      <div className="pos-payment-result">
-                        <div><span>Total à payer</span><strong>{posPaymentTotal.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong></div>
-                        {posPaymentMethod === 'mixed' && (
-                          <div><span>Total déclaré payé</span><strong>{posPaidValue.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong></div>
-                        )}
-                        <div className={posRemainingValue > 0 ? 'pos-payment-warning' : 'pos-payment-ok'}>
-                          <span>{posRemainingValue > 0 ? 'Reste à payer' : 'Monnaie à rendre'}</span>
-                          <strong>{(posRemainingValue > 0 ? posRemainingValue : posChangeValue).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} DZD</strong>
-                        </div>
-                      </div>
-                      <p className="pos-payment-note">Calcul indicatif uniquement : le mode de paiement n’est pas encore enregistré dans la base de données.</p>
-                    </section>
-                    <button type="button" className="primary-button pos-checkout" disabled={posBusy || !posCart.length} onClick={() => void finishPOS()}>{posBusy ? 'Validation…' : 'Valider la vente'}</button>
-                    <button type="button" className="secondary-button" disabled={posBusy || !posCart.length} onClick={() => setPosCart([])}>Vider le panier</button>
-                  </div>
-                </div>
-              </section>
+                {!salesHistory.length && !salesHistoryLoading && (
+                  <p className="muted">Aucune facture ne correspond aux critères sélectionnés.</p>
+                )}
+                </section>}
+              />
 
             ) : currentView === 'webOrders' ? (
               <WebOrdersModule storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} onOpenDelivery={() => setCurrentView('livraisons')} />
@@ -7191,7 +6849,7 @@ const loadPromotions = useCallback(async () => {
                           <thead><tr><th>Promotion</th><th>Remise</th><th>Période</th><th>État</th><th>Actions</th></tr></thead>
                           <tbody>
                             {promotions.map(promotion => {
-                              const now = Date.now()
+                              const now = currentTime()
                               const start = new Date(promotion.start_at).getTime()
                               const end = new Date(promotion.end_at).getTime()
                               const status = !promotion.is_active ? 'Désactivée' : now < start ? 'À venir' : now > end ? 'Terminée' : 'Active'
