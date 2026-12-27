@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Check, ExternalLink } from 'lucide-react'
-import { supabase } from './lib/supabase'
-import { DEFAULT_STOREFRONT_THEME, STOREFRONT_THEMES, findStorefrontTheme, loadThemeFonts } from './storefrontThemes'
-import type { StorefrontThemeId } from './storefrontThemes'
-import './storefront-themes.css'
-import './storefront-theme-picker.css'
+import { supabase } from '../lib/supabase'
+import { DEFAULT_STOREFRONT_THEME, STOREFRONT_THEMES, findStorefrontTheme, loadThemeFonts } from './themes'
+import type { StorefrontThemeId } from './themes'
+import './themes.css'
+import './theme-picker.css'
 
 type TauriWindow = Window & { __TAURI_INTERNALS__?: { invoke?: (command: string, args?: Record<string, string>) => Promise<unknown> } }
 
