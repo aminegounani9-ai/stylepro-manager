@@ -1587,6 +1587,11 @@ const STOCK_LOCATIONS = {
   reserve: 'd67f391c-a873-4b56-a8db-0e709117eae6'
 } as const
 
+const AUDIENCE_LABELS: Record<string, string> = { women: 'Femme', men: 'Homme', unisex: 'Mixte', children: 'Enfant' }
+
+// v2: the old key always stored "beige" by default although the interface was green.
+const ACCENT_KEY = 'stylepro-accent-v2'
+
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
   dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
   stock: 'stock', sales: 'sales', webOrders: 'web_orders', returns: 'returns', customers: 'clients',
@@ -2340,17 +2345,17 @@ const [systemDark, setSystemDark] = useState(
   () => window.matchMedia('(prefers-color-scheme: dark)').matches
 )
 const [accent, setAccent] = useState<AccentName>(
-  () => (localStorage.getItem('stylepro-accent') as AccentName) || 'beige'
+  () => (localStorage.getItem(ACCENT_KEY) as AccentName) || 'green'
 )
 
 const dark = themeMode === 'dark' || (themeMode === 'system' && systemDark)
 
 const accentColors: Record<AccentName, { primary: string; hover: string }> = {
-  beige: { primary: '#a9875b', hover: '#896a43' },
-  green: { primary: '#397568', hover: '#285c51' },
-  blue: { primary: '#466b9d', hover: '#34547f' },
-  burgundy: { primary: '#914c60', hover: '#75394b' },
-  slate: { primary: '#626b78', hover: '#48515e' },
+  beige: { primary: '#8a6a3d', hover: '#6f5430' },
+  green: { primary: '#176b50', hover: '#10563f' },
+  blue: { primary: '#2f5f9e', hover: '#264d80' },
+  burgundy: { primary: '#8c3f55', hover: '#723245' },
+  slate: { primary: '#4f5966', hover: '#3d4550' },
 }
 
 useEffect(() => {
@@ -2358,7 +2363,7 @@ useEffect(() => {
 }, [themeMode])
 
 useEffect(() => {
-  localStorage.setItem('stylepro-accent', accent)
+  localStorage.setItem(ACCENT_KEY, accent)
 }, [accent])
 
 useEffect(() => {
@@ -4898,6 +4903,13 @@ const loadPromotions = useCallback(async () => {
           </div>
         </a>
 
+        {user && storeId && (
+          <div className="topbar-store">
+            <Store size={17} />
+            <span>{stores.find(store => store.id === storeId)?.name || 'Votre boutique'}</span>
+          </div>
+        )}
+
         <div className="header-actions">
           <label className="language-switch" aria-label="Language / اللغة">
             <span>🌐</span>
@@ -7347,7 +7359,7 @@ const loadPromotions = useCallback(async () => {
                   <label className="field appearance-field">
                     Thème de l'interface
                     <select value={themeMode} onChange={event => setThemeMode(event.target.value as ThemeMode)}>
-                      <option value="light">Clair — Beige</option>
+                      <option value="light">Clair</option>
                       <option value="dark">Sombre</option>
                       <option value="system">Système — automatique</option>
                     </select>
@@ -7355,11 +7367,11 @@ const loadPromotions = useCallback(async () => {
                   <p className="palette-label">Couleur principale</p>
                   <div className="palette-options">
                     {([
-                      ['beige', '#a9875b', 'Beige'],
-                      ['green', '#397568', 'Vert'],
-                      ['blue', '#466b9d', 'Bleu'],
-                      ['burgundy', '#914c60', 'Bordeaux'],
-                      ['slate', '#626b78', 'Gris ardoise'],
+                      ['beige', '#8a6a3d', 'Beige'],
+                      ['green', '#176b50', 'Vert'],
+                      ['blue', '#2f5f9e', 'Bleu'],
+                      ['burgundy', '#8c3f55', 'Bordeaux'],
+                      ['slate', '#4f5966', 'Gris ardoise'],
                     ] as const).map(([value, color, label]) => (
                       <button
                         type="button"
@@ -7447,22 +7459,6 @@ const loadPromotions = useCallback(async () => {
               </div>
               <div className="secure-label"><ShieldCheck size={17} /> Session authentifiée</div>
             </div>
-
-            <div className="stats-grid">
-              <div className="stat-card"><div className="stat-icon blue"><Store /></div><span>Boutiques</span><strong>{stores.length}</strong><small>Accessible(s) par votre compte</small></div>
-              <div className="stat-card"><div className="stat-icon violet"><Package /></div><span>Articles au catalogue</span><strong>{products.length}</strong><small>Dans la boutique sélectionnée</small></div>
-              <div className="stat-card"><div className="stat-icon green"><TrendingUp /></div><span>Articles actifs</span><strong>{products.filter(item => item.active).length}</strong><small>Produits disponibles au catalogue</small></div>
-            </div>
-
-            <OperationsReports
-              storeId={storeId}
-              sales={analytics.sales}
-              expenses={analytics.expenses}
-              returns={analytics.returns}
-              lowStock={analytics.lowStock}
-              currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
-              storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}
-            />
 
             <section className="dashboard-analytics-extra panel">
               <div className="panel-title">
@@ -7732,6 +7728,22 @@ const loadPromotions = useCallback(async () => {
               </p>
               {error.startsWith('Statistiques :') && <p className="error-text">{error}</p>}
             </section>
+
+            <div className="stats-grid">
+              <div className="stat-card"><div className="stat-icon blue"><Store /></div><span>Boutiques</span><strong>{stores.length}</strong><small>Accessible(s) par votre compte</small></div>
+              <div className="stat-card"><div className="stat-icon violet"><Package /></div><span>Articles au catalogue</span><strong>{products.length}</strong><small>Dans la boutique sélectionnée</small></div>
+              <div className="stat-card"><div className="stat-icon green"><TrendingUp /></div><span>Articles actifs</span><strong>{products.filter(item => item.active).length}</strong><small>Produits disponibles au catalogue</small></div>
+            </div>
+
+            <OperationsReports
+              storeId={storeId}
+              sales={analytics.sales}
+              expenses={analytics.expenses}
+              returns={analytics.returns}
+              lowStock={analytics.lowStock}
+              currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+              storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}
+            />
 
             <section className="panel">
               <div className="panel-heading">
@@ -8106,7 +8118,7 @@ const loadPromotions = useCallback(async () => {
                     <tbody>{filteredProducts.map(product => (
                       <tr key={product.id}>
                         <td><div className="product-name"><div className="product-mini-icon"><Shirt size={17} /></div><strong>{product.name}</strong></div></td>
-                        <td>{product.target_audience || 'Non défini'}</td>
+                        <td>{AUDIENCE_LABELS[product.target_audience] || product.target_audience || 'Non défini'}</td>
                         <td><span className={product.active ? 'status-pill active-pill' : 'status-pill inactive-pill'}>{product.active ? 'Actif' : 'Archivé'}</span></td>
                         <td><button type="button" className={product.online_visible ? 'secondary-button online-visible-button' : 'secondary-button'} onClick={() => void toggleOnlineVisibility(product)} disabled={!product.active || loading || savingProduct}>{product.online_visible ? 'Retirer' : 'Publier'}</button></td>
                         <td>
@@ -8140,7 +8152,7 @@ const loadPromotions = useCallback(async () => {
                           </div>
                           <div className="catalogue-card-content">
                             <h3>{product.name}</h3>
-                            <p className="catalogue-card-audience">{product.target_audience || 'Public non défini'}</p>
+                            <p className="catalogue-card-audience">{AUDIENCE_LABELS[product.target_audience] || product.target_audience || 'Public non défini'}</p>
                             <div className="catalogue-card-price">
                               {prices.length === 0 ? 'Prix non défini' : prices.length === 1 ? formatPrice(prices[0]) : `${formatPrice(Math.min(...prices))} – ${formatPrice(Math.max(...prices))}`}
                             </div>

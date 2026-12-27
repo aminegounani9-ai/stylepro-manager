@@ -38,8 +38,8 @@ export default defineConfig(({ mode }) => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          theme_color: '#a9875b',
-          background_color: '#f5f1e9',
+          theme_color: '#152d23',
+          background_color: '#f4f6f4',
           icons: [
             { src: '/stylepro-icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
           ],
