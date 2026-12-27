@@ -1,0 +1,24 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+import ErrorBoundary from './ErrorBoundary'
+import OwnerControlCenter, { OwnerTelemetry } from './OwnerControlCenter'
+import DemoMode from './DemoMode'
+import './stylepro-global-refresh.css'
+import '@fontsource-variable/alexandria/wght.css'
+import '@fontsource-variable/figtree/wght.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-500.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
+import './stylepro-ui.css'
+
+const isOwnerControl = window.location.pathname === '/owner-control' || window.location.pathname.startsWith('/owner-control/')
+const isDemo = window.location.pathname === '/demo' || window.location.pathname.startsWith('/demo/')
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ErrorBoundary>
+      {isOwnerControl ? <OwnerControlCenter /> : isDemo ? <DemoMode /> : <><App /><OwnerTelemetry /></>}
+    </ErrorBoundary>
+  </StrictMode>,
+)
