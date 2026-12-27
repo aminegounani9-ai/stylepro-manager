@@ -2,11 +2,18 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import type { ReactNode, RefObject } from 'react'
 import {
   AlertCircle, Banknote, Camera, Check, ChevronDown, CreditCard, Layers, Lock, Minus, Package,
-  Plus, Printer, Receipt, RefreshCw, ScanLine, ShoppingBag, SlidersHorizontal, Smartphone,
+  Plus, Printer, Receipt, RefreshCw, ScanBarcode, ScanLine, ShoppingBag, SlidersHorizontal, Smartphone,
   Tag, Trash2, UserRound, Wallet, X,
 } from 'lucide-react'
 import CashRegisterPanel from './CashRegisterPanel'
+import { colorSwatch } from './colorSwatch'
 import './pos-terminal.css'
+
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+const bySize = (a: string, b: string) => {
+  const [rankA, rankB] = [a, b].map(v => SIZE_ORDER.indexOf(v.toUpperCase()))
+  return rankA >= 0 && rankB >= 0 ? rankA - rankB : a.localeCompare(b, undefined, { numeric: true })
+}
 
 export type PosPaymentMethod = 'cash' | 'card' | 'mixed'
 export type PosReceipt = {
@@ -144,6 +151,15 @@ export default function PosTerminal(props: Props) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [customerOpen, setCustomerOpen] = useState(false)
   const [customerQuery, setCustomerQuery] = useState('')
+  // Le scan lancé depuis l'en-tête doit montrer la caméra, quel que soit l'onglet affiché.
+  const [cameraWasOpen, setCameraWasOpen] = useState(props.cameraOpen)
+  if (cameraWasOpen !== props.cameraOpen) {
+    setCameraWasOpen(props.cameraOpen)
+    if (props.cameraOpen) {
+      setTab('sale')
+      setCartOpen(false)
+    }
+  }
   const previousSession = useRef<string | null | undefined>(undefined)
 
   // Doit rester stable : CashRegisterPanel recharge la session quand ce callback change.
@@ -186,7 +202,9 @@ export default function PosTerminal(props: Props) {
   const colors = useMemo(() => [...new Set(variants.map(v => v.color).filter((v): v is string => Boolean(v)))].sort(), [variants])
 
   const pickerProduct = pickerId ? products.find(p => p.id === pickerId) : undefined
-  const pickerVariants = pickerId ? variants.filter(v => v.product_id === pickerId) : []
+  const pickerVariants = pickerId
+    ? variants.filter(v => v.product_id === pickerId).sort((a, b) => bySize(a.size ?? '', b.size ?? ''))
+    : []
   const quantityByVariant = new Map(lines.map(line => [line.variant_id, line.quantity]))
   const itemCount = lines.reduce((n, line) => n + line.quantity, 0)
   const activeFilters = [brandId, size, color].filter(Boolean).length
@@ -387,22 +405,50 @@ export default function PosTerminal(props: Props) {
             <div className="caisse-grid" aria-label="Liste des articles disponibles">
               {groups.slice(0, limit).map(group => {
                 const stock = group.variants.reduce((n, v) => n + Math.max(0, stocks[v.id] ?? 0), 0)
+                const minimum = group.variants.reduce((n, v) => n + Number(v.min_stock ?? 0), 0)
                 const inCart = group.variants.reduce((n, v) => n + (quantityByVariant.get(v.id) ?? 0), 0)
                 const prices = group.variants.map(v => Number(v.sale_price))
                 const low = Math.min(...prices)
-                const single = group.variants.length === 1 ? group.variants[0] : null
+                const { product, variants: options } = group
+                const label = [categories.find(c => c.id === product.category_id)?.name, brands.find(b => b.id === product.brand_id)?.name]
+                  .filter(Boolean).join(' · ')
+                const optionSizes = [...new Set(options.map(v => v.size?.trim()).filter((v): v is string => Boolean(v)))].sort(bySize)
+                const optionColors = [...new Set(options.map(v => v.color?.trim()).filter((v): v is string => Boolean(v)))]
                 return (
-                  <button type="button" key={group.product.id} className="caisse-tile" disabled={stock <= 0} onClick={() => openProduct(group)}>
-                    {inCart > 0 && <b className="caisse-tile-count">{inCart}</b>}
-                    <strong>{group.product.name}</strong>
-                    <small>{single
-                      ? [single.size, single.color].filter(Boolean).join(' · ') || single.sku
-                      : <>{group.variants.length} <span>variantes</span></>}</small>
-                    <span className="caisse-tile-foot">
-                      <span className="caisse-price">{Math.max(...prices) > low && <em>dès</em>}{amount(low)} <i>{props.currency}</i></span>
-                      <span className={stock <= 0 ? 'caisse-stock is-out' : stock <= 3 ? 'caisse-stock is-low' : 'caisse-stock'}>
+                  <button type="button" key={product.id} className={inCart > 0 ? 'caisse-tile is-in-cart' : 'caisse-tile'}
+                    disabled={stock <= 0} onClick={() => openProduct(group)}>
+                    <span className="caisse-tile-head">
+                      <span className={stock <= 0 ? 'caisse-stock is-out' : stock <= Math.max(3, minimum) ? 'caisse-stock is-low' : 'caisse-stock'}>
                         {stock <= 0 ? 'Rupture' : <>{stock} <span>en stock</span></>}
                       </span>
+                      {label && <small>{label}</small>}
+                    </span>
+                    <strong>{product.name}</strong>
+                    <span className="caisse-sku" title={options.map(v => v.sku).join('\n')}>
+                      <ScanBarcode size={14} aria-hidden="true" /><bdi>{options[0].sku}</bdi>
+                      {options.length > 1 && <b dir="ltr">+{options.length - 1}</b>}
+                    </span>
+                    {(optionSizes.length > 0 || optionColors.length > 0) && (
+                      <span className="caisse-options">
+                        {optionSizes.slice(0, 5).map(value => <span className="caisse-size" key={value}>{value}</span>)}
+                        {optionSizes.length > 5 && <span className="caisse-size" dir="ltr">+{optionSizes.length - 5}</span>}
+                        {optionColors.length > 0 && (
+                          <span className="caisse-colors">
+                            {optionColors.slice(0, 5).map(value => {
+                              const swatch = colorSwatch(value)
+                              return swatch
+                                ? <i key={value} style={{ background: swatch }} title={value} role="img" aria-label={value} />
+                                : <span key={value}>{value}</span>
+                            })}
+                            {optionColors.length === 1 && colorSwatch(optionColors[0]) && <span>{optionColors[0]}</span>}
+                            {optionColors.length > 5 && <span dir="ltr">+{optionColors.length - 5}</span>}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                    <span className="caisse-tile-foot">
+                      <span className="caisse-price">{Math.max(...prices) > low && <em>dès</em>}{amount(low)} <i>{props.currency}</i></span>
+                      <span className="caisse-add" key={inCart}>{inCart > 0 ? inCart : <Plus size={18} aria-hidden="true" />}</span>
                     </span>
                   </button>
                 )
@@ -607,6 +653,7 @@ export default function PosTerminal(props: Props) {
                     {inCart > 0 && <b className="caisse-tile-count">{inCart}</b>}
                     <strong>{variant.size || variant.color || variant.sku}</strong>
                     {variant.size && variant.color && <span>{variant.color}</span>}
+                    <span className="caisse-sku"><bdi>{variant.sku}</bdi></span>
                     <span className="caisse-price">{amount(Number(variant.sale_price))} <i>{props.currency}</i></span>
                     <span className={left <= 0 ? 'caisse-stock is-out' : left <= Number(variant.min_stock ?? 0) ? 'caisse-stock is-low' : 'caisse-stock'}>
                       {left <= 0 ? 'Rupture' : <>{left} <span>en stock</span></>}
