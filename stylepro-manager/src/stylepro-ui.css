@@ -208,6 +208,7 @@
     transform-origin: top right !important;
     animation: ws-pop .2s var(--ease) backwards !important;
   }
+  @media (min-width: 761px) { html[dir="rtl"] .app .notification-popover { right: auto !important; left: 0 !important; transform-origin: top left !important; } }
   .app .notification-popover :is(strong, p) { color: var(--text) !important; }
   .app .notification-popover :is(small, .notification-popover-head span) { color: var(--muted) !important; font-size: 13px !important; }
   .app .notification-order:hover { background: var(--soft) !important; }

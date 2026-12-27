@@ -1575,6 +1575,7 @@ const translationAppliedText = new WeakMap<Text, string>()
 const translationOriginalAttributes = new WeakMap<Element, Map<string, string>>()
 const translationAppliedAttributes = new WeakMap<Element, Map<string, string>>()
 
+const SALE_STATUS_LABELS: Record<string, string> = { completed: 'Terminée', pending: 'En attente', cancelled: 'Annulée' }
 const MOVEMENT_LABELS: Record<string, string> = {
   in: 'Entrée', out: 'Sortie', adjustment: 'Correction inventaire', opening: 'Stock initial', purchase: 'Entrée de stock',
   sale: 'Vente', return: 'Retour client', transfer_in: 'Transfert entrant', transfer_out: 'Transfert sortant',
@@ -2100,7 +2101,7 @@ export default function App() {
       }).join('')
       const content = `<div class="summary-grid">
         <div class="summary-card"><span>Facture de vente</span><strong>#${receipt.sale_number}</strong></div>
-        <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(receipt.status)}</strong></div>
+        <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(SALE_STATUS_LABELS[receipt.status] ?? receipt.status)}</strong></div>
       </div>
       <p><strong>Date :</strong> ${escapePrintHtml(new Date(receipt.created_at).toLocaleString('fr-DZ'))}</p>
       <p><strong>Client :</strong> ${escapePrintHtml(receipt.customer_name)}${receipt.customer_phone ? ' · ' + escapePrintHtml(receipt.customer_phone) : ''}</p>
@@ -6079,7 +6080,7 @@ const loadPromotions = useCallback(async () => {
                             <td>{new Date(sale.created_at).toLocaleString('fr-DZ')}</td>
                             <td>{posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage'}</td>
                             <td>{Number(sale.total).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {sale.currency || 'DZD'}</td>
-                            <td><span className={`sales-history-status status-${sale.status}`}>{sale.status === 'completed' ? 'Terminée' : sale.status === 'pending' ? 'En attente' : sale.status === 'cancelled' ? 'Annulée' : sale.status}</span></td>
+                            <td><span className={`sales-history-status status-${sale.status}`}>{SALE_STATUS_LABELS[sale.status] ?? sale.status}</span></td>
                             <td>
                               <div className="invoice-history-actions">
                                 <button type="button" className="secondary-button"
