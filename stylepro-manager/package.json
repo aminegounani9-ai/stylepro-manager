@@ -11,6 +11,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/alexandria": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource/ibm-plex-sans": "^6.0.1",
     "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
     "@supabase/supabase-js": "^2.118.0",

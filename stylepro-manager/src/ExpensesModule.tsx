@@ -1,3 +1,4 @@
+import { uiText } from './i18n/translate'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowDownLeft, Banknote, Building2, CalendarDays, Download, Plus, Printer, RefreshCw, Search, Trash2, Truck, Wallet } from 'lucide-react'
@@ -130,7 +131,7 @@ export default function ExpensesModule({ storeId, userId, currency = 'DZD', stor
   }
 
   async function removeExpense(row: ExpenseRow) {
-    if (!window.confirm('Supprimer cette dépense ? Cette action est réservée aux utilisateurs autorisés.')) return
+    if (!window.confirm(uiText('Supprimer cette dépense ? Cette action est réservée aux utilisateurs autorisés.'))) return
     const { error: deleteError } = await supabase.from('expenses').delete().eq('id', row.id).eq('store_id', storeId)
     if (deleteError) setError(deleteError.message)
     else await load()

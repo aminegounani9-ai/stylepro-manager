@@ -1,3 +1,4 @@
+import { uiText } from './i18n/translate'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -234,7 +235,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
     })))
   }
   function addCustomSize(modelIndex: number) {
-    const name = window.prompt('Nom de la taille (ex. 42, 3XL, 10 ans)')
+    const name = window.prompt(uiText('Nom de la taille (ex. 42, 3XL, 10 ans)'))
     if (!name?.trim()) return
     const clean = name.trim()
     if (models[modelIndex].sizes.some(s => s.size_name.toLowerCase() === clean.toLowerCase())) return
@@ -385,7 +386,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
     const totalCost = fabricCost + sewingCost + sizeCost
   
     const confirmed = window.confirm(
-      `Confirmer l'entrée en stock ?\n\n` +
+      uiText(`Confirmer l'entrée en stock ?\n\n` +
       `Production : #${production.production_number}\n` +
       `Modèles : ${productionModels.length}\n` +
       `Tailles : ${productionSizes.length}\n` +
@@ -393,7 +394,7 @@ export default function AtelierModule({ storeId, userId, storeName = 'StylePro M
       `Coût total : ${money(totalCost)}\n` +
       `Coût supplémentaire par pièce (tissu + confection) : ${money(extraCost)}\n` +
       `Destination : Réserve\n\n` +
-      `Cette opération créera les articles Catalogue et les mouvements de stock.`
+      `Cette opération créera les articles Catalogue et les mouvements de stock.`)
     )
   
     if (!confirmed) return

@@ -30,23 +30,9 @@ import {
   Printer,
   Download,
   Check,
-  QrCode,
   Boxes,
-  Truck,
   Activity,
   Globe2,
-  Gauge,
-  Grid2X2,
-  Scissors,
-  BadgePercent,
-  Warehouse,
-  Wallet,
-  ShoppingBasket,
-  Undo2,
-  ContactRound,
-  ChartNoAxesCombined,
-  SlidersHorizontal,
-  Menu,
   X,
   Bell,
   Sparkles,
@@ -85,6 +71,12 @@ import FinancialDashboard from './FinancialDashboard'
 import './returns-enhancements.css'
 import PosTerminal from './PosTerminal'
 import type { PosReceipt } from './PosTerminal'
+import { AccountMenu, WorkspaceBottomBar, WorkspaceRail, WorkspaceTabs } from './WorkspaceNav'
+import { NAV_AR_TRANSLATIONS, visibleSpaces } from './navigation'
+import type { ViewKey } from './navigation'
+import { useTableLabels } from './useTableLabels'
+import { useDismiss } from './useDismiss'
+import { createArabicTranslator, setArabicTranslator, uiText } from './i18n/translate'
 import { POS_AR_TRANSLATIONS } from './posTranslations'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
@@ -1571,18 +1563,18 @@ Object.assign(UI_TRANSLATIONS, {
   "Tous droits réservés.": "جميع الحقوق محفوظة.",
 })
 
-function translateArabicText(value: string): string {
-  const trimmed = value.trim()
-  if (!trimmed) return value
-  const translated = UI_TRANSLATIONS[trimmed] ?? EXTRA_AR_TRANSLATIONS[trimmed] ?? MODULE_AR_TRANSLATIONS[trimmed] ?? POS_AR_TRANSLATIONS[trimmed]
-  return translated ? value.replace(trimmed, translated) : value
-}
+const translateArabicText = createArabicTranslator(
+  UI_TRANSLATIONS, EXTRA_AR_TRANSLATIONS, MODULE_AR_TRANSLATIONS, POS_AR_TRANSLATIONS, NAV_AR_TRANSLATIONS,
+)
+setArabicTranslator(translateArabicText)
 
 // These maps must survive language changes so French source strings can be restored.
 const translationOriginalText = new WeakMap<Text, string>()
 const translationAppliedText = new WeakMap<Text, string>()
 const translationOriginalAttributes = new WeakMap<Element, Map<string, string>>()
 const translationAppliedAttributes = new WeakMap<Element, Map<string, string>>()
+
+const MOVEMENT_LABELS: Record<string, string> = { in: 'Entrée', out: 'Sortie', adjustment: 'Correction inventaire' }
 
 const STOCK_LOCATIONS = {
   boutique: '5f2ccda1-58c1-4282-997b-309698834ad7',
@@ -1592,7 +1584,7 @@ const STOCK_LOCATIONS = {
 const AUDIENCE_LABELS: Record<string, string> = { women: 'Femme', men: 'Homme', unisex: 'Mixte', children: 'Enfant' }
 
 // v2: the old key always stored "beige" by default although the interface was green.
-const ACCENT_KEY = 'stylepro-accent-v2'
+const ACCENT_KEY = 'stylepro-accent-v3'
 
 const APP_MODULE_FOR_VIEW: Record<string, string> = {
   dashboard: 'dashboard', catalogue: 'catalogue', atelier: 'atelier', livraisons: 'deliveries',
@@ -1764,29 +1756,14 @@ export default function App() {
     }
   }
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [currentView, setCurrentView] = useState<
-  | 'dashboard'
-  | 'mobileBoutique'
-  | 'catalogue'
-  | 'atelier'  
-  | 'livraisons'
-  | 'stock'
-  | 'sales'
-  | 'webOrders'
-  | 'returns'
-  | 'customers'
-  | 'statistics'
-  | 'labels'
-  | 'promotions'
-  | 'expenses'
-  | 'financial'
-  | 'purchases'
-  | 'settings'
->('dashboard')
+  const [currentView, setCurrentView] = useState<ViewKey>('dashboard')
+  const contentRef = useRef<HTMLElement>(null)
+  useTableLabels(contentRef, `${currentView}:${user?.id ?? ''}`)
   const [currentRole, setCurrentRole] = useState<string | null>(null)
   const [webOrderNotifications, setWebOrderNotifications] = useState<Array<{id:string;order_number:number;customer_name:string;subtotal:number;currency:string;created_at:string}>>([])
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const notificationsRef = useRef<HTMLDivElement>(null)
+  useDismiss(notificationsOpen, notificationsRef, () => setNotificationsOpen(false))
   const [isGlobalAdmin, setIsGlobalAdmin] = useState(false)
   const [modulePermissions, setModulePermissions] = useState<Record<string, { can_view: boolean; can_add: boolean; can_edit: boolean; can_delete: boolean }>>({})
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- The callback is an effect dependency and must stay stable.
@@ -2337,7 +2314,7 @@ const filteredStockVariants = posVariants.filter(variant => {
   const scannerAudioContextRef = useRef<AudioContext | null>(null)
   const scannerElementId = 'stylepro-pos-camera'
   type ThemeMode = 'light' | 'dark' | 'system'
-type AccentName = 'beige' | 'green' | 'blue' | 'burgundy' | 'slate'
+type AccentName = 'majorelle' | 'beige' | 'green' | 'blue' | 'burgundy' | 'slate'
 
 const [themeMode, setThemeMode] = useState<ThemeMode>(
   () => (localStorage.getItem('stylepro-theme') as ThemeMode) || 'light'
@@ -2346,12 +2323,13 @@ const [systemDark, setSystemDark] = useState(
   () => window.matchMedia('(prefers-color-scheme: dark)').matches
 )
 const [accent, setAccent] = useState<AccentName>(
-  () => (localStorage.getItem(ACCENT_KEY) as AccentName) || 'green'
+  () => (localStorage.getItem(ACCENT_KEY) as AccentName) || 'majorelle'
 )
 
 const dark = themeMode === 'dark' || (themeMode === 'system' && systemDark)
 
 const accentColors: Record<AccentName, { primary: string; hover: string }> = {
+  majorelle: { primary: '#3a3ac2', hover: '#2d2d9f' },
   beige: { primary: '#8a6a3d', hover: '#6f5430' },
   green: { primary: '#176b50', hover: '#10563f' },
   blue: { primary: '#2f5f9e', hover: '#264d80' },
@@ -4147,9 +4125,9 @@ async function archiveProduct(product: ProductRow) {
   if (!storeId || !user || !product.active) return
 
   const confirmed = window.confirm(
-    `Archiver le produit « ${product.name} » ?\n\n` +
+    uiText(`Archiver le produit « ${product.name} » ?\n\n` +
     "Le produit sera désactivé avec ses variantes. " +
-    "L'historique des ventes et du stock sera conservé."
+    "L'historique des ventes et du stock sera conservé.")
   )
 
   if (!confirmed) return
@@ -4188,8 +4166,8 @@ async function restoreProduct(product: ProductRow) {
   if (!storeId || !user || product.active) return
 
   const confirmed = window.confirm(
-    `Restaurer le produit « ${product.name} » ?\n\n` +
-    "Le produit et ses variantes seront réactivés."
+    uiText(`Restaurer le produit « ${product.name} » ?\n\n` +
+    "Le produit et ses variantes seront réactivés.")
   )
 
   if (!confirmed) return
@@ -4884,6 +4862,38 @@ const loadPromotions = useCallback(async () => {
     )
   }
 
+  const navSpaces = visibleSpaces(view => {
+    if (view === 'mobileBoutique') return true
+    if (view === 'settings') return hasModuleView('settings') || hasModuleView('users')
+    if (view === 'statistics') return hasModuleView('dashboard')
+    if (view === 'financial') return hasModuleView('expenses')
+    return hasModuleView(APP_MODULE_FOR_VIEW[view])
+  })
+  const openView = (view: ViewKey) => {
+    setCurrentView(view)
+    setError('')
+    setMessage('')
+    if (view === 'labels') void loadLabelVariants()
+  }
+  const preferences = (
+    <>
+      <label className="language-switch" aria-label="Language / اللغة">
+        <span>🌐</span>
+        <select value={language} onChange={event => setLanguage(event.target.value as AppLanguage)}>
+          <option value="fr">Français</option>
+          <option value="ar">العربية</option>
+        </select>
+      </label>
+      <label className="print-size-switch" aria-label="Format d’impression">
+        <Printer size={15} />
+        <select value={printSize} onChange={event => setPrintSize(event.target.value as 'system' | '80mm')}>
+          <option value="system">Selon l’imprimante</option>
+          <option value="80mm">Ticket 80 mm</option>
+        </select>
+      </label>
+    </>
+  )
+
   return (
     <main
     className={`app ${dark ? 'dark' : ''}`}
@@ -4894,17 +4904,6 @@ const loadPromotions = useCallback(async () => {
 >
       {user && storeId && <StyleProAssistant key={`${storeId}:${user.id}`} storeId={storeId} storeName={stores.find(store => store.id === storeId)?.name || 'Votre boutique'} userId={user.id} language={language} currentView={currentView} />}
       <header className="topbar">
-        {user && (
-          <button
-            type="button"
-            className="mobile-menu-toggle"
-            aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen(value => !value)}
-          >
-            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        )}
         <a className="brand" href="#" aria-label="StylePro Manager">
           <div className="brand-icon"><Shirt size={25} /></div>
           <div className="brand-copy">
@@ -4920,27 +4919,16 @@ const loadPromotions = useCallback(async () => {
           </div>
         )}
 
+        {user && <WorkspaceTabs spaces={navSpaces} view={currentView} onNavigate={openView} />}
+
         <div className="header-actions">
-          <label className="language-switch" aria-label="Language / اللغة">
-            <span>🌐</span>
-            <select value={language} onChange={event => setLanguage(event.target.value as AppLanguage)}>
-              <option value="fr">Français</option>
-              <option value="ar">العربية</option>
-            </select>
-          </label>
-          <label className="print-size-switch" aria-label="Format d’impression">
-            <Printer size={15} />
-            <select value={printSize} onChange={event => setPrintSize(event.target.value as 'system' | '80mm')}>
-              <option value="system">Selon l’imprimante</option>
-              <option value="80mm">Ticket 80 mm</option>
-            </select>
-          </label>
+          {!user && preferences}
           <span className={`system-status ${isOnline ? 'is-online' : 'is-offline'}`} role="status" aria-live="polite" title={isOnline ? 'Connexion Internet détectée' : 'Aucune connexion Internet détectée'}>
             <span className="status-dot" /> {isOnline ? 'En ligne' : 'Hors ligne'}
           </span>
           {user && storeId && <SyncStatus storeId={storeId} isOnline={isOnline} />}
           {user && storeId && ['admin', 'manager'].includes(currentRole || '') && (
-            <div className="notification-menu">
+            <div ref={notificationsRef} className="notification-menu">
               <button
                 type="button"
                 className="icon-button notification-trigger"
@@ -4991,9 +4979,16 @@ const loadPromotions = useCallback(async () => {
             {dark ? <Sun size={19} /> : <Moon size={19} />}
           </button>
           {user && (
-            <button className="secondary-button" onClick={signOut}>
-              <LogOut size={17} /> <span>Déconnexion</span>
-            </button>
+            <AccountMenu
+              initial={(currentRole === 'manager' ? 'M' : (user.email?.[0] ?? 'A')).toUpperCase()}
+              name={currentRole === 'manager' ? 'Compte Manager' : 'Compte connecté'}
+              email={currentRole !== 'manager' ? user.email : undefined}
+            >
+              {preferences}
+              <button type="button" className="ws-signout" onClick={signOut}>
+                <LogOut size={17} /> <span>Déconnexion</span>
+              </button>
+            </AccountMenu>
           )}
         </div>
       </header>
@@ -5128,132 +5123,24 @@ const loadPromotions = useCallback(async () => {
           </div>
         </section>
       ) : (
-        <div className={`workspace ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
-          {mobileMenuOpen && (
-            <button
-              type="button"
-              className="mobile-menu-backdrop"
-              aria-label="Fermer le menu"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-          )}
-          <aside
-            className="sidebar"
-            onClick={event => {
-              const target = event.target as HTMLElement
-              if (target.closest('button.nav-item, button.nav-bottom')) setMobileMenuOpen(false)
+        <div className="workspace">
+          <WorkspaceRail
+            spaces={navSpaces}
+            view={currentView}
+            onNavigate={openView}
+            shopUrl={landingSettingsLoaded && landingSettings.landing_enabled && landingSettings.landing_button_visible && storeId
+              ? 'https://stylepro-manager.vercel.app/shop/' + encodeURIComponent(storeId)
+              : undefined}
+            onOpenShop={event => {
+              const invoke = (window as Window & { __TAURI_INTERNALS__?: { invoke?: (command: string, args?: Record<string, string>) => Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
+              if (invoke) {
+                event.preventDefault()
+                void invoke('open_external_url', { url: event.currentTarget.href }).catch(error => console.error('Impossible d’ouvrir la Landing Page.', error))
+              }
             }}
-          >
-            
-            <p className="sidebar-caption">VOTRE ESPACE</p>
+          />
 
-            <p className="sidebar-group-label">GÉNÉRAL</p>
-            <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentView('dashboard')}>
-              <Gauge size={19} /> <span>Tableau de bord</span>
-            </button>
-            <button type="button" className={`nav-item mobile-boutique-nav ${currentView === 'mobileBoutique' ? 'active' : ''}`} onClick={() => setCurrentView('mobileBoutique')}>
-              <Store size={19} /> <span>Mobile Boutique</span>
-            </button>
-
-            <p className="sidebar-group-label">BOUTIQUE</p>
-            <button type="button" style={{ display: hasModuleView('catalogue') ? undefined : 'none' }} className={`nav-item ${currentView === 'catalogue' ? 'active' : ''}`} onClick={() => setCurrentView('catalogue')}>
-              <Grid2X2 size={19} /> <span>Catalogue articles</span>
-            </button>
-            <button
-  type="button"
-  style={{ display: hasModuleView('atelier') ? undefined : 'none' }} className={`nav-item ${currentView === 'atelier' ? 'active' : ''}`}
-  onClick={() => {
-    setCurrentView('atelier')
-    setError('')
-    setMessage('')
-  }}
->
-  <Scissors size={19} />
-  <span>Atelier / Production</span>
-</button>
-            <button type="button" style={{ display: hasModuleView('promotions') ? undefined : 'none' }} className={`nav-item ${currentView === 'promotions' ? 'active' : ''}`} onClick={() => { setCurrentView('promotions'); setError(''); setMessage('') }}>
-              <BadgePercent size={19} /> <span>Promotions</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('labels') ? undefined : 'none' }} className={`nav-item ${currentView === 'labels' ? 'active' : ''}`} onClick={() => { setCurrentView('labels'); void loadLabelVariants() }}>
-              <QrCode size={19} /> <span>Étiquettes QR / Code-barres</span>
-            </button>
-
-            <p className="sidebar-group-label">GESTION COMMERCIALE</p>
-            <button type="button" style={{ display: hasModuleView('purchases') ? undefined : 'none' }} className={`nav-item ${currentView === 'purchases' ? 'active' : ''}`} onClick={() => setCurrentView('purchases')}>
-              <ShoppingBag size={19} /> <span>Gestion des achats</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('deliveries') ? undefined : 'none' }} className={`nav-item ${currentView === 'livraisons' ? 'active' : ''}`} onClick={() => { setCurrentView('livraisons'); setError(''); setMessage('') }}>
-              <Truck size={19} /> <span>Livraisons</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('stock') ? undefined : 'none' }} className={`nav-item ${currentView === 'stock' ? 'active' : ''}`} onClick={() => setCurrentView('stock')}>
-              <Warehouse size={19} /> <span>Gestion du stock</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('sales') ? undefined : 'none' }} className={`nav-item ${currentView === 'sales' ? 'active' : ''}`} onClick={() => setCurrentView('sales')}>
-              <ShoppingBasket size={19} /> <span>Ventes / Caisse</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('web_orders') ? undefined : 'none' }} className={`nav-item ${currentView === 'webOrders' ? 'active' : ''}`} onClick={() => setCurrentView('webOrders')}>
-              <Globe2 size={19} /> <span>Commandes Web</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('returns') ? undefined : 'none' }} className={`nav-item ${currentView === 'returns' ? 'active' : ''}`} onClick={() => { setCurrentView('returns'); setError(''); setMessage('') }}>
-              <Undo2 size={19} /> <span>Retours / Remboursements</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('clients') ? undefined : 'none' }} className={`nav-item ${currentView === 'customers' ? 'active' : ''}`} onClick={() => setCurrentView('customers')}>
-              <ContactRound size={19} /> <span>Clients</span>
-            </button>
-
-            <p className="sidebar-group-label">FINANCES</p>
-            <button type="button" style={{ display: hasModuleView('expenses') ? undefined : 'none' }} className={`nav-item ${currentView === 'expenses' ? 'active' : ''}`} onClick={() => setCurrentView('expenses')}>
-              <Wallet size={19} /> <span>Dépenses & caisse</span>
-            </button>
-            <button type="button" style={{ display: hasModuleView('expenses') ? undefined : 'none' }} className={`nav-item ${currentView === 'financial' ? 'active' : ''}`} onClick={() => setCurrentView('financial')}>
-              <ChartNoAxesCombined size={19} /> <span>Situation financière</span>
-            </button>
-
-            {landingSettingsLoaded && landingSettings.landing_enabled && landingSettings.landing_button_visible && storeId && (
-              <a
-                className="nav-item"
-                href={"https://stylepro-manager.vercel.app/shop/" + encodeURIComponent(storeId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={event => {
-                  const invoke = (window as Window & { __TAURI_INTERNALS__?: { invoke?: (command: string, args?: Record<string, string>) => Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
-                  if (invoke) {
-                    event.preventDefault()
-                    const url = "https://stylepro-manager.vercel.app/shop/" + encodeURIComponent(storeId)
-                    void invoke('open_external_url', { url }).catch(error => console.error('Impossible d’ouvrir la Landing Page.', error))
-                  }
-                }}
-              >
-                <Globe2 size={19} /> <span>Landing Page</span>
-              </a>
-            )}
-
-            <p className="sidebar-group-label">ANALYSE</p>
-            <button type="button" style={{ display: hasModuleView('dashboard') ? undefined : 'none' }} className={`nav-item ${currentView === 'statistics' ? 'active' : ''}`} onClick={() => setCurrentView('statistics')}>
-              <ChartNoAxesCombined size={19} /> <span>Statistiques</span>
-            </button>
-
-            <button
-              type="button"
-              style={{ display: (hasModuleView('settings') || hasModuleView('users')) ? undefined : 'none' }} className={`nav-bottom settings-nav ${currentView === 'settings' ? 'selected' : ''}`}
-              onClick={() => setCurrentView('settings')}
-            >
-              <SlidersHorizontal size={18} />
-              <span>Paramètres</span>
-              <ChevronRight size={15} className={currentView === 'settings' ? 'rotate-chevron' : ''} />
-            </button>
-
-            <div className="sidebar-user">
-              <div className="avatar">{(currentRole === 'manager' ? 'M' : (user.email?.[0] ?? 'A')).toUpperCase()}</div>
-              <div className="sidebar-user-info">
-                <strong>{currentRole === 'manager' ? 'Compte Manager' : 'Compte connecté'}</strong>
-                {currentRole !== 'manager' && <small>{user.email}</small>}
-              </div>
-            </div>
-
-          </aside>
-
-          <section className="dashboard-content">
+          <section className="dashboard-content" key={currentView} ref={contentRef}>
             {error && currentView !== 'sales' && <div className="alert error"><AlertCircle size={18} />{error}</div>}
             {message && <div className="alert success">{message}</div>}
 
@@ -5269,7 +5156,7 @@ const loadPromotions = useCallback(async () => {
                 productsCount={products.filter(product => product.active).length}
                 stockUnits={stockSummary.totalUnits}
                 lowStockCount={analytics.lowStock.length}
-                onNavigate={view => { setCurrentView(view as typeof currentView); setError(''); setMessage('') }}
+                onNavigate={view => openView(view as ViewKey)}
               />
             ) : currentView === 'purchases' ? (
               <PurchasesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
@@ -5508,7 +5395,7 @@ const loadPromotions = useCallback(async () => {
           ).map(m => (
             <tr key={m.id}>
               <td>{new Date(m.created_at).toLocaleString('fr-DZ')}</td>
-              <td>{m.movement_type}</td>
+              <td>{MOVEMENT_LABELS[m.movement_type] ?? m.movement_type}</td>
               <td>
                 {Number(m.quantity_delta) > 0 ? '+' : ''}
                 {m.quantity_delta}
@@ -6329,7 +6216,7 @@ const loadPromotions = useCallback(async () => {
                       disabled={returnBusy || !returnLines.some(line => line.quantity > 0)}
                       onClick={() => {
                         const count = returnLines.reduce((sum, line) => sum + line.quantity, 0)
-                        if (window.confirm(`Confirmer le retour de ${count} article(s) ? Cette opération ne peut pas être annulée depuis cette page.`)) {
+                        if (window.confirm(uiText(`Confirmer le retour de ${count} article(s) ? Cette opération ne peut pas être annulée depuis cette page.`))) {
                           void submitReturn()
                         }
                       }}
@@ -7025,6 +6912,7 @@ const loadPromotions = useCallback(async () => {
                   <p className="palette-label">Couleur principale</p>
                   <div className="palette-options">
                     {([
+                      ['majorelle', '#3a3ac2', 'Majorelle'],
                       ['beige', '#8a6a3d', 'Beige'],
                       ['green', '#176b50', 'Vert'],
                       ['blue', '#2f5f9e', 'Bleu'],
@@ -7898,6 +7786,7 @@ const loadPromotions = useCallback(async () => {
         </div>
       )}
 
+      {user && <WorkspaceBottomBar spaces={navSpaces} view={currentView} onNavigate={openView} />}
       <footer className="footer">
         <span>© {new Date().getFullYear()} StylePro Manager</span>
         <span>Gestion commerciale <i>•</i> Sécurisée par Supabase</span>
