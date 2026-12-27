@@ -3,8 +3,13 @@ fn open_external_url(url: String) -> Result<(), String> {
     // Only allow public StylePro storefront URLs. Never pass arbitrary
     // user-provided commands or schemes to the operating system.
     let prefix = "https://stylepro-manager.vercel.app/shop/";
-    let store_id = url.strip_prefix(prefix)
+    let path = url.strip_prefix(prefix)
         .ok_or_else(|| "URL de boutique non autorisée".to_string())?;
+    // A theme preview may add ?theme=<lowercase letters>, nothing else.
+    let (store_id, theme) = path.split_once("?theme=").unwrap_or((path, "signature"));
+    if theme.is_empty() || !theme.chars().all(|c| c.is_ascii_lowercase()) {
+        return Err("Thème invalide".to_string());
+    }
     let valid_id = store_id.len() == 36
         && store_id.chars().enumerate().all(|(i, c)| {
             if [8, 13, 18, 23].contains(&i) { c == '-' }

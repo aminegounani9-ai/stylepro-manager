@@ -3,6 +3,7 @@ import { ImagePlus, MapPin, MessageCircle, Phone, Save, Trash2, Upload } from 'l
 import { supabase } from './lib/supabase'
 import './store-print-settings.css'
 import StoreShippingRates from './StoreShippingRates'
+import StorefrontThemePicker from './StorefrontThemePicker'
 
 type PrintProfile = {
   store_id: string
@@ -30,7 +31,7 @@ export default function StorePrintSettings({
   const [notice, setNotice] = useState('')
   const [landingPhotos, setLandingPhotos] = useState<Record<string, string>>({})
   const [photoUploading, setPhotoUploading] = useState<string | null>(null)
-  const photoSlots = [{ key: 'hero', label: 'Photo principale de la page d’accueil' }, { key: 'discovery-1', label: 'Photo collection 1' }, { key: 'discovery-2', label: 'Photo collection 2' }, { key: 'discovery-3', label: 'Photo collection 3' }, { key: 'story', label: 'Photo section éditoriale' }]
+  const photoSlots = [{ key: 'hero', label: 'Photo principale de la page d’accueil' }, { key: 'story', label: 'Photo section éditoriale' }]
 
   const load = useCallback(async () => {
     if (!storeId) { setLoading(false); return }
@@ -153,8 +154,9 @@ export default function StorePrintSettings({
               {canEdit && profile.logo_url && <button type="button" className="secondary-button" onClick={() => void removeLogo()}><Trash2 size={15} /> Retirer le logo</button>}
             </div>
           </div>
+          <StorefrontThemePicker storeId={storeId} storeName={storeName} canEdit={canEdit} />
           <div className="storefront-photo-settings">
-            <div className="storefront-photo-heading"><strong>Photos de la landing page</strong><small>Choisissez vous-même les 5 photos affichées sur votre boutique : couverture, trois cartes de collection et section éditoriale. Aucune photo automatique ne sera utilisée.</small></div>
+            <div className="storefront-photo-heading"><strong>Photos de la landing page</strong><small>Choisissez vous-même la photo de couverture et celle de la section éditoriale. Sans photo de couverture, vos derniers articles sont mis en avant.</small></div>
             <div className="storefront-photo-grid">
               {photoSlots.map(slot => <div className="storefront-photo-card" key={slot.key}>
                 <div className="storefront-photo-preview">{landingPhotos[slot.key] ? <img src={landingPhotos[slot.key]} alt={slot.label}/> : <ImagePlus size={25}/>}</div>
