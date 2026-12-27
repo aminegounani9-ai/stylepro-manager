@@ -133,8 +133,8 @@ Deno.serve(async (req) => {
         const categoryById = new Map((categories || []).map((p: Row) => [String(p.id), String(p.name)]));
         const brandById = new Map((brands || []).map((p: Row) => [String(p.id), String(p.name)]));
         const variantRows = variants || [];
-        let stockMap = new Map<string, { total: number; locations: Record<string, number> }>();
-        let locationNames: Record<string, string> = {};
+        const stockMap = new Map<string, { total: number; locations: Record<string, number> }>();
+        let locationNames: Record<string, string>;
         let truncated = false;
         if (can("stock")) {
           const [{ rows: movements, truncated: wasTruncated }, { data: locations, error: locationsError }] = await Promise.all([
