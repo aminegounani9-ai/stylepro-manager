@@ -1,51 +1,66 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ShoppingBag, Search, X, Plus, Minus, Store, ShieldCheck, Truck, MessageCircle, Phone, MapPin, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { ShoppingBag, Search, X, Plus, Minus, Store, MessageCircle, Phone, MapPin, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import StorefrontProductCard from './StorefrontProductCard'
+import { DEFAULT_STOREFRONT_THEME, findStorefrontTheme, loadThemeFonts } from './storefrontThemes'
+import type { ShopLanguage } from './storefrontThemes'
 import './storefront.css'
+import './storefront-themes.css'
 
-type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number }
-type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; images?: string[]; category: string | null; brand: string | null; variants: Variant[] }
+export type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; available: number }
+export type Product = { id: string; name: string; description: string | null; target_audience: string; image_url: string | null; images?: string[]; category: string | null; brand: string | null; variants: Variant[] }
 type StorefrontData = { store: { id: string; name: string; currency: string }; products: Product[] }
-type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null }
+type ShopIdentity = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null; landing_theme?: string | null }
 type CartLine = { variant: Variant; product: Product; quantity: number }
 type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
+type SortMode = 'recent' | 'price-asc' | 'price-desc'
 
-type ShopLanguage = 'fr' | 'ar'
 const SHOP_AR: Record<string, string> = {
-  'NOUVELLE COLLECTION · Découvrez nos articles disponibles':'تشكيلة جديدة · اكتشف منتجاتنا المتاحة',
-  'COLLECTION & STYLE':'الأناقة والتشكيلة','Catalogue':'الكتالوج','Notre boutique':'متجرنا','Panier':'السلة',
-  'STYLE • QUALITÉ • ÉLÉGANCE':'الأناقة • الجودة • التميز','Trouvez votre':'اكتشف','style unique.':'أسلوبك الفريد.',
-  'Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.':'اكتشف تشكيلتنا واختر المقاسات والألوان التي تفضلها. اختيارك القادم بانتظارك.',
-  'Explorer la collection':'اكتشف التشكيلة','Articles sélectionnés':'منتجات مختارة','Contact direct boutique':'تواصل مباشر مع المتجر',
-  'LA SÉLECTION':'مختاراتنا','Nos articles':'منتجاتنا','Des pièces disponibles, prêtes à être commandées.':'منتجات متاحة وجاهزة للطلب.',
-  'Rechercher un article…':'ابحث عن منتج…','Tout':'الكل','Disponible':'متوفر','Rupture de stock':'نفد من المخزون','Indisponible':'غير متوفر','COLLECTION':'التشكيلة',
-  'Standard':'قياسي','Couleur standard':'لون قياسي','dispo.':'متاح','Aucun article disponible pour cette recherche.':'لا توجد منتجات متاحة لهذا البحث.',
-  'VOTRE BOUTIQUE EN LIGNE':'متجرك الإلكتروني','Un choix simple.':'اختيار سهل.','Un style qui vous ressemble.':'أسلوب يعبر عنك.',
-  'Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.':'اختر منتجاتك ومقاساتك وألوانك، ثم أرسل طلبك إلى المتجر. سيؤكد فريقنا التوفر النهائي وتفاصيل التوصيل مباشرة.',
-  'MERCI POUR VOTRE VISITE':'شكراً لزيارتكم',
-  'LES COUPS DE CŒUR':'اختيارات مميزة','Découvrez nos univers':'اكتشفوا تشكيلاتنا',
-  'Mode & nouveautés':'الأزياء والجديد','Les essentiels':'القطع الأساسية','Sélection boutique':'مختارات المتجر',
-  'Une sélection pensée pour vous':'تشكيلة مختارة بعناية من أجلكم','Voir les articles':'شاهد المنتجات',
-  'LE STYLE AU QUOTIDIEN':'أناقة كل يوم','Des détails qui font la différence':'تفاصيل تصنع الفرق',
-  'Parcourez la boutique et trouvez vos pièces préférées.':'تصفحوا المتجر واكتشفوا القطع التي تناسبكم.',
-  'Commande simple':'طلب سهل','Choix des tailles':'اختيار المقاسات','Livraison organisée':'توصيل منظم','Tous droits réservés.':'جميع الحقوق محفوظة.','VOTRE SÉLECTION':'اختياراتك','Mon panier':'سلتي',
+  'Articles':'المنتجات','Comment commander':'كيف تطلب','Contact':'اتصل بنا','Panier':'السلة','Mon panier':'سلتي','Fermer':'إغلاق',
+  'Voir les articles':'شاهد المنتجات','Écrire sur WhatsApp':'راسلنا على واتساب','Nos articles':'منتجاتنا',
+  'Rechercher un article':'ابحث عن منتج','Rechercher':'بحث','Trier':'ترتيب','Nouveautés':'الأحدث','Prix croissant':'السعر: من الأقل','Prix décroissant':'السعر: من الأعلى',
+  'Tout':'الكل','Rupture de stock':'نفد من المخزون','Indisponible':'غير متوفر','Standard':'قياسي','Couleur standard':'لون قياسي',
+  'Taille':'المقاس','Couleur':'اللون','Ajouter au panier':'أضف إلى السلة','Agrandir la photo':'تكبير الصورة',
+  'Photo précédente':'الصورة السابقة','Photo suivante':'الصورة التالية','Photo':'الصورة','Photos du produit':'صور المنتج',
+  'Aucun article ne correspond à cette recherche.':'لا توجد منتجات مطابقة لهذا البحث.','Afficher tous les articles':'عرض كل المنتجات',
+  'Aucun article en ligne pour le moment.':'لا توجد منتجات معروضة حالياً.',
+  'La boutique au quotidien':'المتجر في يومياتكم','Parcourez la boutique et trouvez vos pièces préférées.':'تصفحوا المتجر واكتشفوا القطع التي تناسبكم.',
+  'Choisissez':'اختر','Sélectionnez vos articles, votre taille et votre couleur.':'حدد المنتجات والمقاس واللون.',
+  'Commandez':'اطلب','Indiquez votre nom, votre téléphone et votre adresse de livraison.':'أدخل اسمك وهاتفك وعنوان التوصيل.',
+  'Recevez':'استلم','La boutique confirme la disponibilité avec vous, puis organise la livraison.':'يؤكد المتجر التوفر معك ثم ينظم التوصيل.',
+  'Tous droits réservés.':'جميع الحقوق محفوظة.','Boutique créée avec StylePro Manager':'متجر منشأ بواسطة StylePro Manager',
   'Votre nom':'اسمك','Nom et prénom':'الاسم واللقب','Téléphone':'الهاتف','Wilaya de livraison':'ولاية التوصيل',
-  'Choisir une wilaya':'اختر الولاية','Adresse de livraison':'عنوان التوصيل','Adresse complète, commune…':'العنوان الكامل، البلدية…',
-  'Livraison vers':'التوصيل إلى','Total avec livraison':'الإجمالي مع التوصيل','Envoyer ma demande':'إرسال طلبي',
-  'Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l’équipe.':'سيتم تسجيل طلبك في المتجر. وسيتم تأكيد التوفر والتوصيل من طرف الفريق.',
+  'Choisir une wilaya':'اختر الولاية','Adresse de livraison':'عنوان التوصيل','Adresse complète, commune':'العنوان الكامل، البلدية',
+  'Livraison vers':'التوصيل إلى','Sous-total':'المجموع الفرعي','Total avec livraison':'الإجمالي مع التوصيل','Envoyer ma commande':'إرسال طلبي',
+  'La boutique confirmera la disponibilité et la livraison avec vous.':'سيؤكد المتجر معك التوفر والتوصيل.',
   'Votre panier est vide.':'سلتك فارغة.','Article ajouté au panier':'تمت إضافة المنتج إلى السلة',
-  'Renseignez votre nom, téléphone, adresse et panier.':'يرجى إدخال الاسم والهاتف والعنوان واختيار المنتجات.',
+  'Renseignez votre nom, votre téléphone, votre wilaya et votre adresse.':'يرجى إدخال الاسم والهاتف والولاية والعنوان.',
+  'La livraison en ligne n’est pas encore configurée. Contactez la boutique pour commander.':'التوصيل عبر الإنترنت غير مهيأ بعد. اتصل بالمتجر للطلب.',
   'Envoi de la commande…':'جارٍ إرسال الطلب…','Impossible d’envoyer la commande.':'تعذر إرسال الطلب.',
+  'Commande envoyée':'تم إرسال الطلب','Continuer mes achats':'مواصلة التسوق','Numéro de commande':'رقم الطلب',
+  'Diminuer la quantité':'إنقاص الكمية','Augmenter la quantité':'زيادة الكمية',
   'Lien boutique invalide.':'رابط المتجر غير صالح.','Cette boutique est introuvable ou indisponible.':'هذا المتجر غير موجود أو غير متاح.',
   'Impossible de charger la boutique.':'تعذر تحميل المتجر.','Préparation de la boutique…':'جارٍ تحضير المتجر…',
   'Boutique indisponible':'المتجر غير متاح','Aucun contenu disponible.':'لا يوجد محتوى متاح.',
-  'Ajouter':'إضافة','Ajouter au panier':'أضف إلى السلة','Taille':'المقاس','Couleur':'اللون','Galerie boutique':'معرض المتجر','Powered by StylePro Manager':'مدعوم من StylePro Manager','YOUR STYLE':'أسلوبك','YOUR STORY':'قصتك','NEW':'جديد','SEASON':'الموسم',
+}
+
+const translate = (language: ShopLanguage, value: string) => language === 'ar' ? (SHOP_AR[value] || value) : value
+const lowestPrice = (product: Product) => Math.min(...product.variants.map(variant => Number(variant.sale_price)))
+
+async function listProductImages(storeId: string, product: Product): Promise<Product> {
+  const bucket = supabase.storage.from('product-images')
+  const { data: files } = await bucket.list(`${storeId}/${product.id}`, { limit: 30, sortBy: { column: 'name', order: 'asc' } })
+  const stored = (files ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => bucket.getPublicUrl(`${storeId}/${product.id}/${file.name}`).data.publicUrl)
+  return { ...product, images: [...new Set([...(product.image_url ? [product.image_url] : []), ...stored])] }
 }
 
 export default function Storefront() {
   const storeId = window.location.pathname.split('/').filter(Boolean)[1] || ''
-  const [language, setLanguage] = useState<ShopLanguage>(() => (localStorage.getItem('stylepro-language') as ShopLanguage) === 'ar' ? 'ar' : 'fr')
-  const t = (value: string) => language === 'ar' ? (SHOP_AR[value] || value) : value
+  // ?theme=… lets the store owner look at a theme before saving it.
+  const previewTheme = findStorefrontTheme(new URLSearchParams(window.location.search).get('theme'))
+  const [language, setLanguage] = useState<ShopLanguage>(() => localStorage.getItem('stylepro-language') === 'ar' ? 'ar' : 'fr')
+  const t = (value: string) => translate(language, value)
   useEffect(() => {
     localStorage.setItem('stylepro-language', language)
     document.documentElement.lang = language
@@ -60,6 +75,7 @@ export default function Storefront() {
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Tout')
+  const [sort, setSort] = useState<SortMode>('recent')
   const [cart, setCart] = useState<CartLine[]>([])
   const [cartOpen, setCartOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
@@ -67,79 +83,79 @@ export default function Storefront() {
   const [deliveryAddress, setDeliveryAddress] = useState('')
   const [shippingRates, setShippingRates] = useState<ShippingRate[]>([])
   const [selectedWilaya, setSelectedWilaya] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [orderError, setOrderError] = useState('')
+  const [orderNumber, setOrderNumber] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
-  const [galleryIndex, setGalleryIndex] = useState<Record<string, number>>({})
   const [lightbox, setLightbox] = useState<{ productId: string; index: number } | null>(null)
 
   useEffect(() => {
-    if (!lightbox) return
+    if (!lightbox && !cartOpen) return
+    const count = data?.products.find(product => product.id === lightbox?.productId)?.images?.length || 1
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setLightbox(null)
-      if (event.key === 'ArrowLeft') setLightbox(current => current ? { ...current, index: (current.index - 1 + (data?.products.find(p => p.id === current.productId)?.images?.length || 1)) % (data?.products.find(p => p.id === current.productId)?.images?.length || 1) } : null)
-      if (event.key === 'ArrowRight') setLightbox(current => current ? { ...current, index: (current.index + 1) % (data?.products.find(p => p.id === current.productId)?.images?.length || 1) } : null)
+      if (event.key === 'Escape') { if (lightbox) setLightbox(null); else setCartOpen(false) }
+      const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+      if (delta) setLightbox(current => current ? { ...current, index: (current.index + delta + count) % count } : null)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [lightbox, data])
+  }, [lightbox, cartOpen, data])
 
   useEffect(() => {
     let alive = true
     const loadStorefront = async () => {
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storeId)) {
-        setError(t('Lien boutique invalide.'))
-        setLoading(false)
-        return
-      }
       try {
-        const { data: result, error: rpcError } = await supabase.rpc('get_public_storefront', { p_store_id: storeId })
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storeId)) throw new Error('Lien boutique invalide.')
+        const logos = supabase.storage.from('store-logos')
+        // The theme comes with the identity, so wait for both before the first paint.
+        const [{ data: result, error: rpcError }, { data: identityResult }, { data: landingFiles }, { data: rates }] = await Promise.all([
+          supabase.rpc('get_public_storefront', { p_store_id: storeId }),
+          supabase.rpc('get_public_store_identity', { p_store_id: storeId }),
+          logos.list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
+          supabase.from('store_shipping_rates').select('wilaya_code,wilaya_name,delivery_price').eq('store_id', storeId).eq('is_active', true).order('wilaya_code'),
+        ])
         if (!alive) return
         if (rpcError) throw rpcError
-        if (!result?.store) throw new Error(t('Cette boutique est introuvable ou indisponible.'))
-        const storefrontProducts = await Promise.all(((result.products ?? []) as Product[]).map(async product => {
-          const { data: files } = await supabase.storage.from('product-images').list(`${storeId}/${product.id}`, { limit: 30, sortBy: { column: 'name', order: 'asc' } })
-          const storedImages = (files ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => supabase.storage.from('product-images').getPublicUrl(`${storeId}/${product.id}/${file.name}`).data.publicUrl)
-          const images = [...new Set([...(product.image_url ? [product.image_url] : []), ...storedImages])]
-          return { ...product, images }
-        }))
-        setData({ ...(result as StorefrontData), products: storefrontProducts })
-        const [{ data: identityResult }, { data: landingFiles }] = await Promise.all([
-          supabase.rpc('get_public_store_identity', { p_store_id: storeId }),
-          supabase.storage.from('store-logos').list(`${storeId}/landing`, { limit: 8, sortBy: { column: 'name', order: 'asc' } }),
-        ])
+        if (!result?.store) throw new Error('Cette boutique est introuvable ou indisponible.')
+        const products = ((result.products ?? []) as Product[]).map(product => ({ ...product, images: product.image_url ? [product.image_url] : [] }))
+        setData({ ...(result as StorefrontData), products })
         if (identityResult && typeof identityResult === 'object') setIdentity(identityResult as ShopIdentity)
-        setLandingPhotos(Object.fromEntries((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => [file.name.replace(/\\.[^.]+$/, ''), `${supabase.storage.from('store-logos').getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl}?v=${encodeURIComponent(file.updated_at || file.created_at || '')}`])))
-        const { data: rates, error: ratesError } = await supabase
-          .from('store_shipping_rates')
-          .select('wilaya_code,wilaya_name,delivery_price')
-          .eq('store_id', storeId)
-          .eq('is_active', true)
-          .order('wilaya_code')
-        if (ratesError) throw ratesError
+        setLandingPhotos(Object.fromEntries((landingFiles ?? []).filter(file => file.name && !file.name.startsWith('.')).map(file => [file.name.replace(/\.[^.]+$/, ''), `${logos.getPublicUrl(`${storeId}/landing/${file.name}`).data.publicUrl}?v=${encodeURIComponent(file.updated_at || file.created_at || '')}`])))
         setShippingRates((rates ?? []) as ShippingRate[])
+        setLoading(false)
+        // Extra gallery photos arrive after the page is already usable.
+        const withGalleries = await Promise.all(products.map(product => listProductImages(storeId, product)))
+        if (alive) setData({ ...(result as StorefrontData), products: withGalleries })
       } catch (reason: unknown) {
-        if (alive) setError(reason instanceof Error ? t(reason.message) : t('Impossible de charger la boutique.'))
-      } finally {
-        if (alive) setLoading(false)
+        if (!alive) return
+        setError(reason instanceof Error ? reason.message : 'Impossible de charger la boutique.')
+        setLoading(false)
       }
     }
     void loadStorefront()
     return () => { alive = false }
   }, [storeId])
 
-  const categories = useMemo(() => ['Tout', ...Array.from(new Set((data?.products ?? []).map(p => p.category).filter((v): v is string => Boolean(v))))], [data])
-  const products = useMemo(() => (data?.products ?? []).filter(p =>
-    (category === 'Tout' || p.category === category) &&
-    (p.name.toLowerCase().includes(search.toLowerCase()) || (p.brand ?? '').toLowerCase().includes(search.toLowerCase()))
-  ), [data, category, search])
+  const theme = previewTheme ?? findStorefrontTheme(identity?.landing_theme) ?? DEFAULT_STOREFRONT_THEME
+  useEffect(() => { if (!loading) loadThemeFonts([theme]) }, [loading, theme])
+  const storeName = data?.store.name
+  useEffect(() => { if (storeName) document.title = storeName }, [storeName])
+
+  const categories = useMemo(() => ['Tout', ...new Set((data?.products ?? []).map(p => p.category).filter((v): v is string => Boolean(v)))], [data])
+  const products = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    const found = (data?.products ?? []).filter(p =>
+      (category === 'Tout' || p.category === category) &&
+      (p.name.toLowerCase().includes(query) || (p.brand ?? '').toLowerCase().includes(query)))
+    if (sort === 'recent') return found
+    return [...found].sort((a, b) => (lowestPrice(a) - lowestPrice(b)) * (sort === 'price-asc' ? 1 : -1))
+  }, [data, category, search, sort])
   const total = cart.reduce((sum, line) => sum + Number(line.variant.sale_price) * line.quantity, 0)
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0)
   const selectedRate = shippingRates.find(rate => rate.wilaya_code === selectedWilaya)
   const shippingPrice = Number(selectedRate?.delivery_price ?? 0)
-  const orderTotal = total + shippingPrice
   const whatsappNumber = (identity?.whatsapp || identity?.phone || '').replace(/\D/g, '')
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : ''
-  const heroPhoto = landingPhotos.hero
-  const storyPhoto = landingPhotos.story
 
   function add(product: Product, variant: Variant) {
     if (variant.available <= 0) return
@@ -148,6 +164,7 @@ export default function Storefront() {
       if (existing) return current.map(line => line.variant.id === variant.id ? { ...line, quantity: Math.min(variant.available, line.quantity + 1) } : line)
       return [...current, { product, variant, quantity: 1 }]
     })
+    setOrderNumber(null)
     setCartPulse(true)
     window.setTimeout(() => setCartPulse(false), 850)
     setNotice(t('Article ajouté au panier'))
@@ -156,109 +173,172 @@ export default function Storefront() {
   function changeQty(id: string, delta: number) {
     setCart(current => current.map(line => line.variant.id === id ? { ...line, quantity: Math.max(0, Math.min(line.variant.available, line.quantity + delta)) } : line).filter(line => line.quantity > 0))
   }
-  async function shareOrder() {
-    if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim() || !selectedRate || cart.length === 0) {
-      setNotice(t('Renseignez votre nom, téléphone, adresse et panier.'))
-      return
-    }
-    setNotice(t('Envoi de la commande…'))
-    const { data: result, error: submitError } = await supabase.rpc('submit_web_order', {
-      p_store_id: storeId,
-      p_customer_name: customerName.trim(),
-      p_customer_phone: customerPhone.trim(),
-      p_customer_note: `Livraison: ${selectedRate.wilaya_code} - ${selectedRate.wilaya_name} | Tarif: ${shippingPrice} ${data?.store.currency || 'DZD'}`,
-      p_delivery_address: deliveryAddress.trim(),
-      p_items: cart.map(line => ({ variant_id: line.variant.id, quantity: line.quantity })),
-    })
-    if (submitError) {
-      setNotice(submitError.message || t('Impossible d’envoyer la commande.'))
-      return
-    }
-    setCart([])
+  function closeCart() {
     setCartOpen(false)
-    setCustomerName('')
-    setCustomerPhone('')
-    setDeliveryAddress('')
-    setSelectedWilaya('')
-    setNotice(language === 'ar' ? `تم إرسال الطلب رقم #${result.order_number} بنجاح!` : `Commande #${result.order_number} envoyée avec succès !`)
+    setOrderNumber(null)
+    setOrderError('')
+  }
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim() || !selectedRate || cart.length === 0) {
+      setOrderError(t('Renseignez votre nom, votre téléphone, votre wilaya et votre adresse.'))
+      return
+    }
+    setSubmitting(true)
+    setOrderError('')
+    try {
+      const { data: result, error: submitError } = await supabase.rpc('submit_web_order', {
+        p_store_id: storeId,
+        p_customer_name: customerName.trim(),
+        p_customer_phone: customerPhone.trim(),
+        p_customer_note: `Livraison: ${selectedRate.wilaya_code} - ${selectedRate.wilaya_name} | Tarif: ${shippingPrice} ${data?.store.currency || 'DZD'}`,
+        p_delivery_address: deliveryAddress.trim(),
+        p_items: cart.map(line => ({ variant_id: line.variant.id, quantity: line.quantity })),
+      })
+      if (submitError) throw submitError
+      setCart([])
+      setCustomerName('')
+      setCustomerPhone('')
+      setDeliveryAddress('')
+      setSelectedWilaya('')
+      setOrderNumber(String(result.order_number))
+    } catch (reason: unknown) {
+      const message = (reason as { message?: string } | null)?.message
+      setOrderError(message || t('Impossible d’envoyer la commande.'))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
-  if (loading) return <main className="shop-state"><div className="shop-spinner" /><p>{t('Préparation de la boutique…')}</p></main>
-  if (error || !data) return <main className="shop-state"><Store size={34}/><h1>{t('Boutique indisponible')}</h1><p>{error || t('Aucun contenu disponible.')}</p></main>
+  if (loading) return <div className="storefront sf-state" data-shop-theme={previewTheme?.id}><div className="sf-spinner" /><p>{t('Préparation de la boutique…')}</p></div>
+  if (error || !data) return <div className="storefront sf-state"><Store size={34} /><h1>{t('Boutique indisponible')}</h1><p>{t(error || 'Aucun contenu disponible.')}</p></div>
 
-  return <div className="storefront">
-    <div className="shop-announcement">{t('NOUVELLE COLLECTION · Découvrez nos articles disponibles')}</div>
-    <header className="shop-header">
-      <a className="shop-brand" href="#">{identity?.logo_url ? <img className="shop-brand-logo" src={identity.logo_url} alt={`Logo ${data.store.name}`} /> : <span className="shop-brand-mark"><Store size={20}/></span>}<span>{data.store.name}<small>{t('COLLECTION & STYLE')}</small></span></a>
-      <nav><a href="#catalogue">{t('Catalogue')}</a><a href="#about">{t('Notre boutique')}</a></nav>
-      <div className="shop-header-actions">{whatsappHref && <a className="shop-whatsapp-link" href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={17}/><span>WhatsApp</span></a>}<button className="shop-language-toggle" onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')} aria-label={language === 'fr' ? 'Changer la langue' : 'تغيير اللغة'}>{language === 'fr' ? 'عربي' : 'FR'}</button><button className="shop-cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/> {t('Panier')} <b>{itemCount}</b></button></div>
+  const { store } = data
+  const money = (value: number) => `${value.toLocaleString('fr-DZ')} ${store.currency}`
+  const copy = theme.copy[language]
+  const productPhotos = data.products.map(product => product.image_url || product.images?.[0]).filter((src): src is string => Boolean(src))
+  const heroPhotos = [...new Set([...(landingPhotos.hero ? [landingPhotos.hero] : []), ...productPhotos])].slice(0, 3)
+  const brand = <a className="sf-brand" href="#top">
+    {identity?.logo_url ? <img src={identity.logo_url} alt="" /> : <span className="sf-brand-mark"><Store size={19} /></span>}
+    <span>{store.name}</span>
+  </a>
+  const lightboxProduct = lightbox ? data.products.find(product => product.id === lightbox.productId) : undefined
+  const lightboxImages = lightboxProduct?.images ?? []
+
+  return <div className="storefront" id="top" data-shop-theme={theme.id}>
+    {previewTheme
+      ? <p className="sf-announcement">{language === 'ar' ? `معاينة قالب ${theme.name}. لا يراه زبائنك.` : `Aperçu du thème ${theme.name}. Vos clients ne le voient pas.`}</p>
+      : shippingRates.length > 0 && <p className="sf-announcement">{language === 'ar' ? `التوصيل متوفر إلى ${shippingRates.length} ولاية` : `Livraison disponible vers ${shippingRates.length} wilaya${shippingRates.length > 1 ? 's' : ''}`}</p>}
+    <header className="sf-header">
+      {brand}
+      <nav><a href="#catalogue">{t('Articles')}</a><a href="#commander">{t('Comment commander')}</a><a href="#contact">{t('Contact')}</a></nav>
+      <div className="sf-header-actions">
+        <button type="button" className="sf-header-button" lang={language === 'fr' ? 'ar' : 'fr'} onClick={() => setLanguage(language === 'fr' ? 'ar' : 'fr')}>{language === 'fr' ? 'عربي' : 'Français'}</button>
+        <button type="button" className={`sf-header-button sf-cart-button${cartPulse ? ' is-pulsing' : ''}`} onClick={() => setCartOpen(true)}><ShoppingBag size={18} /><span>{t('Panier')}</span><b>{itemCount}</b></button>
+      </div>
     </header>
-    <section className={`shop-hero${heroPhoto ? ' has-photo' : ''}`} style={heroPhoto ? { backgroundImage: `linear-gradient(90deg, rgba(27,39,31,.88), rgba(27,39,31,.46)), url("${heroPhoto}")` } : undefined}>
-      <div className="shop-hero-copy"><span className="shop-eyebrow">{t('STYLE • QUALITÉ • ÉLÉGANCE')}</span><h1>{t('Trouvez votre')}<br/><em>{t('style unique.')}</em></h1><p>{t('Explorez notre sélection et choisissez vos tailles et couleurs préférées. Votre prochain coup de cœur vous attend.')}</p><a href="#catalogue" className="shop-primary">{t('Explorer la collection')} <ArrowRight size={17}/></a><div className="shop-trust"><span><ShieldCheck size={16}/> {t('Articles sélectionnés')}</span><span><Truck size={16}/> {t('Contact direct boutique')}</span></div></div>
-      {!heroPhoto && <div className="shop-hero-art"><div className="shop-art-orbit"/><div className="shop-art-card"><ShoppingBag size={62}/><span>{t('YOUR STYLE')}<br/>{t('YOUR STORY')}</span></div><span className="shop-art-note">{t('NEW')}<br/>{t('SEASON')}</span></div>}
-    </section>
-    <main id="catalogue" className="shop-catalogue">
-      <div className="shop-section-heading"><div><span className="shop-eyebrow">{t('LA SÉLECTION')}</span><h2>{t('Nos articles')}</h2><p>{t('Des pièces disponibles, prêtes à être commandées.')}</p></div><label className="shop-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Rechercher un article…')}/></label></div>
-      <div className="shop-categories">{categories.map(item => <button key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>
-      {products.length ? <div className="shop-grid">{products.map(product => {
-        const hasStock = product.variants.some(variant => variant.available > 0)
-        return <article className={"shop-product" + (hasStock ? "" : " is-out-of-stock")} key={product.id}>
-          <div className="shop-product-image">
-            {(product.images?.length || product.image_url) ? <>
-              <img src={(product.images?.[galleryIndex[product.id] ?? 0] || product.image_url || '')} alt={product.name} loading="lazy" onClick={() => setLightbox({ productId: product.id, index: galleryIndex[product.id] ?? 0 })} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setLightbox({ productId: product.id, index: galleryIndex[product.id] ?? 0 }) }} aria-label={language === 'ar' ? 'تكبير الصورة' : 'Agrandir la photo'}/>
-              <button className="shop-image-zoom" type="button" onClick={() => setLightbox({ productId: product.id, index: galleryIndex[product.id] ?? 0 })} aria-label={language === 'ar' ? 'عرض الصورة كاملة' : 'Voir la photo en grand'}><Maximize2 size={16}/><span>{language === 'ar' ? 'تكبير' : 'Agrandir'}</span></button>
-              {(product.images?.length || 0) > 1 && <div className="shop-gallery-controls">
-                <button type="button" aria-label="Photo précédente" onClick={() => setGalleryIndex(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) - 1 + (product.images?.length || 1)) % (product.images?.length || 1) }))}><ArrowRight className="gallery-prev" size={15}/></button>
-                <span>{(galleryIndex[product.id] ?? 0) + 1} / {product.images?.length}</span>
-                <button type="button" aria-label="Photo suivante" onClick={() => setGalleryIndex(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) + 1) % (product.images?.length || 1) }))}><ArrowRight size={15}/></button>
-              </div>}
-            </> : <div className="shop-no-image"><ShoppingBag size={34}/><span>{product.name}</span></div>}
-            <span className={"shop-stock-pill" + (hasStock ? "" : " is-out-of-stock")}>{t(hasStock ? 'Disponible' : 'Rupture de stock')}</span>
-          </div><div className="shop-product-info"><div className="shop-product-overline">{product.brand || product.category || t('COLLECTION')}</div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}
-            <div className="shop-variant-list">{product.variants.map(variant => {
-              const available = variant.available > 0
-              return <div className={"shop-variant" + (available ? "" : " is-unavailable")} key={variant.id}>
-                <div className="shop-variant-details">
-                  <span className="shop-variant-attributes"><b>{t('Taille')}: {variant.size || t('Standard')}</b><b>{t('Couleur')}: {variant.color || t('Couleur standard')}</b></span>
-                  <small className={available ? "variant-available" : "variant-unavailable"}><i/>{t(available ? 'Disponible' : 'Indisponible')}</small>
-                </div>
-                <strong>{Number(variant.sale_price).toLocaleString('fr-DZ')} {data.store.currency}</strong>
-                <button className="shop-add-to-cart" type="button" disabled={!available} onClick={() => add(product, variant)}><Plus size={15}/><span>{t('Ajouter au panier')}</span></button>
-              </div>
-            })}</div>
-          </div></article>
-      })}</div> : <div className="shop-empty">{t('Aucun article disponible pour cette recherche.')}</div>}
-    </main>
-    <section className="shop-story-strip">
-      {storyPhoto && <div className="shop-story-image"><img src={storyPhoto} alt={t('LE STYLE AU QUOTIDIEN')} loading="lazy"/></div>}
-      <div className="shop-story-copy"><span className="shop-eyebrow">{t('LE STYLE AU QUOTIDIEN')}</span><h2>{t('Une sélection pensée pour vous')}</h2><p>{t('Parcourez la boutique et trouvez vos pièces préférées.')}</p><a href="#catalogue">{t('Voir les articles')} <ArrowRight size={16}/></a></div>
-    </section>
-    <section className="shop-service-points">
-      <div><ShieldCheck/><strong>{t('Commande simple')}</strong></div><div><ShoppingBag/><strong>{t('Choix des tailles')}</strong></div><div><Truck/><strong>{t('Livraison organisée')}</strong></div>
-    </section>
-    <section id="about" className="shop-about"><div><span className="shop-eyebrow">{t('VOTRE BOUTIQUE EN LIGNE')}</span><h2>{t('Un choix simple.')}<br/><em>{t('Un style qui vous ressemble.')}</em></h2></div><p>{t('Choisissez vos articles, tailles et couleurs, puis envoyez votre demande à la boutique. La disponibilité finale et les modalités de livraison seront confirmées directement par notre équipe.')}</p></section>
-    <footer className="shop-footer"><a className="shop-brand" href="#">{identity?.logo_url ? <img className="shop-brand-logo" src={identity.logo_url} alt={`Logo ${data.store.name}`} /> : <span className="shop-brand-mark"><Store size={18}/></span>}<span>{data.store.name}<small>{t('MERCI POUR VOTRE VISITE')}</small></span></a><div className="shop-footer-contact">{identity?.phone && <a href={`tel:${identity.phone}`}><Phone size={14}/>{identity.phone}</a>}{identity?.address && <span><MapPin size={14}/>{identity.address}</span>}{whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={14}/>WhatsApp</a>}</div><span>© {new Date().getFullYear()} {data.store.name}. {t('Tous droits réservés.')}</span><span>{t('Powered by StylePro Manager')}</span></footer>
-    <button className={`shop-floating-cart${cartPulse ? ' is-pulsing' : ''}`} onClick={() => setCartOpen(true)} aria-label={t('Panier')}><ShoppingBag size={20}/><span>{t('Panier')}</span><b>{itemCount}</b></button>
-    {lightbox && (() => {
-      const currentProduct = data.products.find(product => product.id === lightbox.productId)
-      const images = currentProduct?.images?.length ? currentProduct.images : currentProduct?.image_url ? [currentProduct.image_url] : []
-      if (!currentProduct || !images.length) return null
-      const index = Math.min(lightbox.index, images.length - 1)
-      const move = (delta: number) => setLightbox(current => current ? { ...current, index: (index + delta + images.length) % images.length } : null)
-      return <div className="shop-lightbox" role="dialog" aria-modal="true" aria-label={language === 'ar' ? 'معرض صور المنتج' : 'Galerie photo du produit'} onClick={() => setLightbox(null)}>
-        <div className="shop-lightbox-panel" onClick={event => event.stopPropagation()}>
-          <div className="shop-lightbox-header"><div><strong>{currentProduct.name}</strong><span>{index + 1} / {images.length}</span></div><button type="button" onClick={() => setLightbox(null)} aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}><X size={22}/></button></div>
-          <div className="shop-lightbox-stage">
-            {images.length > 1 && <button className="shop-lightbox-nav shop-lightbox-prev" type="button" onClick={() => move(-1)} aria-label={language === 'ar' ? 'الصورة السابقة' : 'Photo précédente'}><ChevronLeft size={28}/></button>}
-            <img src={images[index]} alt={`${currentProduct.name} — ${index + 1}`} />
-            {images.length > 1 && <button className="shop-lightbox-nav shop-lightbox-next" type="button" onClick={() => move(1)} aria-label={language === 'ar' ? 'الصورة التالية' : 'Photo suivante'}><ChevronRight size={28}/></button>}
-          </div>
-          {images.length > 1 && <div className="shop-lightbox-thumbs">{images.map((src, imageIndex) => <button type="button" key={`${src}-${imageIndex}`} className={imageIndex === index ? 'active' : ''} onClick={() => setLightbox(current => current ? { ...current, index: imageIndex } : null)} aria-label={`${language === 'ar' ? 'الصورة' : 'Photo'} ${imageIndex + 1}`}><img src={src} alt=""/></button>)}</div>}
-          <p>{language === 'ar' ? 'اسحب أو استعمل الأسهم لمشاهدة باقي الصور' : 'Utilisez les flèches pour voir les autres photos'}</p>
+
+    <section className={`sf-hero sf-hero-${theme.hero} has-${heroPhotos.length}-photos`}>
+      <div className="sf-hero-copy">
+        <h1>{copy.title ?? store.name}</h1>
+        <p>{copy.text}</p>
+        <div className="sf-hero-actions">
+          <a href="#catalogue" className="sf-button">{t('Voir les articles')}</a>
+          {whatsappHref && <a className="sf-button is-quiet" href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={18} />{t('Écrire sur WhatsApp')}</a>}
         </div>
       </div>
+      {theme.hero !== 'compact' && heroPhotos.length > 0 && <div className="sf-hero-photos">{heroPhotos.map(src => <img key={src} src={src} alt="" />)}</div>}
+    </section>
+
+    <section id="catalogue" className="sf-section sf-catalogue">
+      <div className="sf-catalogue-head">
+        <h2>{t('Nos articles')}</h2>
+        <div className="sf-tools">
+          <label className="sf-search"><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('Rechercher')} aria-label={t('Rechercher un article')} /></label>
+          <select value={sort} onChange={event => setSort(event.target.value as SortMode)} aria-label={t('Trier')}>
+            <option value="recent">{t('Nouveautés')}</option><option value="price-asc">{t('Prix croissant')}</option><option value="price-desc">{t('Prix décroissant')}</option>
+          </select>
+        </div>
+      </div>
+      {categories.length > 2 && <div className="sf-categories">{categories.map(item => <button type="button" key={item} aria-pressed={category === item} onClick={() => setCategory(item)}>{item === 'Tout' ? t('Tout') : item}</button>)}</div>}
+      {products.length
+        ? <div className="sf-grid">{products.map(product => <StorefrontProductCard key={product.id} product={product} currency={store.currency} t={t} onAdd={add} onZoom={(productId, index) => setLightbox({ productId, index })} />)}</div>
+        : <div className="sf-empty">{data.products.length
+          ? <><p>{t('Aucun article ne correspond à cette recherche.')}</p><button type="button" className="sf-button is-quiet" onClick={() => { setSearch(''); setCategory('Tout') }}>{t('Afficher tous les articles')}</button></>
+          : <p>{t('Aucun article en ligne pour le moment.')}</p>}</div>}
+    </section>
+
+    {landingPhotos.story && <section className="sf-section sf-story">
+      <img src={landingPhotos.story} alt="" loading="lazy" />
+      <div><h2>{t('La boutique au quotidien')}</h2><p>{t('Parcourez la boutique et trouvez vos pièces préférées.')}</p><a className="sf-button" href="#catalogue">{t('Voir les articles')}</a></div>
+    </section>}
+
+    <section id="commander" className="sf-steps"><div className="sf-section">
+      <h2>{t('Comment commander')}</h2>
+      <ol>
+        <li><h3>{t('Choisissez')}</h3><p>{t('Sélectionnez vos articles, votre taille et votre couleur.')}</p></li>
+        <li><h3>{t('Commandez')}</h3><p>{t('Indiquez votre nom, votre téléphone et votre adresse de livraison.')}</p></li>
+        <li><h3>{t('Recevez')}</h3><p>{t('La boutique confirme la disponibilité avec vous, puis organise la livraison.')}</p></li>
+      </ol>
+    </div></section>
+
+    <footer id="contact" className="sf-footer">
+      {brand}
+      <address>
+        {identity?.phone && <a href={`tel:${identity.phone}`}><Phone size={16} /><bdi>{identity.phone}</bdi></a>}
+        {whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp</a>}
+        {identity?.address && <span><MapPin size={16} />{identity.address}</span>}
+      </address>
+      <small>© {new Date().getFullYear()} {store.name}. {t('Tous droits réservés.')}<br />{t('Boutique créée avec StylePro Manager')}</small>
+    </footer>
+
+    {itemCount > 0 && !cartOpen && <button type="button" className="sf-floating-cart" onClick={() => setCartOpen(true)}><ShoppingBag size={19} /><span>{t('Panier')} ({itemCount})</span><strong>{money(total)}</strong></button>}
+
+    {lightbox && lightboxProduct && lightboxImages.length > 0 && (() => {
+      const index = Math.min(lightbox.index, lightboxImages.length - 1)
+      const show = (next: number) => setLightbox({ productId: lightboxProduct.id, index: (next + lightboxImages.length) % lightboxImages.length })
+      return <div className="sf-lightbox" role="dialog" aria-modal="true" aria-label={t('Photos du produit')} onClick={() => setLightbox(null)}>
+        <div className="sf-lightbox-head"><strong>{lightboxProduct.name}</strong><button type="button" autoFocus onClick={() => setLightbox(null)} aria-label={t('Fermer')}><X size={22} /></button></div>
+        <div className="sf-lightbox-stage" onClick={event => event.stopPropagation()}>
+          {lightboxImages.length > 1 && <button type="button" onClick={() => show(index - 1)} aria-label={t('Photo précédente')}><ChevronLeft size={26} /></button>}
+          <img src={lightboxImages[index]} alt={`${lightboxProduct.name}, ${index + 1}`} />
+          {lightboxImages.length > 1 && <button type="button" onClick={() => show(index + 1)} aria-label={t('Photo suivante')}><ChevronRight size={26} /></button>}
+        </div>
+        {lightboxImages.length > 1 && <div className="sf-lightbox-thumbs" onClick={event => event.stopPropagation()}>{lightboxImages.map((src, imageIndex) => <button type="button" key={src} aria-pressed={imageIndex === index} onClick={() => show(imageIndex)} aria-label={`${t('Photo')} ${imageIndex + 1}`}><img src={src} alt="" /></button>)}</div>}
+      </div>
     })()}
-    {notice && <div className="shop-toast">{notice}</div>}
-    {cartOpen && <div className="shop-drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="shop-drawer" onClick={e => e.stopPropagation()}><div className="shop-drawer-head"><div><span className="shop-eyebrow">{t('VOTRE SÉLECTION')}</span><h2>{t('Mon panier')} ({itemCount})</h2></div><button onClick={() => setCartOpen(false)}><X/></button></div>{cart.length ? <><div className="shop-cart-lines">{cart.map(line => <div className="shop-cart-line" key={line.variant.id}><div><b>{line.product.name}</b><span>{line.variant.size || t('Standard')} · {line.variant.color || '—'}</span><strong>{(Number(line.variant.sale_price) * line.quantity).toLocaleString('fr-DZ')} {data.store.currency}</strong></div><div className="shop-qty"><button onClick={() => changeQty(line.variant.id, -1)}><Minus size={14}/></button><b>{line.quantity}</b><button onClick={() => changeQty(line.variant.id, 1)}><Plus size={14}/></button></div></div>)}</div><div className="shop-checkout"><label>{t('Votre nom')}<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder={t('Nom et prénom')}/></label><label>{t('Téléphone')}<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="05 / 06 / 07…" inputMode="tel" autoComplete="tel"/></label><label>{t('Wilaya de livraison')}<select value={selectedWilaya} onChange={e => setSelectedWilaya(e.target.value)} required><option value="">{t('Choisir une wilaya')}</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>{selectedRate && <div className="shop-shipping-price"><span><Truck size={15}/> {t('Livraison vers')} {selectedRate.wilaya_name}</span><strong>{shippingPrice.toLocaleString('fr-DZ')} {data.store.currency}</strong></div>}<label>{t('Adresse de livraison')}<input value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} placeholder={t('Adresse complète, commune…')} autoComplete="street-address" maxLength={500}/></label><div className="shop-total"><span>{t('Total avec livraison')}</span><strong>{orderTotal.toLocaleString('fr-DZ')} {data.store.currency}</strong></div><button className="shop-primary shop-submit" onClick={() => void shareOrder()} >{t('Envoyer ma demande')} <ArrowRight size={17}/></button><small>{t('Votre demande sera enregistrée dans la boutique. La disponibilité et la livraison seront confirmées par l’équipe.')}</small></div></> : <div className="shop-empty">{t('Votre panier est vide.')}</div>}</aside></div>}
+
+    <div className="sf-toast" role="status">{notice && !cartOpen && <span>{notice}</span>}</div>
+
+    {cartOpen && <div className="sf-drawer-backdrop" onClick={closeCart}><aside className="sf-drawer" role="dialog" aria-modal="true" aria-label={t('Mon panier')} onClick={event => event.stopPropagation()}>
+      <div className="sf-drawer-head"><h2>{t('Mon panier')}{itemCount > 0 && ` (${itemCount})`}</h2><button type="button" autoFocus onClick={closeCart} aria-label={t('Fermer')}><X size={22} /></button></div>
+      {orderNumber
+        ? <div className="sf-order-sent" role="status"><CheckCircle2 size={44} /><h3>{t('Commande envoyée')}</h3><p>{t('Numéro de commande')} : <b>{orderNumber}</b></p><p>{t('La boutique confirmera la disponibilité et la livraison avec vous.')}</p><button type="button" className="sf-button" onClick={closeCart}>{t('Continuer mes achats')}</button></div>
+        : !cart.length
+          ? <div className="sf-empty"><p>{t('Votre panier est vide.')}</p><button type="button" className="sf-button" onClick={closeCart}>{t('Voir les articles')}</button></div>
+          : <>
+            <ul className="sf-cart-lines">{cart.map(line => <li key={line.variant.id}>
+              {line.product.images?.[0] ? <img src={line.product.images[0]} alt="" /> : <span className="sf-cart-noimage"><ShoppingBag size={20} /></span>}
+              <div><b>{line.product.name}</b><span>{[line.variant.size, line.variant.color].filter(Boolean).join(', ') || t('Standard')}</span><strong>{money(Number(line.variant.sale_price) * line.quantity)}</strong></div>
+              <div className="sf-qty"><button type="button" onClick={() => changeQty(line.variant.id, -1)} aria-label={t('Diminuer la quantité')}><Minus size={15} /></button><b>{line.quantity}</b><button type="button" disabled={line.quantity >= line.variant.available} onClick={() => changeQty(line.variant.id, 1)} aria-label={t('Augmenter la quantité')}><Plus size={15} /></button></div>
+            </li>)}</ul>
+            <form className="sf-checkout" onSubmit={event => void submitOrder(event)} noValidate>
+              <label>{t('Votre nom')}<input value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder={t('Nom et prénom')} autoComplete="name" /></label>
+              <label>{t('Téléphone')}<input value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} placeholder="05 / 06 / 07" inputMode="tel" autoComplete="tel" /></label>
+              <label>{t('Wilaya de livraison')}<select value={selectedWilaya} onChange={event => setSelectedWilaya(event.target.value)}><option value="">{t('Choisir une wilaya')}</option>{shippingRates.map(rate => <option key={rate.wilaya_code} value={rate.wilaya_code}>{rate.wilaya_code} - {rate.wilaya_name}</option>)}</select></label>
+              <label>{t('Adresse de livraison')}<input value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} placeholder={t('Adresse complète, commune')} autoComplete="street-address" maxLength={500} /></label>
+              {shippingRates.length === 0 && <p className="sf-order-error">{t('La livraison en ligne n’est pas encore configurée. Contactez la boutique pour commander.')}</p>}
+              <dl>
+                <div><dt>{t('Sous-total')}</dt><dd>{money(total)}</dd></div>
+                {selectedRate && <div><dt>{t('Livraison vers')} {selectedRate.wilaya_name}</dt><dd>{money(shippingPrice)}</dd></div>}
+                <div className="is-total"><dt>{t('Total avec livraison')}</dt><dd>{selectedRate ? money(total + shippingPrice) : '…'}</dd></div>
+              </dl>
+              {orderError && <p className="sf-order-error" role="alert">{orderError}</p>}
+              <button type="submit" className="sf-button" disabled={submitting || shippingRates.length === 0}>{t(submitting ? 'Envoi de la commande…' : 'Envoyer ma commande')}</button>
+              <small>{t('La boutique confirmera la disponibilité et la livraison avec vous.')}</small>
+            </form>
+          </>}
+    </aside></div>}
   </div>
 }
