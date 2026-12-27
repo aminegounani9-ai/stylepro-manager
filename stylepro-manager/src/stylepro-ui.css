@@ -83,6 +83,9 @@
     --info-bg: #1d2f45 !important;
     --rail: color-mix(in oklab, var(--primary) 14%, #0c100f) !important;
   }
+
+    /* The till paints with --primary: give it the lighter dark-mode accent. */
+    .app.dark .caisse { --primary: var(--accent) !important; }
   .app .livraison-page {
     --lv-bg: var(--bg) !important;
     --lv-card: var(--surface) !important;
@@ -496,24 +499,24 @@
   .app .dashboard-content .online-visible-button { border-color: transparent !important; background: var(--accent-soft) !important; color: var(--accent) !important; }
   .app button:disabled { opacity: .5 !important; cursor: not-allowed !important; }
   .app .dashboard-content table :is(.secondary-button, .livraison-btn, .icon-button):not(.pos-panel *, .caisse *) { min-height: 32px !important; padding: 4px 10px !important; font-size: 13px !important; }
-  .app .dashboard-content :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
+  .app .dashboard-content :is(button, a, input, select, textarea):not(.caisse *):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
 
-  .app .dashboard-content :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea) { border: 1px solid var(--border-strong) !important; background-color: var(--input-bg) !important; color: var(--text) !important; box-shadow: none !important; }
+  .app .dashboard-content :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea):not(.caisse *) { border: 1px solid var(--border-strong) !important; background-color: var(--input-bg) !important; color: var(--text) !important; box-shadow: none !important; }
   .app .dashboard-content :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea):not(.pos-panel *, .caisse *, .cash-register-panel *, .search-box *, .qr-label *) { min-height: var(--control-h) !important; padding: 7px 11px !important; border-radius: var(--r-control) !important; font-size: 14px !important; font-weight: 400 !important; line-height: 1.4 !important; }
-  .app .dashboard-content :is(input, select, textarea):focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; outline: 0 !important; }
+  .app .dashboard-content :is(input, select, textarea):not(.caisse *):focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; outline: 0 !important; }
   .app .dashboard-content :is(input, textarea)::placeholder { color: var(--muted) !important; opacity: .85 !important; font-weight: 400 !important; }
-  .app .dashboard-content :is(input[type=checkbox], input[type=radio]):not(.promotion-product-checkbox) { flex: none !important; width: 18px !important; height: 18px !important; min-height: 0 !important; margin: 0 !important; accent-color: var(--accent) !important; }
+  .app .dashboard-content :is(input[type=checkbox], input[type=radio]):not(.promotion-product-checkbox, .caisse *) { flex: none !important; width: 18px !important; height: 18px !important; min-height: 0 !important; margin: 0 !important; accent-color: var(--accent) !important; }
   .app .dashboard-content :is(label, .field, .form-group label):not(.pos-panel *, .caisse *, .promotion-product-card, .settings-toggle-row) { color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; line-height: 1.45 !important; letter-spacing: 0 !important; }
   .app .dashboard-content .search-box { display: flex !important; align-items: center !important; gap: 8px !important; min-height: var(--control-h) !important; padding: 0 11px !important; border: 1px solid var(--border-strong) !important; border-radius: var(--r-control) !important; background: var(--input-bg) !important; }
   .app .dashboard-content .search-box:focus-within { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
   .app .dashboard-content .search-box > svg { position: static !important; flex: none !important; color: var(--muted) !important; transform: none !important; }
-  .app .dashboard-content .search-box input { flex: 1 !important; min-width: 0 !important; min-height: 34px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font-size: 14px !important; font-weight: 400 !important; }
-  .app .dashboard-content .search-box input:focus { box-shadow: none !important; }
+  .app .dashboard-content .search-box input:not(.x *) { flex: 1 !important; min-width: 0 !important; min-height: 34px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font-size: 14px !important; font-weight: 400 !important; }
+  .app .dashboard-content .search-box input:not(.x *):focus { box-shadow: none !important; }
   /* Search wrappers: one field, the icon sits inside it. */
   .app .dashboard-content :is(.promotion-search-box, .atelier-search, .label-search-wrap, .customer-deposits-search, .expenses-search, .livraison-search) { display: flex !important; align-items: center !important; gap: 8px !important; min-height: var(--control-h) !important; padding: 0 11px !important; border: 1px solid var(--border-strong) !important; border-radius: var(--r-control) !important; background: var(--input-bg) !important; box-shadow: none !important; }
   .app .dashboard-content :is(.promotion-search-box, .atelier-search, .label-search-wrap, .customer-deposits-search, .expenses-search, .livraison-search):focus-within { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
   .app .dashboard-content :is(.promotion-search-box, .atelier-search, .label-search-wrap, .customer-deposits-search, .expenses-search, .livraison-search) > svg { position: static !important; flex: none !important; color: var(--muted) !important; transform: none !important; }
-  .app .dashboard-content :is(.promotion-search-box, .atelier-search, .label-search-wrap, .customer-deposits-search, .expenses-search, .livraison-search) > input:not([type=checkbox], [type=radio], [type=range], [type=file]):not(.x *, .y *, .z *) { flex: 1 !important; min-width: 0 !important; min-height: 34px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; outline: 0 !important; }
+  .app .dashboard-content :is(.promotion-search-box, .atelier-search, .label-search-wrap, .customer-deposits-search, .expenses-search, .livraison-search) > input:not([type=checkbox], [type=radio], [type=range], [type=file]):not(.x *, .y *, .z *):not(.x *) { flex: 1 !important; min-width: 0 !important; min-height: 34px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; outline: 0 !important; }
   .app .dashboard-content .label-search-wrap { flex: 1 1 260px !important; }
   .app .dashboard-content .product-create-form { padding: 20px !important; border: 1px solid var(--border) !important; border-radius: var(--r-card) !important; background: var(--surface-soft) !important; box-shadow: none !important; }
   .app .dashboard-content .product-variant-row { border: 1px solid var(--border) !important; border-radius: var(--r-control) !important; background: var(--surface) !important; }
@@ -671,6 +674,16 @@
   .app :is(.stylepro-ai-fab-halo, .stylepro-ai-fab-label, .stylepro-ai-fab-spark) { display: none !important; }
 
   /* ---------- Tablet & phone ---------- */
+  /* Till: drawer session and invoices keep their layout, only the hard-coded beige goes */
+  .app .dashboard-content .caisse table th { background: var(--soft) !important; color: var(--muted) !important; }
+  .app .dashboard-content :is(.cash-register-icon, .cash-register-closed-icon) { border-color: transparent !important; background: var(--accent-soft) !important; color: var(--accent) !important; }
+  .app .dashboard-content :is(.cash-register-closed-pill, .cash-register-result-pill.is-unbalanced, .cash-register-diff-warning, .cash-register-profit-negative) { border-color: transparent !important; background: var(--warn-bg) !important; color: var(--warn) !important; }
+  .app .dashboard-content :is(.cash-register-alert-success, .cash-register-session-banner, .cash-register-history-open, .cash-register-result-pill.is-balanced, .cash-register-diff-balanced, .cash-register-profit-positive) { border-color: transparent !important; background: var(--ok-bg) !important; color: var(--ok) !important; }
+  .app .dashboard-content .cash-register-session-banner :is(span, strong, small, div) { color: inherit !important; }
+  .app .dashboard-content :is(.cash-register-session-id, .cash-register-history-closed) { background: var(--soft) !important; color: var(--muted) !important; }
+  .app .dashboard-content .cash-register-float-card { border-color: var(--border) !important; background: var(--soft) !important; color: var(--text) !important; }
+  .app .dashboard-content .cash-register-cash-balance > div:not(.cash-register-diff-balanced, .cash-register-diff-warning) { background: var(--soft) !important; color: var(--text) !important; }
+  .app .dashboard-content :is(.cash-register-form-title, .cash-register-eyebrow) { color: var(--muted) !important; }
   @media (max-width: 1180px) {
     .app .header-actions .print-size-switch { display: none !important; }
   }
