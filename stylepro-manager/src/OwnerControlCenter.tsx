@@ -157,11 +157,14 @@ export default function OwnerControlCenter() {
     }
   }, [])
 
+  // Initial data loading and the one-minute refresh are intentionally started by this effect.
+  /* eslint-disable react-hooks/set-state-in-effect -- The effect starts the initial load and periodic refresh. */
   useEffect(() => {
     void load()
     const timer = window.setInterval(() => void load(), 60_000)
     return () => window.clearInterval(timer)
   }, [load])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const clearLogs = async (kind: 'errors' | 'logins' | 'all') => {
     const label = kind === 'errors' ? 'tous les journaux d’erreurs' : kind === 'logins' ? 'tout l’historique des connexions' : 'tous les journaux'
