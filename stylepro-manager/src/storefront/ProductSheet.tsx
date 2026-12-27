@@ -75,7 +75,7 @@ export default function ProductSheet({ product, similar, size, favorite, whatsap
       <div className="sf-sheet-info">
         {(product.brand || product.category) && <span className="sf-sheet-meta">{product.brand || word(product.category ?? '')}</span>}
         <h2 dir="auto">{product.name}</h2>
-        <strong className="sf-sheet-price"><bdi>{money(Number(selected.sale_price))}</bdi></strong>
+        <strong className="sf-sheet-price"><bdi>{money(Number(selected.sale_price))}</bdi>{selected.full_price && <s><bdi>{money(selected.full_price)}</bdi></s>}</strong>
         {product.description && <p dir="auto">{product.description}</p>}
         {(colors.length > 1 || color) && <fieldset className="sf-options"><legend>{t('Couleur')}</legend>
           {colors.map(option => <button type="button" key={option} aria-pressed={option === color} onClick={() => chooseColor(option)}>{option ? word(option) : t('Couleur standard')}</button>)}

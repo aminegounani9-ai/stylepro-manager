@@ -71,7 +71,7 @@ import ExpensesModule from './ExpensesModule'
 import FinancialDashboard from './FinancialDashboard'
 import './returns-enhancements.css'
 import PosTerminal from './PosTerminal'
-import type { PosReceipt } from './PosTerminal'
+import type { PosPaymentMethod, PosReceipt } from './PosTerminal'
 import { AccountMenu, WorkspaceBottomBar, WorkspaceRail, WorkspaceTabs } from './WorkspaceNav'
 import { NAV_AR_TRANSLATIONS, visibleSpaces } from './navigation'
 import type { ViewKey } from './navigation'
@@ -84,6 +84,16 @@ import PurchasesModule from './PurchasesModule'
 import CustomerDepositsModule from './CustomerDepositsModule'
 import StockInsightsModule from './StockInsightsModule'
 import MobileBoutique from './MobileBoutique'
+import CustomerCredits from './CustomerCredits'
+import ExchangePicker from './ExchangePicker'
+import type { ExchangeChoice } from './ExchangePicker'
+import InventoryModule from './InventoryModule'
+import PromoCodesPanel from './PromoCodesPanel'
+import StoreServicesSettings from './StoreServicesSettings'
+import { fetchAll, settled } from './lib/paging'
+import { openCashSession } from './lib/cashSession'
+import { featureError, isMissingFeature } from './lib/featureErrors'
+import { useLoyalty } from './useLoyalty'
 import './atelier.css'
 
 import './stylepro.css'
@@ -260,6 +270,7 @@ type ReturnSale = {
   status: string
   created_at: string
   currency: string
+  on_credit: boolean
 }
 type ReturnHistoryRow = {
   id: string
@@ -1906,8 +1917,11 @@ export default function App() {
 >('all')
   const [posCart, setPosCart] = useState<POSCartItem[]>([])
   const [activeCashSessionId, setActiveCashSessionId] = useState<string | null>(null)
-  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'card' | 'mixed'>('cash')
+  const [posPaymentMethod, setPosPaymentMethod] = useState<PosPaymentMethod>('cash')
   const [posCashReceived, setPosCashReceived] = useState('')
+  const [posDueDate, setPosDueDate] = useState('')
+  const [posUsePoints, setPosUsePoints] = useState(false)
+  const [posCustomerId, setPosCustomerId] = useState('')
   const getPOSApplicablePromotion = (i: POSCartItem): PromotionRow | null => {
     const variant = posVariants.find(v => v.id === i.variant_id)
     if (!variant) return null
@@ -1954,7 +1968,25 @@ export default function App() {
     Math.max(0, i.unit_price * i.quantity - getPOSLineDiscount(i))
   const posSubtotal = posCart.reduce((n, i) => n + i.unit_price * i.quantity, 0)
   const posDiscountTotal = posCart.reduce((n, i) => n + getPOSLineDiscount(i), 0)
-  const posPaymentTotal = Math.max(0, Math.round((posSubtotal - posDiscountTotal) * 100) / 100)
+  const posBeforePoints = Math.max(0, Math.round((posSubtotal - posDiscountTotal) * 100) / 100)
+  const loyalty = useLoyalty(storeId, currentView === 'sales' || currentView === 'customers')
+  const posPointsBalance = loyalty.points[posCustomerId] ?? 0
+  const posPointsUsable = loyalty.value > 0 ? Math.min(posPointsBalance, Math.floor(Math.round(posBeforePoints / loyalty.value * 1e6) / 1e6)) : 0
+  const posPointsUsed = posUsePoints ? posPointsUsable : 0
+  const posPointsValue = Math.round(posPointsUsed * loyalty.value * 100) / 100
+  const posPaymentTotal = Math.max(0, Math.round((posBeforePoints - posPointsValue) * 100) / 100)
+  /** Discount of each line, the value of the points being shared in proportion so that a return refunds what was really paid. */
+  const posSaleItems = () => {
+    let gross = 0
+    let shared = 0
+    return posCart.map(item => {
+      gross += getPOSLineTotal(item)
+      const upTo = posBeforePoints ? Math.round(posPointsValue * gross / posBeforePoints * 100) / 100 : 0
+      const part = Math.round((upTo - shared) * 100) / 100
+      shared = upTo
+      return { variant_id: item.variant_id, quantity: item.quantity, discount: Math.round((getPOSLineDiscount(item) + part) * 100) / 100 }
+    })
+  }
   const posCashValue = Math.round(Math.max(0, Number(posCashReceived) || 0) * 100) / 100
   // En mixte, la part carte complète automatiquement la part en espèces.
   const posCardValue = Math.max(0, Math.round((posPaymentTotal - posCashValue) * 100) / 100)
@@ -1963,8 +1995,8 @@ export default function App() {
   const posChangeValue = posPaymentMethod === 'cash' ? Math.max(0, Math.round((posCashGiven - posPaymentTotal) * 100) / 100) : 0
   const posRemainingValue = posPaymentMethod === 'cash' ? Math.max(0, Math.round((posPaymentTotal - posCashGiven) * 100) / 100) : 0
   const posPaymentReady = posPaymentMethod === 'card'
-    || (posPaymentMethod === 'cash' ? posRemainingValue === 0 : posCashValue > 0 && posCardValue > 0)
-  const [posCustomerId, setPosCustomerId] = useState('')
+    || (posPaymentMethod === 'credit' ? Boolean(posCustomerId) && posCashValue < posPaymentTotal
+      : posPaymentMethod === 'cash' ? posRemainingValue === 0 : posCashValue > 0 && posCardValue > 0)
   const [posBusy, setPosBusy] = useState(false)
   const posBusyRef = useRef(false)
   const [lastReceipt, setLastReceipt] = useState<PosReceipt | null>(null)
@@ -2757,16 +2789,16 @@ const loadPOSData = useCallback(async () => {
   }
 
   const [vr, cr] = await Promise.all([
-    supabase.from('product_variants')
+    settled(fetchAll<POSVariant>((from, to) => supabase.from('product_variants')
       .select('id,product_id,sku,barcode,qr_token,size,color,purchase_cost,sale_price,min_stock,active')
       .eq('store_id', storeId)
       .eq('active', true)
-      .order('sku'),
+      .order('sku').order('id').range(from, to))),
 
-    supabase.from('customers')
+    settled(fetchAll<POSCustomer>((from, to) => supabase.from('customers')
       .select('id,full_name,phone')
       .eq('store_id', storeId)
-      .order('full_name')
+      .order('full_name').order('id').range(from, to)))
   ])
 
   let variants: POSVariant[]
@@ -2881,7 +2913,7 @@ const loadPOSData = useCallback(async () => {
   if (
     !user ||
     !storeId ||
-    !['sales', 'customers', 'stock', 'promotions', 'catalogue'].includes(currentView)
+    !['sales', 'returns', 'customers', 'stock', 'promotions', 'catalogue'].includes(currentView)
   ) return
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- POS data is fetched when the authenticated store or active POS view changes.
@@ -3499,6 +3531,9 @@ useEffect(() => {
 }
 
 
+  const [exchangeChoices, setExchangeChoices] = useState<ExchangeChoice[]>([])
+  const [exchangeMethod, setExchangeMethod] = useState<'cash' | 'card'>('cash')
+
   async function searchReturnSale() {
     if (!storeId) return
     const number = Number(returnSearch.trim())
@@ -3595,7 +3630,12 @@ useEffect(() => {
         }
       })
 
-      setReturnSale(sale as ReturnSale)
+      // Before the database update there is no credit table, hence no credit sale either.
+      const { data: credit, error: creditError } = await supabase.from('customer_credits').select('id').eq('sale_id', sale.id).maybeSingle()
+      if (creditError && !isMissingFeature(creditError)) throw creditError
+
+      setReturnSale({ ...sale, on_credit: Boolean(credit) } as ReturnSale)
+      setExchangeChoices([])
       setReturnLines(lines)
       setMessage(`Facture #${sale.sale_number} chargée.`)
     } catch (e) {
@@ -3604,6 +3644,14 @@ useEffect(() => {
       setReturnLoading(false)
     }
   }
+
+  const exchangeArticles = currentView === 'returns' ? posVariants.flatMap(variant => {
+    const product = products.find(item => item.id === variant.product_id && item.active)
+    const unit = { variant_id: variant.id, name: '', sku: variant.sku, unit_price: Number(variant.sale_price), quantity: 1, stock: 0, size: null, color: null, discount_type: 'amount' as const, discount_value: 0 }
+    return product ? [{ id: variant.id, name: product.name, sku: variant.sku, codes: [variant.sku, variant.barcode, variant.qr_token], size: variant.size, color: variant.color, price: getPOSLineTotal(unit), discount: getPOSUnitDiscount(unit), stock: posStocks[variant.id] ?? 0 }] : []
+  }) : []
+  const returnRefundTotal = returnLines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0)
+  const exchangeTotal = exchangeChoices.reduce((sum, choice) => sum + choice.quantity * (exchangeArticles.find(article => article.id === choice.variant_id)?.price ?? 0), 0)
 
   async function submitReturn() {
     if (!storeId || !returnSale) return
@@ -3646,7 +3694,42 @@ useEffect(() => {
       // the selected payment channel cannot reuse a key from another request.
       const requestPayload = { sale_id: returnSale.id, items, reason, refund_method: returnRefundMethod }
 
-      if (!navigator.onLine) {
+      if (returnMode === 'exchange' && exchangeChoices.length) {
+        if (!navigator.onLine) throw new Error('L’échange en une étape a besoin d’une connexion Internet.')
+        const newItems = exchangeChoices.map(choice => ({ variant_id: choice.variant_id, quantity: choice.quantity,
+          discount: Math.round((exchangeArticles.find(article => article.id === choice.variant_id)?.discount ?? 0) * choice.quantity * 100) / 100 }))
+        const exchangePayload = { ...requestPayload, new_items: newItems, method: exchangeMethod }
+        const session = await openCashSession(storeId, user!.id)
+        const { data, error: exchangeError } = await supabase.rpc('create_pos_exchange_idempotent', {
+          p_store_id: storeId, p_sale_id: returnSale.id, p_return_items: items, p_reason: reason, p_new_items: newItems,
+          p_idempotency_key: getStableIdempotencyKey(`pos-exchange:${storeId}`, exchangePayload), p_cash_session_id: session, p_method: exchangeMethod,
+        })
+        if (exchangeError) throw new Error(featureError(exchangeError, 'Échange impossible.'))
+        const result = Array.isArray(data) ? data[0] : data
+        if (!result?.sale_id) throw new Error('L’échange n’a pas retourné de référence.')
+        localStorage.removeItem(`stylepro:idempotency:pos-exchange:${storeId}:${operationFingerprint(exchangePayload)}`)
+        const difference = Math.round((Number(result.sale_total) - Number(result.refund_total)) * 100) / 100
+        const amountText = `${Math.abs(difference).toLocaleString('fr-DZ', { maximumFractionDigits: 2 })} ${returnSale.currency || 'DZD'}`
+        setMessage(`Échange enregistré, nouvelle facture #${result.sale_number}. ${difference > 0 ? `Le client paie ${amountText}.` : difference < 0 ? `À rendre au client : ${amountText}.` : 'Aucune différence à régler.'}`)
+        setExchangeChoices([])
+        setExchangeMethod('cash')
+        await loadPOSData()
+        await loadReturnHistory()
+      } else if (returnSale.on_credit) {
+        if (!navigator.onLine) throw new Error('Le retour d’une vente à crédit a besoin d’une connexion Internet.')
+        const creditKey = getStableIdempotencyKey(`pos-return:${storeId}`, requestPayload)
+        // The till is only needed when the customer has already paid more than what remains due.
+        const session = await openCashSession(storeId, user!.id).catch(() => null)
+        const { data, error: creditError } = await supabase.rpc('create_pos_return_on_credit', {
+          p_store_id: storeId, p_sale_id: returnSale.id, p_items: items, p_reason: reason, p_idempotency_key: creditKey, p_cash_session_id: session,
+        })
+        if (creditError) throw new Error(featureError(creditError, 'Échec de l’enregistrement du retour.'))
+        const result = Array.isArray(data) ? data[0] : data
+        const text = (value: unknown) => `${Number(value).toLocaleString('fr-DZ', { maximumFractionDigits: 2 })} ${returnSale.currency || 'DZD'}`
+        setMessage(`Retour enregistré. Dette du client réduite de ${text(Number(result.refund_total) - Number(result.cash_back))}. À rendre en espèces : ${text(result.cash_back)}.`)
+        await loadPOSData()
+        await loadReturnHistory()
+      } else if (!navigator.onLine) {
         const key = crypto.randomUUID()
         await enqueueSyncOperation({
           idempotency_key: key,
@@ -3855,18 +3938,29 @@ useEffect(() => {
       setError('En paiement mixte, la part en espèces doit être supérieure à zéro et inférieure au total.')
       return
     }
+    if (posPaymentMethod === 'credit' && !posCustomerId) {
+      setError('Choisissez un client enregistré pour une vente à crédit.')
+      return
+    }
+    if (posPaymentMethod === 'credit' && !posPaymentReady) {
+      setError('Pour une vente à crédit, l’acompte doit être inférieur au total.')
+      return
+    }
+    const extended = posPaymentMethod === 'credit' || posPointsUsed > 0
+    if (extended && !navigator.onLine) {
+      setError('La vente à crédit et les points de fidélité ont besoin d’une connexion Internet.')
+      return
+    }
     posBusyRef.current = true
     setPosBusy(true)
     setError('')
     setMessage('')
     try {
-      const items = posCart.map(i => ({
-        variant_id: i.variant_id,
-        quantity: i.quantity,
-        discount: getPOSLineDiscount(i)
-      }))
+      const items = posSaleItems()
       const customerId = posCustomerId || null
-      const requestPayload = { items, customer_id: customerId }
+      const requestPayload = extended
+        ? { items, customer_id: customerId, method: posPaymentMethod, cash: posCashValue, points: posPointsUsed }
+        : { items, customer_id: customerId }
 
       if (!navigator.onLine) {
         const key = crypto.randomUUID()
@@ -3881,7 +3975,7 @@ useEffect(() => {
         setLastReceipt({ sale_number: null, total: posPaymentTotal, change: posChangeValue })
       } else {
         const key = getStableIdempotencyKey(`pos-sale:${storeId}`, requestPayload)
-        const { data, error } = await supabase.rpc('create_pos_sale_paid_idempotent', {
+        const sale = {
           p_store_id: storeId,
           p_items: items,
           p_customer_id: customerId,
@@ -3889,9 +3983,12 @@ useEffect(() => {
           p_cash_session_id: activeCashSessionId,
           p_payment_method: posPaymentMethod,
           p_cash_amount: posPaymentMethod === 'cash' ? posPaymentTotal : posCashValue,
-          p_card_amount: posPaymentMethod === 'card' ? posPaymentTotal : posCardValue,
-        })
-        if (error) throw error
+          p_card_amount: posPaymentMethod === 'credit' ? 0 : posPaymentMethod === 'card' ? posPaymentTotal : posCardValue,
+        }
+        const { data, error } = extended
+          ? await supabase.rpc('create_pos_sale_extended', { ...sale, p_due_date: posPaymentMethod === 'credit' && posDueDate ? posDueDate : null, p_loyalty_points: posPointsUsed })
+          : await supabase.rpc('create_pos_sale_paid_idempotent', sale)
+        if (error) throw isMissingFeature(error) ? new Error(featureError(error, '')) : error
         const row = Array.isArray(data) ? data[0] : data
         if (!row || row.sale_number == null) throw new Error('La vente n’a pas retourné de numéro de reçu.')
         localStorage.removeItem(`stylepro:idempotency:pos-sale:${storeId}:${operationFingerprint(requestPayload)}`)
@@ -3908,7 +4005,10 @@ useEffect(() => {
       setPosCustomerId('')
       setPosCashReceived('')
       setPosPaymentMethod('cash')
+      setPosDueDate('')
+      setPosUsePoints(false)
       setScannerMessage('')
+      if (loyalty.value > 0) void loyalty.reload()
       if (navigator.onLine) void loadPOSData().catch(cause => console.warn('Actualisation du stock impossible après la vente.', cause))
     } catch (e) {
       const message = e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
@@ -4521,7 +4621,7 @@ const loadPromotions = useCallback(async () => {
 
 
   useEffect(() => {
-    if (user && storeId && ['promotions', 'sales'].includes(currentView)) {
+    if (user && storeId && ['promotions', 'sales', 'returns'].includes(currentView)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Load promotion data when its screen becomes active.
       void loadPromotions()
     }
@@ -5208,7 +5308,7 @@ const loadPromotions = useCallback(async () => {
                 onNavigate={view => openView(view as ViewKey)}
               />
             ) : currentView === 'purchases' ? (
-              <PurchasesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
+              <PurchasesModule canCancel={isGlobalAdmin || currentRole === 'admin' || currentRole === 'manager'} storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'expenses' ? (
               <ExpensesModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'financial' ? (
@@ -5216,8 +5316,10 @@ const loadPromotions = useCallback(async () => {
             ) : currentView === 'atelier' ? (
   <AtelierModule storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
 ) : currentView === 'livraisons' ? (
-              <LivraisonModule storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
+              <LivraisonModule canEditShipments={isGlobalAdmin || currentRole === 'admin' || modulePermissions.deliveries?.can_edit === true} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'stock' ? (
+              <>
+              <InventoryModule key={storeId} storeId={storeId} userId={user.id} canEdit={isGlobalAdmin || currentRole === 'admin' || modulePermissions.stock?.can_add === true || modulePermissions.stock?.can_edit === true} onApplied={() => void loadPOSData()} />
               <section className="panel">
                 <StockInsightsModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} />
                 <div className="panel-heading">
@@ -5998,6 +6100,7 @@ const loadPromotions = useCallback(async () => {
       </div>
     )}
   </section>
+  </>
 ) : currentView === 'sales' ? (
               <PosTerminal
                 storeId={storeId}
@@ -6026,7 +6129,7 @@ const loadPromotions = useCallback(async () => {
                 discountTotal={posDiscountTotal}
                 total={posPaymentTotal}
                 customerId={posCustomerId}
-                onCustomerChange={setPosCustomerId}
+                onCustomerChange={id => { setPosCustomerId(id); setPosUsePoints(false) }}
                 paymentMethod={posPaymentMethod}
                 onPaymentMethodChange={method => { setPosPaymentMethod(method); setPosCashReceived('') }}
                 cashReceived={posCashReceived}
@@ -6035,6 +6138,10 @@ const loadPromotions = useCallback(async () => {
                 changeValue={posChangeValue}
                 remainingValue={posRemainingValue}
                 paymentReady={posPaymentReady}
+                dueDate={posDueDate}
+                onDueDateChange={setPosDueDate}
+                points={{ balance: posPointsBalance, usable: posPointsUsable, used: posPointsUsed, value: loyalty.value, amount: posPointsValue }}
+                onUsePoints={setPosUsePoints}
                 busy={posBusy}
                 onCheckout={() => void finishPOS()}
                 receipt={lastReceipt}
@@ -6131,7 +6238,7 @@ const loadPromotions = useCallback(async () => {
                 </div>
                 {returnMode === 'exchange' && (
                   <div className="returns-exchange-note">
-                    <strong>Procédure d’échange :</strong> le retour sera enregistré avec son remboursement d’origine. Ensuite, utilisez « Nouvelle vente de remplacement » pour enregistrer le nouvel article dans le POS. Les deux opérations restent visibles séparément dans l’historique.
+                    <strong>Échange en une étape :</strong> choisissez l’article rendu, puis l’article de remplacement. Le stock et la différence à payer sont calculés en une seule fois. Sans article de remplacement, seul le retour est enregistré.
                   </div>
                 )}
 
@@ -6168,7 +6275,9 @@ const loadPromotions = useCallback(async () => {
                         <option value="Autre">Autre</option>
                       </select>
                     </label>
-                    <label className="field returns-reason">
+                    {returnSale.on_credit
+                      ? <p className="returns-exchange-note">Vente à crédit : le retour réduit d’abord la dette du client. Seul ce qu’il a déjà payé en trop est rendu en espèces.</p>
+                      : !(returnMode === 'exchange' && exchangeChoices.length > 0) && <label className="field returns-reason">
                       Mode de remboursement
                       <select value={returnRefundMethod} onChange={e => setReturnRefundMethod(e.target.value as 'cash' | 'card' | 'transfer' | 'other')}>
                         <option value="cash">Remboursement en espèces</option>
@@ -6176,7 +6285,7 @@ const loadPromotions = useCallback(async () => {
                         <option value="transfer">Virement</option>
                         <option value="other">Autre</option>
                       </select>
-                    </label>
+                    </label>}
 
                     <div className="table-wrap returns-table-wrap">
                       <table>
@@ -6259,18 +6368,23 @@ const loadPromotions = useCallback(async () => {
                       </div>
                     </div>
 
+                    {returnMode === 'exchange' && !returnSale.on_credit && <ExchangePicker articles={exchangeArticles} choices={exchangeChoices} refund={returnRefundTotal} total={exchangeTotal} method={exchangeMethod}
+                      currency={returnSale.currency || 'DZD'} disabled={returnBusy} onChange={setExchangeChoices} onMethod={setExchangeMethod} />}
+
                     <button
                       type="button"
                       className="primary-button returns-confirm"
                       disabled={returnBusy || !returnLines.some(line => line.quantity > 0)}
                       onClick={() => {
                         const count = returnLines.reduce((sum, line) => sum + line.quantity, 0)
-                        if (window.confirm(uiText(`Confirmer le retour de ${count} article(s) ? Cette opération ne peut pas être annulée depuis cette page.`))) {
+                        if (window.confirm(uiText(returnMode === 'exchange' && exchangeChoices.length
+                          ? `Confirmer l’échange de ${count} article(s) ? Cette opération ne peut pas être annulée depuis cette page.`
+                          : `Confirmer le retour de ${count} article(s) ? Cette opération ne peut pas être annulée depuis cette page.`))) {
                           void submitReturn()
                         }
                       }}
                     >
-                      {returnBusy ? 'Enregistrement…' : returnMode === 'exchange' ? 'Confirmer le retour pour échange' : 'Confirmer le retour'}
+                      {returnBusy ? 'Enregistrement…' : returnMode === 'exchange' ? exchangeChoices.length ? 'Valider l’échange' : 'Confirmer le retour pour échange' : 'Confirmer le retour'}
                     </button>
                   </>
                 )}
@@ -6338,6 +6452,14 @@ const loadPromotions = useCallback(async () => {
                 canEdit={currentRole === 'admin' || modulePermissions.clients?.can_edit === true}
                 onCustomersChange={setPosCustomers}
               />
+              <CustomerCredits
+                storeId={storeId}
+                userId={user.id}
+                storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}
+                currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+                canEdit={isGlobalAdmin || currentRole === 'admin' || modulePermissions.clients?.can_edit === true}
+                canCancel={isGlobalAdmin || currentRole === 'admin' || currentRole === 'manager'}
+              />
               <section className="panel customers-crm-panel">
                 {(() => {
                   const metrics = posCustomers.map(customer => {
@@ -6363,9 +6485,10 @@ const loadPromotions = useCallback(async () => {
                       <span>{customerSalesLoading ? 'Chargement de l’historique…' : `${filtered.length} client(s) affiché(s)`}</span>
                     </div>
                     {!posCustomers.length ? <div className="empty-state"><Users size={28}/><p>Aucun client trouvé.</p></div> :
-                      <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total net</th><th>Dernier achat</th></tr></thead><tbody>
+                      <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total net</th>{loyalty.value > 0 && <th>Points de fidélité</th>}<th>Dernier achat</th></tr></thead><tbody>
                         {filtered.map(customer => <tr key={customer.id}><td><strong>{customer.full_name}</strong></td><td>{customer.phone || '—'}</td><td>{customer.orderCount}</td>
                           <td><strong>{customer.totalSpent.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {currency}</strong></td>
+                          {loyalty.value > 0 && <td>{(loyalty.points[customer.id] ?? 0).toLocaleString('fr-DZ')}</td>}
                           <td>{customer.lastPurchase ? new Date(customer.lastPurchase).toLocaleDateString('fr-DZ') : 'Aucun achat'}</td></tr>)}
                       </tbody></table></div>}
                   </>
@@ -6884,6 +7007,7 @@ const loadPromotions = useCallback(async () => {
                       </div>
                     )}
                 </section>
+                <PromoCodesPanel key={storeId} storeId={storeId} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} canEdit={isGlobalAdmin || currentRole === 'admin' || modulePermissions.promotions?.can_edit === true} />
               </>
    ) : currentView === 'settings' ? (
               <div className="settings-page">
@@ -6898,6 +7022,7 @@ const loadPromotions = useCallback(async () => {
 
                 <nav className="settings-quick-nav" aria-label="Rubriques des paramètres">
                   <a href="#settings-store">Boutique & livraison</a>
+                  {(currentRole === 'admin' || isGlobalAdmin) && <a href="#settings-services">Fidélité, publicité et transporteurs</a>}
                   <a href="#settings-appearance">Apparence</a>
                   <a href="#settings-notifications">Notifications</a>
                   <a href="#settings-language">Langue</a>
@@ -6941,6 +7066,8 @@ const loadPromotions = useCallback(async () => {
                     </div>
                   </section>
                 )}
+
+                {(currentRole === 'admin' || isGlobalAdmin) && storeId && <StoreServicesSettings key={`services:${storeId}`} storeId={storeId} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} />}
 
                 <section id="settings-appearance" className="panel appearance-panel">
                   <div className="panel-title">

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { ReactNode } from 'react'
 import { Truck, Plus, RefreshCw, Search, Package, ClipboardList, MapPin, Phone, User, Eye, RotateCcw, Printer, CheckCircle2, Clock3, AlertCircle, X, Trash2, Filter } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { fetchAll } from './lib/paging'
+import ShipmentsPanel from './ShipmentsPanel'
 import { getLocalRecords, cacheServerRecord, enqueueSyncOperation, type EntityTable } from './lib/offlineDb'
 import './livraison.css'
 import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
@@ -17,7 +19,7 @@ type Position = { id: string; location_id: string; zone_code: string | null; ais
 type ReturnRecord = { id: string; return_number: number | string; delivery_id: string; reason: string | null; notes: string | null; created_at: string }
 type DraftLine = { key: string; variant_id: string; quantity: string; unit_price: string; location_id: string }
 type ReturnLine = { delivery_item_id: string; quantity: string; condition: 'new' | 'damaged' | 'defective'; location_id: string; storage_position_id: string }
-type Props = { storeId: string; userId: string; storeName?: string }
+type Props = { storeId: string; userId: string; storeName?: string; currency?: string; canEditShipments?: boolean }
 type ShippingRate = { wilaya_code: string; wilaya_name: string; delivery_price: number }
 type DeliveryItemSummary = { delivery_id: string; variant_id: string; quantity: number; unit_price: number }
 
@@ -41,7 +43,7 @@ const statusLabel = (s: string) => ({ draft: 'Brouillon', confirmed: 'Sortie con
 const statusClass = (s: string) => ({ draft: 'draft', confirmed: 'confirmed', dispatched: 'confirmed', partially_returned: 'partial', returned: 'returned', failed: 'failed' }[s] || 'draft')
 const deliveryTariff = (notes: string | null) => { const match = notes?.match(/Livraison:\s*(\d{2})\s*-\s*([^|]+)\|\s*Tarif:\s*([0-9.]+)\s*(.*)/i); return match ? { code: match[1], wilaya: match[2].trim(), price: Number(match[3]), currency: match[4].trim() || 'DZD' } : null }
 
-export default function LivraisonModule({ storeId, userId, storeName = 'StylePro Manager' }: Props) {
+export default function LivraisonModule({ storeId, userId, storeName = 'StylePro Manager', currency = 'DZD', canEditShipments = false }: Props) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
   const [deliveryItems, setDeliveryItems] = useState<DeliveryItemSummary[]>([])
   const [products, setProducts] = useState<Product[]>([])
@@ -89,23 +91,18 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     const cached = async <T,>(table: EntityTable): Promise<T[]> =>
       (await getLocalRecords<T>(storeId, table)).map(row => row.data)
     try {
-      const results = await Promise.all([
-        supabase.from('deliveries').select('id,delivery_number,status,customer_id,recipient_name,recipient_phone,delivery_address,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }),
-        supabase.from('products').select('id,name').eq('store_id', storeId).eq('active', true),
-        supabase.from('product_variants').select('id,product_id,sku,size,color,sale_price,purchase_cost,active').eq('store_id', storeId).eq('active', true),
-        supabase.from('customers').select('id,full_name,phone').eq('store_id', storeId).order('full_name'),
-        supabase.from('stock_movements').select('id,variant_id,location_id,quantity_delta').eq('store_id', storeId),
-        supabase.from('stock_storage_positions').select('id,location_id,zone_code,aisle_code,shelf_code,level_code,position_label').eq('store_id', storeId),
-        supabase.from('delivery_returns').select('id,return_number,delivery_id,reason,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }),
+      const rows: unknown[][] = await Promise.all([
+        fetchAll((from, to) => supabase.from('deliveries').select('id,delivery_number,status,customer_id,recipient_name,recipient_phone,delivery_address,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('products').select('id,name').eq('store_id', storeId).eq('active', true).order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('product_variants').select('id,product_id,sku,size,color,sale_price,purchase_cost,active').eq('store_id', storeId).eq('active', true).order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('customers').select('id,full_name,phone').eq('store_id', storeId).order('full_name').order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('stock_movements').select('id,variant_id,location_id,quantity_delta').eq('store_id', storeId).order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('stock_storage_positions').select('id,location_id,zone_code,aisle_code,shelf_code,level_code,position_label').eq('store_id', storeId).order('id').range(from, to)),
+        fetchAll((from, to) => supabase.from('delivery_returns').select('id,return_number,delivery_id,reason,notes,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).order('id').range(from, to)),
       ])
-      const failed = results.findIndex(result => result.error)
-      if (failed >= 0) throw results[failed].error
-      const rows = results.map(result => result.data || [])
       await Promise.all(tables.map((table, index) => cache(table, rows[index] as Array<Record<string, unknown>>)))
       setDeliveries(rows[0] as Delivery[])
-      const { data: itemRows, error: itemRowsError } = await supabase.from('delivery_items').select('delivery_id,variant_id,quantity,unit_price').eq('store_id', storeId)
-      if (itemRowsError) throw itemRowsError
-      setDeliveryItems((itemRows ?? []) as DeliveryItemSummary[])
+      setDeliveryItems(await fetchAll<DeliveryItemSummary>((from, to) => supabase.from('delivery_items').select('id,delivery_id,variant_id,quantity,unit_price').eq('store_id', storeId).order('id').range(from, to)))
       setProducts(rows[1] as Product[])
       setVariants(rows[2] as Variant[])
       setCustomers(rows[3] as Customer[])
@@ -558,6 +555,8 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
       {loading ? <div className="livraison-empty"><RefreshCw className="spin" /> Chargement…</div> : filtered.length === 0 ? <div className="livraison-empty"><Package size={30} /><strong>Aucun bon trouvé</strong><span>Modifiez les filtres ou créez un bon.</span></div> :
         <div className="livraison-table-wrap"><table className="livraison-table"><thead><tr><th>N° bon</th><th>Date</th><th>Destinataire</th><th>Contact</th><th>Statut</th><th>Actions</th></tr></thead><tbody>{filtered.map(d => <tr key={d.id}><td><strong>BL-{d.delivery_number}</strong></td><td>{dateLabel(d.created_at)}</td><td>{d.recipient_name || '—'}</td><td>{d.recipient_phone || '—'}</td><td><span className={'livraison-status ' + statusClass(d.status)}>{statusLabel(d.status)}</span></td><td className="livraison-actions"><button className="livraison-icon-btn" title="Détail" onClick={() => void openDetails(d)}><Eye size={17} /></button>{d.status === 'draft' && <button className="livraison-btn small primary" disabled={saving} onClick={() => void beginConfirmDispatch(d)}><CheckCircle2 size={15} /> Confirmer sortie</button>}</td></tr>)}</tbody></table></div>}
     </section>
+
+    <ShipmentsPanel storeId={storeId} canEdit={canEditShipments} refreshKey={deliveries} currency={currency} />
 
     {selected && <div className="livraison-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setSelected(null) }}><section className="livraison-modal" role="dialog" aria-modal="true" aria-labelledby="livraison-dialog-title">
       <div className="livraison-section-heading"><div><span className="livraison-eyebrow">DOCUMENT DE LIVRAISON</span><h2 id="livraison-dialog-title">BL-{selected.delivery_number}</h2></div><button className="livraison-icon-btn" onClick={() => setSelected(null)}><X /></button></div>

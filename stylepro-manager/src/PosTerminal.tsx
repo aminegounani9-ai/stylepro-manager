@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import {
-  AlertCircle, Banknote, Camera, Check, ChevronDown, CreditCard, Layers, Lock, Minus, Package,
+  AlertCircle, Banknote, Camera, Check, ChevronDown, CreditCard, HandCoins, Layers, Lock, Minus, Package,
   Plus, Printer, Receipt, RefreshCw, ScanBarcode, ScanLine, ShoppingBag, SlidersHorizontal, Smartphone,
   Tag, Trash2, UserRound, Wallet, X,
 } from 'lucide-react'
@@ -15,7 +15,7 @@ const bySize = (a: string, b: string) => {
   return rankA >= 0 && rankB >= 0 ? rankA - rankB : a.localeCompare(b, undefined, { numeric: true })
 }
 
-export type PosPaymentMethod = 'cash' | 'card' | 'mixed'
+export type PosPaymentMethod = 'cash' | 'card' | 'mixed' | 'credit'
 export type PosReceipt = {
   /** null quand la vente est en attente de synchronisation (hors ligne). */
   sale_number: number | null
@@ -87,6 +87,11 @@ type Props = {
   changeValue: number
   remainingValue: number
   paymentReady: boolean
+  dueDate: string
+  onDueDateChange: (value: string) => void
+  /** Points de fidélité du client choisi ; value à 0 quand le programme est éteint. */
+  points: { balance: number; usable: number; used: number; value: number; amount: number }
+  onUsePoints: (use: boolean) => void
   busy: boolean
   onCheckout: () => void
   receipt: PosReceipt | null
@@ -117,6 +122,7 @@ const ALL_METHODS = [
   { id: 'cash', label: 'Espèces', icon: Banknote },
   { id: 'card', label: 'Carte', icon: CreditCard },
   { id: 'mixed', label: 'Mixte', icon: Layers },
+  { id: 'credit', label: 'Crédit', icon: HandCoins },
 ] as const
 
 const amount = (value: number) => value.toLocaleString('fr-DZ', {
@@ -574,6 +580,14 @@ export default function PosTerminal(props: Props) {
                   </button>
                 )}
 
+                {customer && props.points.value > 0 && (
+                  <label className="caisse-points">
+                    <input type="checkbox" checked={props.points.used > 0} disabled={!props.points.usable} onChange={e => props.onUsePoints(e.target.checked)} />
+                    <span>{props.points.usable ? 'Utiliser les points' : 'Points de fidélité'}</span>
+                    <strong>{props.points.usable ? `${amount(props.points.usable)} pts = ${amount(props.points.usable * props.points.value)} ${props.currency}` : `${amount(props.points.balance)} pts`}</strong>
+                  </label>
+                )}
+
                 <div className="caisse-segments caisse-methods" role="group" aria-label="Moyen de paiement">
                   {ALL_METHODS.map(({ id, label, icon: Icon }) => (
                     <button type="button" key={id} aria-pressed={paymentMethod === id} onClick={() => props.onPaymentMethodChange(id)}>
@@ -585,7 +599,7 @@ export default function PosTerminal(props: Props) {
                 {paymentMethod !== 'card' && (
                   <div className="caisse-cash">
                     <label>
-                      <span>{paymentMethod === 'cash' ? 'Montant reçu' : 'Part en espèces'}</span>
+                      <span>{paymentMethod === 'cash' ? 'Montant reçu' : paymentMethod === 'credit' ? 'Acompte en espèces' : 'Part en espèces'}</span>
                       <input type="number" min="0" step="0.01" inputMode="decimal" value={props.cashReceived}
                         onChange={e => props.onCashReceivedChange(e.target.value)}
                         placeholder={paymentMethod === 'cash' ? amount(total) : '0'} />
@@ -598,6 +612,12 @@ export default function PosTerminal(props: Props) {
                         ))}
                       </div>
                     )}
+                    {paymentMethod === 'credit' && <>
+                      <label><span>À payer avant le</span><input type="date" value={props.dueDate} onChange={e => props.onDueDateChange(e.target.value)} /></label>
+                      {customer
+                        ? <p className="caisse-result"><span>Reste à crédit</span><strong>{amount(props.cardValue)} {props.currency}</strong></p>
+                        : <button type="button" className="caisse-result is-missing caisse-pick" onClick={() => { setCustomerQuery(''); setCustomerOpen(true) }}>Choisissez un client enregistré</button>}
+                    </>}
                     {paymentMethod === 'mixed' && <p className="caisse-result"><span>Reste par carte</span><strong>{amount(props.cardValue)} {props.currency}</strong></p>}
                   </div>
                 )}
@@ -610,6 +630,7 @@ export default function PosTerminal(props: Props) {
                       <p><span>Sous-total</span><span>{amount(props.subtotal)} {props.currency}</span></p>
                       <p><span>Remises</span><span>−{amount(props.discountTotal)} {props.currency}</span></p>
                     </>}
+                    {props.points.used > 0 && <p><span>Points de fidélité</span><span>−{amount(props.points.amount)} {props.currency}</span></p>}
                     <p className="caisse-total"><span>Total</span><strong>{amount(total)} <i>{props.currency}</i></strong></p>
                   </div>
   
@@ -619,7 +640,7 @@ export default function PosTerminal(props: Props) {
                     </button>
                   ) : (
                     <button type="button" className="caisse-pay" disabled={!canCheckout} onClick={onCheckout}>
-                      <span>{busy ? 'Validation…' : 'Encaisser'}</span>{!busy && <kbd>F9</kbd>}
+                      <span>{busy ? 'Validation…' : paymentMethod === 'credit' ? 'Vendre à crédit' : 'Encaisser'}</span>{!busy && <kbd>F9</kbd>}
                     </button>
                   )}
                 </div>

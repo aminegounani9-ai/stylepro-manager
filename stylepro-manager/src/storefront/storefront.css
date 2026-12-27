@@ -427,3 +427,12 @@ html[dir="rtl"] .storefront .sf-field input[type="tel"] { direction: ltr; paddin
   html { scroll-behavior: auto; }
   .storefront *, .storefront *::before, .storefront *::after, .storefront dialog::backdrop { animation: none !important; transition: none !important; }
 }
+
+/* Promotions */
+.sf-badge.is-promo { background: var(--sf-accent); color: var(--sf-on-accent); }
+.storefront s { margin-inline-start: 8px; font-size: .78em; font-weight: 400; color: var(--sf-muted); }
+.sf-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+.sf-code input { min-height: 46px; padding: 0 16px; border: 1px solid var(--sf-line); border-radius: 23px; background: var(--sf-surface); color: var(--sf-ink); font: inherit; }
+.sf-code > p { grid-column: 1 / -1; font-size: 14px; color: var(--sf-ink); }
+.sf-code.is-on { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.sf-card-foot s { display: block; margin: 0; }

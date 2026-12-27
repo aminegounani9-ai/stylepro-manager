@@ -42,6 +42,9 @@ const AR = {
   'Impossible d’envoyer la commande. Vérifiez votre connexion puis réessayez.': 'تعذر إرسال الطلب. تحقق من الاتصال ثم أعد المحاولة.',
   'La boutique confirmera la disponibilité et la livraison avec vous.': 'سيؤكد المتجر معك التوفر والتوصيل.',
   'Commande envoyée': 'تم إرسال الطلب', 'Numéro de commande': 'رقم الطلب', 'Continuer mes achats': 'مواصلة التسوق',
+  // Promo codes
+  'Code promo': 'رمز التخفيض', 'Appliquer': 'تطبيق', 'Code appliqué': 'تم تطبيق الرمز', 'Réduction': 'التخفيض',
+  'Ce code promo n’est pas valable.': 'رمز التخفيض هذا غير صالح.', 'Votre panier est trop petit pour ce code.': 'مبلغ سلتك أقل من الحد المطلوب لهذا الرمز.', 'Impossible de vérifier ce code. Réessayez.': 'تعذر التحقق من الرمز. أعد المحاولة.',
   // States and theme preview
   'Préparation de la boutique…': 'جارٍ تحضير المتجر…', 'Boutique indisponible': 'المتجر غير متاح', 'Réessayer': 'إعادة المحاولة',
   'Lien boutique invalide.': 'رابط المتجر غير صالح.', 'Cette boutique est introuvable ou indisponible.': 'هذا المتجر غير موجود أو غير متاح.', 'Impossible de charger la boutique.': 'تعذر تحميل المتجر.',
