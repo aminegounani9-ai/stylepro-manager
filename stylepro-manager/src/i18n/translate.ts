@@ -8,7 +8,7 @@ const normalise = (text: string) => text
   .trim().replace(/’/g, "'")
 const coreOf = (text: string) => normalise(EDGES.exec(text)?.[2] ?? text)
 
-type Pattern = { test: RegExp; result: string }
+type Pattern = { test: RegExp; result: string; words: number }
 
 function buildDictionary(sources: Record<string, string>[]) {
   const exact = new Map<string, string>()
@@ -21,11 +21,11 @@ function buildDictionary(sources: Record<string, string>[]) {
         continue
       }
       const body = normalise(french).split('{}').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]+?)')
-      patterns.push({ test: new RegExp(`^${body}$`, 'u'), result: arabic })
+      patterns.push({ test: new RegExp(`^${body}$`, 'u'), result: arabic, words: french.replaceAll('{}', '').length })
     }
   }
   // The most specific wording first, so that a general pattern never hides a precise one.
-  patterns.sort((a, b) => b.test.source.length - a.test.source.length)
+  patterns.sort((a, b) => b.words - a.words)
   return { exact, patterns }
 }
 

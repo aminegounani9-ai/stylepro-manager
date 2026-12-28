@@ -1,0 +1,65 @@
+/* Same layer as stylepro-ui.css, for the reason explained there. */
+@layer stylepro-ui {
+  .app .stock-module { display: grid !important; gap: 16px !important; min-width: 0 !important; }
+  .app .stock-module > * { min-width: 0 !important; margin: 0 !important; }
+  .app .dashboard-content .stock-module.stock-module > .panel { margin: 0 !important; }
+  .app .dashboard-content .stock-module.stock-module > .panel.sm-head { padding-bottom: 0 !important; }
+  .app .dashboard-content .stock-module .stock-insights-module { padding: 22px !important; border: 1px solid var(--border) !important; border-radius: var(--r-card) !important; background: var(--surface) !important; }
+  .app .dashboard-content .stock-module .sm-picked.sm-picked .icon-button.icon-button { display: inline-grid !important; place-items: center !important; width: 42px !important; min-width: 42px !important; height: 42px !important; min-height: 0 !important; padding: 0 !important; }
+  .app .dashboard-content .stock-module .sm-picked.sm-picked .icon-button.icon-button svg { width: 18px !important; height: 18px !important; }
+  .app .sm-title { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; }
+  .app .sm-title h2 { margin: 0 !important; font-size: 24px !important; }
+  .app .sm-title p { margin: 2px 0 0 !important; color: var(--muted) !important; }
+  .app .sm-kpis { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 10px !important; margin: 0 0 18px !important; }
+  .app .sm-kpis > * { display: grid !important; gap: 4px !important; align-content: space-between !important; min-width: 0 !important; padding: 12px 14px !important; border: 0 !important; border-radius: 12px !important; background: var(--soft) !important; color: var(--text) !important; font: inherit !important; text-align: start !important; }
+  .app .sm-kpis span { color: var(--muted) !important; font-size: 13px !important; line-height: 1.35 !important; }
+  .app .sm-kpis strong { font-size: 20px !important; font-weight: 600 !important; font-variant-numeric: tabular-nums !important; overflow-wrap: anywhere !important; }
+  .app .sm-kpis button { cursor: pointer !important; }
+  .app .sm-kpis button:hover { outline: 1px solid currentColor !important; }
+  .app .sm-kpis .is-warn, .app .sm-kpis .is-warn > * { background-color: var(--warn-bg) !important; color: var(--warn) !important; }
+  .app .sm-kpis .is-bad, .app .sm-kpis .is-bad > * { background-color: var(--bad-bg) !important; color: var(--bad) !important; }
+  .app .sm-tabs { display: flex !important; gap: 4px !important; margin: 14px -4px 0 !important; overflow-x: auto !important; scrollbar-width: none !important; border-top: 1px solid var(--border) !important; }
+  .app .sm-tabs button { display: inline-flex !important; flex: 0 0 auto !important; align-items: center !important; gap: 8px !important; min-height: 50px !important; padding: 0 14px !important; border: 0 !important; border-bottom: 3px solid transparent !important; background: none !important; color: var(--muted) !important; font: inherit !important; font-weight: 500 !important; cursor: pointer !important; }
+  .app .sm-tabs button:hover { color: var(--text) !important; }
+  .app .sm-tabs button[aria-pressed=true] { border-bottom-color: var(--accent) !important; color: var(--accent) !important; }
+  .app .stock-module :is(.sm-tabs, .sm-operations, .sm-kpis, .sm-suggestions) button:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: -2px !important; }
+  .app .sm-toolbar { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 10px !important; margin: 0 0 12px !important; }
+  .app .sm-toolbar h3 { display: flex !important; flex: 1 1 220px !important; align-items: center !important; gap: 8px !important; margin: 0 !important; font-size: 17px !important; }
+  .app .dashboard-content .sm-toolbar select.sm-toolbar, .app .dashboard-content .sm-toolbar > select { width: auto !important; flex: 0 1 210px !important; }
+  .app .dashboard-content .sm-toolbar .sm-search { display: flex !important; flex: 1 1 260px !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; margin: 0 !important; padding: 0 12px !important; border: 1px solid var(--border-strong) !important; border-radius: var(--r-control) !important; background: var(--surface) !important; }
+  .app .sm-search:focus-within { border-color: var(--accent) !important; }
+  .app .sm-search svg { flex: none !important; color: var(--muted) !important; }
+  .app .dashboard-content .sm-search.sm-search input.sm-search, .app .dashboard-content .sm-toolbar .sm-search > input:not([type=checkbox], [type=radio], [type=range], [type=file]) { flex: 1 !important; min-width: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; outline: 0 !important; }
+  .app .sm-count { margin: 0 0 8px !important; color: var(--muted) !important; font-size: 13.5px !important; }
+  .app .sm-article { display: grid !important; gap: 1px !important; min-width: 0 !important; text-align: start !important; }
+  .app .sm-article small { display: block !important; color: var(--muted) !important; }
+  .app .stock-module td .fp-actions { flex-wrap: nowrap !important; }
+  .app .sm-more { margin: 14px auto 0 !important; }
+  .app .sm-operations { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .app .sm-operations button { display: flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; min-height: 48px !important; padding: 0 10px !important; border: 1px solid var(--border-strong) !important; border-radius: var(--r-control) !important; background: var(--surface) !important; color: var(--text) !important; font: inherit !important; font-weight: 500 !important; cursor: pointer !important; }
+  .app .sm-operations button[aria-pressed=true] { border-color: var(--accent) !important; background: var(--accent) !important; color: var(--on-accent) !important; }
+  .app .sm-help { margin: 10px 0 14px !important; color: var(--muted) !important; }
+  .app .sm-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important; gap: 14px !important; align-items: end !important; }
+  .app .sm-form > .field { margin: 0 !important; }
+  .app .sm-picker { grid-column: 1 / -1 !important; }
+  .app .sm-picker .field { margin: 0 !important; }
+  .app .sm-picked { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px 20px !important; padding: 10px 14px !important; border: 1px solid var(--accent) !important; border-radius: var(--r-control) !important; }
+  .app .sm-picked .sm-article { flex: 1 1 200px !important; }
+  .app .sm-suggestions { display: grid !important; margin-top: 6px !important; border: 1px solid var(--border) !important; border-radius: var(--r-control) !important; overflow: hidden !important; }
+  .app .sm-suggestions button { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; min-height: 52px !important; padding: 8px 14px !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; background: var(--surface) !important; color: var(--text) !important; font: inherit !important; text-align: start !important; cursor: pointer !important; }
+  .app .sm-suggestions button:last-child { border-bottom: 0 !important; }
+  .app .sm-suggestions button:hover { background: var(--soft) !important; }
+  .app .sm-shortcuts { display: flex !important; flex-wrap: wrap !important; gap: 10px !important; }
+  @media (max-width: 1100px) { .app .sm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+  @media (max-width: 760px) {
+    .app .sm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+    .app .sm-kpis > :nth-child(3) { grid-column: 1 / -1 !important; }
+    .app .sm-kpis strong { font-size: 18px !important; }
+    .app .sm-tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0 !important; }
+    .app .sm-tabs button { flex-direction: column !important; justify-content: center !important; gap: 4px !important; min-height: 60px !important; padding: 0 2px !important; font-size: 13px !important; }
+    .app .sm-operations { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .app .dashboard-content .sm-toolbar > select { flex: 1 1 100% !important; }
+    .app .sm-toolbar > .secondary-button { flex: 1 !important; }
+    .app .sm-form, .app .sm-shortcuts { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
+  }
+}

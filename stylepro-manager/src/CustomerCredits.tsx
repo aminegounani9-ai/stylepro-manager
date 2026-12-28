@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { HandCoins, MessageCircle, RefreshCw, Trash2, X } from 'lucide-react'
+import { HandCoins, MessageCircle, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { fetchAll } from './lib/paging'
+import { printTable } from './lib/printPreview'
 import { featureError } from './lib/featureErrors'
 import { openCashSession } from './lib/cashSession'
 import { whatsappLink } from './lib/phone'
@@ -85,13 +86,23 @@ export default function CustomerCredits({ storeId, userId, storeName, currency, 
     setBusy(false)
   }
 
+  function print() {
+    const opened = printTable({
+      title: 'Ventes à crédit', storeName, format: 'a4',
+      summary: [['Total à recevoir', money(due.reduce((sum, row) => sum + row.remaining, 0))], ['En retard', money(due.filter(row => row.late).reduce((sum, row) => sum + row.remaining, 0))]],
+      columns: ['Client', 'Téléphone', 'Facture', 'Échéance', `Montant (${currency})`, `Reste à payer (${currency})`, 'Statut'],
+      rows: visible.map(row => [row.customer?.full_name, row.customer?.phone, `#${row.sale?.sale_number ?? '—'}`, row.due_date && new Date(row.due_date).toLocaleDateString('fr-DZ'), Number(row.amount).toLocaleString('fr-DZ'), row.remaining.toLocaleString('fr-DZ'), row.late ? 'En retard' : row.remaining > 0 ? 'En cours' : 'Payé']),
+    })
+    if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
+  }
   const reminder = (row: typeof rows[number]) => whatsappLink(row.customer?.phone,
     `Bonjour ${row.customer?.full_name ?? ''}, il reste ${money(row.remaining)} à régler sur votre achat n° ${row.sale?.sale_number ?? ''} chez ${storeName}. Merci !\n\nمرحبا، بقي مبلغ ${money(row.remaining)} من مشترياتكم رقم ${row.sale?.sale_number ?? ''} لدى ${storeName}. شكرا لكم!`)
 
   return <section className="panel fp">
     <div className="panel-heading">
       <div className="panel-title"><HandCoins size={22} /><div><h2>Ventes à crédit</h2><p>Ce que vos clients vous doivent. Une vente à crédit se fait depuis la caisse, avec le bouton « Crédit ».</p></div></div>
-      <button type="button" className="secondary-button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Actualiser</button>
+      <div className="fp-actions"><button type="button" className="secondary-button" onClick={print} disabled={!visible.length}><Printer size={15} /> Imprimer</button>
+        <button type="button" className="secondary-button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Actualiser</button></div>
     </div>
     {error && <p className={missing ? 'fp-note' : 'fp-note is-bad'} role="alert">{error}</p>}
     {notice && <p className="fp-note is-ok" role="status">{notice}</p>}

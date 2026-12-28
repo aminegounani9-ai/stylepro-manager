@@ -1,5 +1,6 @@
 import { translateDocument } from '../i18n/translate'
-export type PrintPageFormat = 'auto' | 'a4' | 'a4-landscape' | 'thermal'
+
+export type PrintPageFormat = 'auto' | 'a4' | 'a4-landscape' | 'thermal' | 'thermal-58'
 
 type PrintProfile = { logo_url?: string | null; phone?: string | null; address?: string | null; whatsapp?: string | null }
 
@@ -7,10 +8,25 @@ type PrintPreviewOptions = {
   title: string
   storeName: string
   subtitle?: string
-  content: string
+  /** A function when a ticket needs another layout than a sheet: the format can be changed in the preview. */
+  content: string | ((thermal: boolean) => string)
   format?: PrintPageFormat
   popup?: Window | null
 }
+
+type PrintColumn = string | { label: string; align?: 'start' | 'center' | 'end' }
+type PrintTableOptions = Omit<PrintPreviewOptions, 'content'> & {
+  summary?: [label: string, value: string | number][]
+  columns: PrintColumn[]
+  rows: (string | number | null | undefined)[][]
+  note?: string
+  empty?: string
+}
+
+const FORMATS: [PrintPageFormat, string][] = [
+  ['auto', 'Papier de l’imprimante'], ['a4', 'A4 portrait'], ['a4-landscape', 'A4 paysage'], ['thermal', 'Ticket 80 mm'], ['thermal-58', 'Ticket 58 mm'],
+]
+const FORMAT_KEY = 'stylepro-print-format:'
 
 function getStorePrintProfile(): PrintProfile {
   try {
@@ -32,10 +48,79 @@ export function escapePrintHtml(value: unknown): string {
   })[character]!)
 }
 
+/** The general paper setting was changed: it applies again to every kind of document. */
+export function forgetPrintFormats() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith(FORMAT_KEY)) localStorage.removeItem(key)
+}
+
+const isTicket = (format: PrintPageFormat) => format === 'thermal' || format === 'thermal-58'
+
+/** Tickets, and any document sent to a narrow printer: black on white, one column, wide tables turned into short records. */
+const ticketStyles = (scope: string) => `
+  ${scope} .document{color:#000;font-size:12px;line-height:1.35}
+  ${scope} .document *{color:#000}
+  ${scope} .document-brand{display:block;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed #000;text-align:center}
+  ${scope} .document-logo{max-width:34mm;max-height:18mm;margin:0 auto 5px}
+  ${scope} .document-store{font-size:16px}
+  ${scope} .document-title{font-size:14px}
+  ${scope} .document-side{margin-top:4px;text-align:center;font-size:11px}
+  ${scope} .document-content :is(h2,h3){font-size:13px;margin:10px 0 5px}
+  ${scope} .document-content table{margin:8px 0;font-size:12px}
+  ${scope} .document-content :is(th,td){padding:4px 2px;border:0;border-bottom:1px dashed #777;background:none}
+  ${scope} .document-content tbody tr:nth-child(even) td{background:none}
+  ${scope} .summary-grid{display:block;margin:6px 0}
+  ${scope} .summary-card{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border:0;border-bottom:1px dashed #777;border-radius:0;background:none}
+  ${scope} .summary-card :is(span,strong){margin:0;font-size:12px}
+  ${scope} .deposit-signatures{display:block}
+  ${scope} .deposit-signatures span{display:block;margin-top:12px;padding-bottom:12mm}
+  ${scope} .document-footer{display:block;text-align:center;font-size:10px;border-top:1px dashed #000}
+  ${scope} table.wide,${scope} table.wide tbody{display:block}
+  ${scope} table.wide :is(colgroup,thead){display:none}
+  ${scope} table.wide tr{display:block;padding:5px 0;border-bottom:1px dashed #000}
+  ${scope} table.wide td{display:flex;justify-content:space-between;gap:8px;padding:1px 0;border:0;text-align:end!important}
+  ${scope} table.wide td::before{content:attr(data-label);flex:none;font-weight:400}
+  ${scope} table.wide td:first-child{display:block;font-weight:700;text-align:start!important}
+  ${scope} table.wide td:first-child::before{content:none}
+`
+
+const NUMERIC = /^[-+−]?\s?\d[\d\s.,\u00a0\u202f]*(?:%|DZD|DA|EUR|USD|MAD|TND|m)?$/
+
+/** Next to Arabic, "0550 00 11" would read "11 00 0550": a narrow space keeps the groups of a number in order. */
+function keepNumbersInOrder(root: HTMLElement) {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    const next = (node.nodeValue ?? '').replace(/(\d)[ \u00a0](?=\d{2,3}(?![\d:]))/g, '$1\u202f')
+    if (next !== node.nodeValue) node.nodeValue = next
+  }
+}
+
+/** Amounts line up on the right, and each cell knows its heading for the ticket layout. */
+function prepareTables(root: HTMLElement) {
+  for (const table of root.querySelectorAll('table')) {
+    const headings = [...table.querySelectorAll('thead th')]
+    const rows = [...table.querySelectorAll<HTMLTableRowElement>('tbody tr')].filter(row => row.cells.length === headings.length)
+    if (!headings.length || !rows.length) continue
+    table.classList.toggle('wide', headings.length > 3)
+    headings.forEach((heading, column) => {
+      const cells = rows.map(row => row.cells[column])
+      const filled = cells.map(cell => cell.textContent?.trim() ?? '').filter(text => text && text !== '—')
+      // A phone number or a barcode is a text, not an amount.
+      const numeric = column > 0 && filled.length > 0 && filled.every(text => NUMERIC.test(text) && !/^0\d|^\d{8,}$/.test(text))
+      if (numeric) for (const cell of [heading, ...cells]) cell.classList.add('num')
+      for (const cell of cells) {
+        cell.dataset.label = heading.textContent?.trim() ?? ''
+        // References and dates contain hyphens, where a line would otherwise break.
+        if (/^\S{2,22}$/.test(cell.textContent?.trim() ?? '')) cell.classList.add('code')
+      }
+    })
+  }
+}
+
 /**
  * Opens a branded, on-screen document preview. Printing is user-triggered from
- * the preview toolbar so the document can be checked before opening the native
- * print dialog / Save as PDF flow.
+ * the preview toolbar so the document can be checked, and its paper changed,
+ * before opening the native print dialog / Save as PDF flow.
  */
 export function openPrintPreview({
   title,
@@ -48,23 +133,17 @@ export function openPrintPreview({
   const popup = suppliedPopup === undefined ? window.open('', '_blank') : suppliedPopup
   if (!popup || popup.closed) return false
 
-  const effectiveFormat: PrintPageFormat = format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
-  const page = effectiveFormat === 'a4-landscape' ? 'A4 landscape' : effectiveFormat === 'a4' ? 'A4 portrait' : 'auto'
-  const isThermal = effectiveFormat === 'thermal'
-  const sheetWidth = effectiveFormat === 'auto' ? '100%' : isThermal ? '80mm' : effectiveFormat === 'a4-landscape' ? '297mm' : '210mm'
-  const previewWidth = effectiveFormat === 'auto' ? 'min(100%, 1000px)' : `min(${sheetWidth},calc(100% - 32px))`
-  const previewMinHeight = isThermal ? '0' : effectiveFormat === 'auto' ? 'auto' : effectiveFormat === 'a4-landscape' ? '210mm' : '297mm'
-  const pageMargin = isThermal ? '3mm' : '12mm'
-  // Match the printable content width to the A4 page area after 12 mm margins.
-  const printSheetWidth = effectiveFormat === 'a4' ? '186mm' : effectiveFormat === 'a4-landscape' ? '273mm' : isThermal ? '74mm' : 'auto'
-  const printProfile = getStorePrintProfile()
-  const logoUrl = typeof printProfile.logo_url === 'string' && /^https?:\/\//i.test(printProfile.logo_url) ? printProfile.logo_url : ''
-  const profileBlock = [
-    logoUrl ? '<div class="document-profile-logo"><img src="' + escapePrintHtml(logoUrl) + '" alt="Logo boutique"></div>' : '',
-    [printProfile.phone ? 'Téléphone : ' + escapePrintHtml(printProfile.phone) : '', printProfile.whatsapp ? 'WhatsApp : ' + escapePrintHtml(printProfile.whatsapp) : '', printProfile.address ? escapePrintHtml(printProfile.address) : ''].filter(Boolean).join(' · ')
-      ? '<div class="document-profile-contact">' + [printProfile.phone ? 'Téléphone : ' + escapePrintHtml(printProfile.phone) : '', printProfile.whatsapp ? 'WhatsApp : ' + escapePrintHtml(printProfile.whatsapp) : '', printProfile.address ? escapePrintHtml(printProfile.address) : ''].filter(Boolean).join(' · ') + '</div>' : '',
-  ].filter(Boolean).join('')
-  const pageLabel = isThermal ? 'APERÇU THERMIQUE · 80 MM' : effectiveFormat === 'a4-landscape' ? 'APERÇU A4 · PAYSAGE' : effectiveFormat === 'a4' ? 'APERÇU A4 · PORTRAIT' : 'APERÇU · FORMAT PILOTÉ PAR L’IMPRIMANTE'
+  const formatKey = FORMAT_KEY + title.replace(/\s*#.*$/, '')
+  const remembered = localStorage.getItem(formatKey) as PrintPageFormat | null
+  const initialFormat: PrintPageFormat = remembered && FORMATS.some(([key]) => key === remembered) ? remembered
+    : format === 'auto' && localStorage.getItem('stylepro-print-size') === '80mm' ? 'thermal' : format
+  const profile = getStorePrintProfile()
+  const logoUrl = typeof profile.logo_url === 'string' && /^https?:\/\//i.test(profile.logo_url) ? profile.logo_url : ''
+  const contact = [
+    profile.phone ? 'Téléphone : ' + escapePrintHtml(profile.phone) : '',
+    profile.whatsapp && profile.whatsapp !== profile.phone ? 'WhatsApp : ' + escapePrintHtml(profile.whatsapp) : '',
+    profile.address ? escapePrintHtml(profile.address) : '',
+  ].filter(Boolean).map(line => `<div>${line}</div>`).join('')
 
   popup.document.open()
   popup.document.write(`<!doctype html>
@@ -75,72 +154,136 @@ export function openPrintPreview({
 <title>${escapePrintHtml(title)} — ${escapePrintHtml(storeName)}</title>
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:#e9e6df;color:#202b39;font-family:Arial,Helvetica,sans-serif}
-  .preview-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:#24354b;color:#fff;box-shadow:0 3px 14px #17223322}
-  .preview-toolbar strong{font-size:13px;letter-spacing:.2px}
-  .preview-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .preview-actions button{border:1px solid #ffffff55;border-radius:8px;padding:9px 13px;background:#ffffff16;color:#fff;font-weight:700;cursor:pointer}
-  .preview-actions .primary{background:#b58b54;border-color:#b58b54;color:#172233}
-  .preview-sheet{box-sizing:border-box;width:${previewWidth};min-height:${previewMinHeight};margin:24px auto;padding:${pageMargin};background:#fff;box-shadow:0 8px 32px #17223320;overflow-wrap:anywhere}
-  .document-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:18px;border-bottom:2px solid #b58b54}
-  .document-store{font-size:${isThermal ? '12px' : '17px'};font-weight:800;color:#24354b}
-  .document-title{margin:5px 0 4px;font-size:${isThermal ? '13px' : '22px'};letter-spacing:.3px;color:#24354b}
-  .document-subtitle{margin:0;color:#687383;font-size:${isThermal ? '8px' : '11px'}}
-  .document-profile-logo{margin:-4px 0 8px}.document-profile-logo img{display:block;max-width:110px;max-height:64px;object-fit:contain}.document-profile-contact{margin:0 0 12px;color:#687383;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
-  .document-generated{font-size:${isThermal ? '8px' : '10px'};color:#687383;text-align:right;white-space:nowrap}
-  .document-content{font-size:${isThermal ? '8px' : '11px'};color:#202b39}
-  .document-content table{width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;margin:12px 0}
-  .document-content th,.document-content td{min-width:0;padding:${isThermal ? '4px 3px' : '8px'};border:1px solid #d8dce2;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
-  .document-content th{background:#f0ece4;color:#24354b;font-weight:800}
-  [dir=rtl] :is(.document-content th,.document-content td){text-align:right}
-  .document-content tr{break-inside:avoid}
-  .document-content .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-  .document-content .summary-card{border:1px solid #d8dce2;border-radius:8px;padding:9px}
-  .document-content .summary-card span{display:block;color:#687383;font-size:9px}
-  .document-content .summary-card strong{display:block;margin-top:5px;font-size:14px;color:#24354b}
-  .document-footer{margin-top:22px;padding-top:9px;border-top:1px solid #d8dce2;color:#687383;font-size:9px;display:flex;justify-content:space-between;gap:10px}
-  ${isThermal ? '.document-profile-logo img{max-width:58px;max-height:38px}.document-profile-contact{font-size:7px;margin-bottom:6px}.preview-sheet{padding:3mm}.document-brand{display:block;margin-bottom:8px;padding-bottom:6px}.document-generated{text-align:left;margin-top:5px}.document-title{font-size:13px}.document-content{font-size:8px}.document-content table{width:100%;table-layout:fixed;font-size:7px}.document-content th,.document-content td{padding:3px 2px;overflow-wrap:anywhere}.document-content .summary-grid{grid-template-columns:1fr}.document-content .summary-card{padding:5px}.document-content .summary-card strong{font-size:10px}.document-footer{display:block;font-size:7px}' : ''}
-  @page{${page === 'auto' ? '' : `size:${page};`}margin:${pageMargin}}
+  html,body{margin:0;padding:0;background:#e6e7f0;color:#1a1c34;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans Arabic',Tahoma,sans-serif}
+  .preview-toolbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 18px;background:#1b1b55;color:#fff}
+  .preview-toolbar strong{font-size:15px}
+  .preview-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .preview-actions label{display:flex;align-items:center;gap:8px;font-size:14px}
+  .preview-actions :is(button,select){min-height:44px;padding:0 14px;border:1px solid #ffffff55;border-radius:10px;background:#ffffff1a;color:#fff;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .preview-actions select option{color:#1a1c34}
+  .preview-actions .primary{border-color:#f2a516;background:#f2a516;color:#1a1c34}
+  .preview-actions :focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .preview-hint{flex-basis:100%;margin:0;color:#cfd0ee;font-size:13px}
+  .document{width:min(100% - 32px,210mm);min-height:120mm;margin:24px auto;padding:12mm;background:#fff;box-shadow:0 6px 28px #1b1b5524;font-size:13px;line-height:1.45;overflow-wrap:break-word}
+  [data-format=a4] .document{min-height:297mm}
+  [data-format=a4-landscape] .document{width:min(100% - 32px,297mm);min-height:210mm}
+  [data-format=thermal] .document{width:80mm;min-height:0;padding:4mm}
+  [data-format=thermal-58] .document{width:58mm;min-height:0;padding:3mm}
+  .document-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:12px;margin-bottom:16px;border-bottom:2px solid #3a3ac2}
+  .document-logo{display:block;max-width:42mm;max-height:20mm;margin-bottom:8px;object-fit:contain}
+  .document-store{font-size:18px;font-weight:700}
+  .document-title{margin:4px 0;font-size:22px;line-height:1.2;color:#3a3ac2}
+  .document-subtitle{margin:0;color:#565a78}
+  .document-side{flex:0 1 38%;color:#565a78;font-size:12px;text-align:end}
+  .document-content :is(h2,h3){margin:18px 0 8px;font-size:16px;break-after:avoid}
+  .document-content p{margin:7px 0}
+  .document-content table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}
+  .document-content :is(th,td){padding:7px 8px;border-bottom:1px solid #d5d7e6;text-align:start;vertical-align:top}
+  .document-content th{border-bottom:1.5px solid #3a3ac2;background:#eeeefb;font-weight:700}
+  .document-content tbody tr:nth-child(even) td{background:#f8f8fd}
+  .document-content .num{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .document-content .code{white-space:nowrap}
+  .document-content small{font-size:.92em;color:#565a78}
+  .document-content .fill-in{display:inline-block;min-width:18mm;height:6mm;border:1px solid #8b8fae;border-radius:3px}
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(38mm,1fr));gap:8px;margin:12px 0}
+  .summary-card{padding:9px 11px;border:1px solid #d5d7e6;border-radius:8px;background:#f8f8fd;break-inside:avoid}
+  .summary-card span{display:block;color:#565a78;font-size:12px}
+  .summary-card strong{display:block;margin-top:3px;font-size:15px;overflow-wrap:anywhere}
+  .deposit-receipt-banner,.deposit-receipt-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-bottom:8px}
+  .deposit-receipt-banner{font-size:15px;font-weight:700}
+  .deposit-signatures{display:flex;gap:24px;margin-top:20px;break-inside:avoid}
+  .deposit-signatures span{flex:1;padding-bottom:20mm;border-bottom:1px solid #8b8fae}
+  .deposit-receipt-note{color:#565a78;font-size:12px}
+  .order-report-card{margin-top:16px;padding-top:4px;border-top:1px solid #d5d7e6}
+  .document-footer{margin-top:20px;padding-top:8px;border-top:1px solid #d5d7e6;color:#565a78;font-size:11px;break-inside:avoid}
+  ${ticketStyles(':is([data-format=thermal],[data-format=thermal-58])')}
+  [data-format=thermal-58] .document-content table,[data-format=thermal-58] .document{font-size:11px}
+  @media(max-width:700px){
+    .preview-toolbar{padding:10px 12px}
+    .preview-actions{width:100%}
+    .preview-actions label{flex:1 1 100%}
+    .preview-actions select{flex:1}
+    .preview-actions button{flex:1}
+    :is([data-format=auto],[data-format=a4],[data-format=a4-landscape]) .document{width:calc(100% - 16px);min-height:0;margin:8px auto;padding:14px;overflow-x:auto}
+  }
   @media print{
     html,body{background:#fff!important}
     .preview-toolbar{display:none!important}
-    .preview-sheet{width:${printSheetWidth};max-width:100%;min-height:0;margin:0;padding:0;box-shadow:none;overflow:visible}
-    .document-content{width:100%;max-width:100%;min-width:0}
-    .document-content table{width:100%;max-width:100%;table-layout:fixed}
-    .document-content th,.document-content td{overflow-wrap:anywhere;word-wrap:break-word}
-    .document-content{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    [data-format] .document{width:auto;min-height:0;margin:0;padding:0;box-shadow:none;overflow:visible}
+    [data-format=thermal] .document{width:72mm}
+    [data-format=thermal-58] .document{width:50mm}
+    .document *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .document-content thead{display:table-header-group}
     .document-content tr{break-inside:avoid;page-break-inside:avoid}
-    .document-footer{break-inside:avoid}
   }
-  @media(max-width:700px){
-    .preview-toolbar{align-items:flex-start;flex-direction:column}
-    .preview-sheet{width:${effectiveFormat === 'auto' ? 'calc(100% - 16px)' : `min(${sheetWidth},calc(100% - 16px))`};margin:8px auto;padding:${isThermal ? '3mm' : '12px'};overflow-wrap:anywhere}
-  }
+  @media print and (max-width:100mm){${ticketStyles('[data-format=auto]')}}
 </style>
+<style id="page-size"></style>
 </head>
-<body>
+<body data-format="${initialFormat}">
   <div class="preview-toolbar">
-    <div><strong>${pageLabel} · ${escapePrintHtml(title)}</strong>${effectiveFormat === 'auto' ? '<div style="margin-top:4px;font-size:11px;color:#dbe2eb">Le format papier final sera celui de l’imprimante choisie dans la fenêtre d’impression.</div>' : ''}</div>
+    <strong>${escapePrintHtml(title)}</strong>
     <div class="preview-actions">
-      <button class="primary" id="print-document" type="button">Imprimer / Enregistrer en PDF</button>
+      <label>Papier<select id="print-format">${FORMATS.map(([key, label]) => `<option value="${key}"${key === initialFormat ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+      <button class="primary" id="print-document" type="button">Imprimer ou enregistrer en PDF</button>
       <button id="close-preview" type="button">Fermer</button>
     </div>
+    <p class="preview-hint">Dans la fenêtre d’impression, choisissez la même taille de papier.</p>
   </div>
-  <main class="preview-sheet">
+  <main class="document">
     <header class="document-brand">
-      <div><div class="document-store">${escapePrintHtml(storeName)}</div><h1 class="document-title">${escapePrintHtml(title)}</h1><p class="document-subtitle">${escapePrintHtml(subtitle)}</p></div>
-      <div class="document-generated">Généré le<br>${escapePrintHtml(new Date().toLocaleString('fr-DZ'))}</div>
+      <div>${logoUrl ? `<img class="document-logo" src="${escapePrintHtml(logoUrl)}" alt="">` : ''}<div class="document-store">${escapePrintHtml(storeName)}</div><h1 class="document-title">${escapePrintHtml(title)}</h1><p class="document-subtitle">${escapePrintHtml(subtitle)}</p></div>
+      <div class="document-side">${contact}<div>${escapePrintHtml(new Date().toLocaleString('fr-DZ', { dateStyle: 'short', timeStyle: 'short' }))}</div></div>
     </header>
-    ${profileBlock}
-    <section class="document-content">${content}</section>
-    <footer class="document-footer"><span>${escapePrintHtml(storeName)}${printProfile.phone ? " · " + escapePrintHtml(printProfile.phone) : ""}${printProfile.whatsapp ? " · WhatsApp " + escapePrintHtml(printProfile.whatsapp) : ""} · Document généré par StylePro Manager</span><span>Page imprimable / PDF</span></footer>
+    <section class="document-content"></section>
+    <footer class="document-footer">Document généré par StylePro Manager</footer>
   </main>
 </body>
 </html>`)
   popup.document.close()
-  translateDocument(popup.document)
-  popup.document.getElementById('print-document')?.addEventListener('click', () => popup.print())
-  popup.document.getElementById('close-preview')?.addEventListener('click', () => popup.close())
+
+  const target = popup.document
+  const render = (next: PrintPageFormat) => {
+    const ticket = isTicket(next)
+    target.body.dataset.format = next
+    // Page numbers are drawn by the browser in the margin; the paper of a ticket is left to its printer.
+    target.getElementById('page-size')!.textContent = ticket ? '@page{margin:3mm}'
+      : `@page{${next === 'a4' ? 'size:A4 portrait;' : next === 'a4-landscape' ? 'size:A4 landscape;' : ''}margin:12mm;@bottom-right{content:counter(page) " / " counter(pages);font:10px Arial;color:#565a78}}
+        ${next === 'auto' ? '@media (max-width:100mm){@page{margin:3mm}}' : ''}`
+    const section = target.querySelector<HTMLElement>('.document-content')!
+    section.innerHTML = typeof content === 'string' ? content : content(ticket)
+    translateDocument(target)
+    prepareTables(section)
+    keepNumbersInOrder(target.querySelector<HTMLElement>('.document')!)
+  }
+  render(initialFormat)
+
+  target.getElementById('print-format')?.addEventListener('change', event => {
+    const next = (event.target as HTMLSelectElement).value as PrintPageFormat
+    localStorage.setItem(formatKey, next)
+    render(next)
+  })
+  target.getElementById('print-document')?.addEventListener('click', () => {
+    const logo = target.querySelector<HTMLImageElement>('.document-logo')
+    if (!logo || logo.complete) { popup.print(); return }
+    // Without this wait, a slow connection prints the document before its logo.
+    let printed = false
+    const print = () => { if (!printed) { printed = true; popup.print() } }
+    logo.addEventListener('load', print); logo.addEventListener('error', print)
+    popup.setTimeout(print, 3000)
+  })
+  target.getElementById('close-preview')?.addEventListener('click', () => popup.close())
   return true
+}
+
+/** The usual report: a few totals, then a table. */
+export function printTable({ summary = [], columns, rows, note, empty = 'Aucune donnée à imprimer.', ...options }: PrintTableOptions): boolean {
+  const cards = summary.map(([label, value]) => `<div class="summary-card"><span>${escapePrintHtml(label)}</span><strong>${escapePrintHtml(value)}</strong></div>`).join('')
+  const aligned = columns.map(column => typeof column === 'string' ? { label: column, style: '' } : { label: column.label, style: column.align ? ` style="text-align:${column.align}"` : '' })
+  const head = aligned.map(column => `<th${column.style}>${escapePrintHtml(column.label)}</th>`).join('')
+  const body = rows.map(row => `<tr>${row.map((cell, index) => `<td${aligned[index].style}>${cell === '' || cell === null || cell === undefined ? '—' : escapePrintHtml(cell)}</td>`).join('')}</tr>`).join('')
+  return openPrintPreview({
+    ...options,
+    content: `${cards ? `<div class="summary-grid">${cards}</div>` : ''}${rows.length ? `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` : `<p>${escapePrintHtml(empty)}</p>`}${note ? `<p>${escapePrintHtml(note)}</p>` : ''}`,
+  })
 }

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Banknote, PackageCheck, Printer, RefreshCw, Send, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { fetchAll } from './lib/paging'
+import { printTable } from './lib/printPreview'
 import { featureError } from './lib/featureErrors'
 import { CARRIERS, callCarrier } from './lib/carriers'
 import type { CarrierId } from './lib/carriers'
@@ -15,7 +16,7 @@ type Shipment = {
   delivery_id: string; carrier: CarrierId; tracking_number: string | null; status: string; raw_status: string | null; cod_amount: number; carrier_fee: number; return_fee: number
   collected_amount: number | null; collected_at: string | null; label_url: string | null
 }
-type Props = { storeId: string; canEdit: boolean; refreshKey: unknown; currency?: string }
+type Props = { storeId: string; storeName: string; canEdit: boolean; refreshKey: unknown; currency?: string }
 
 const STATUS: Record<string, [label: string, tone: string]> = {
   preparing: ['En préparation', ''], shipped: ['En route', 'is-info'], delivered: ['Livré', 'is-ok'], returned: ['Retourné', 'is-bad'], cancelled: ['Annulé', ''],
@@ -23,7 +24,7 @@ const STATUS: Record<string, [label: string, tone: string]> = {
 const FILTERS = { open: 'À suivre', collect: 'À encaisser', done: 'Encaissés', returned: 'Retournés', all: 'Tous' }
 const tariff = (notes: string | null) => /Livraison:\s*(\d{2})\s*-\s*([^|]+)\|\s*Tarif:\s*([0-9.]+)/i.exec(notes ?? '')
 
-export default function ShipmentsPanel({ storeId, canEdit, refreshKey, currency = 'DZD' }: Props) {
+export default function ShipmentsPanel({ storeId, storeName, canEdit, refreshKey, currency = 'DZD' }: Props) {
   const load = useCallback(async () => {
     void refreshKey // Deliveries changed above: read everything again.
     const [shipments, deliveries, items, accounts] = await Promise.all([
@@ -115,11 +116,21 @@ export default function ShipmentsPanel({ storeId, canEdit, refreshKey, currency 
     finally { setBusy('') }
   }
 
+  function print() {
+    const opened = printTable({
+      title: 'Colis et encaissements', storeName, format: 'a4', subtitle: FILTERS[filter],
+      columns: ['Bon', 'Client', 'Transporteur', 'Suivi', 'Statut du colis', `À encaisser (${currency})`],
+      rows: visible.map(({ delivery, shipment, expected }) => [`BL-${delivery.delivery_number}`, delivery.recipient_name, shipment && CARRIERS[shipment.carrier].name, shipment?.tracking_number, shipment ? STATUS[shipment.status]?.[0] ?? shipment.status : 'Pas encore suivi', shipment?.collected_at ? 'Encaissé' : Number(shipment ? shipment.cod_amount : expected).toLocaleString('fr-DZ')]),
+    })
+    if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
+  }
+
   return <section className="panel fp">
     <div className="panel-heading">
       <div className="panel-title"><Banknote size={22} /><div><h2>Colis et encaissements</h2><p>Où sont vos colis, et l’argent que les transporteurs vous doivent.</p></div></div>
       <div className="fp-actions">
         {canEdit && data.connected.length > 0 && <button type="button" className="secondary-button" onClick={() => void sync()} disabled={Boolean(busy)}><RefreshCw size={15} /> {busy === 'sync' ? 'Mise à jour…' : 'Mettre à jour les statuts'}</button>}
+        <button type="button" className="secondary-button" onClick={print} disabled={!visible.length}><Printer size={15} /> Imprimer</button>
         <button type="button" className="secondary-button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Actualiser</button>
       </div>
     </div>

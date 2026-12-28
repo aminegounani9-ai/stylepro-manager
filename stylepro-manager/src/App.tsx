@@ -30,7 +30,6 @@ import {
   Printer,
   Download,
   Check,
-  Boxes,
   Activity,
   Globe2,
   X,
@@ -39,7 +38,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
-import { escapePrintHtml, openPrintPreview } from './lib/printPreview'
+import { escapePrintHtml, forgetPrintFormats, openPrintPreview, printTable } from './lib/printPreview'
 import { getLocalRecords, cacheServerRecord, enqueueSyncOperation } from './lib/offlineDb'
 import { registerSyncAdapter } from './lib/syncEngine'
 import type { EntityTable } from './lib/offlineDb'
@@ -82,12 +81,12 @@ import { POS_AR_TRANSLATIONS } from './posTranslations'
 import WebOrdersModule from './WebOrdersModule'
 import PurchasesModule from './PurchasesModule'
 import CustomerDepositsModule from './CustomerDepositsModule'
-import StockInsightsModule from './StockInsightsModule'
 import MobileBoutique from './MobileBoutique'
 import CustomerCredits from './CustomerCredits'
 import ExchangePicker from './ExchangePicker'
 import type { ExchangeChoice } from './ExchangePicker'
-import InventoryModule from './InventoryModule'
+import StockModule from './StockModule'
+import { getStableIdempotencyKey, operationFingerprint } from './lib/idempotency'
 import PromoCodesPanel from './PromoCodesPanel'
 import StoreServicesSettings from './StoreServicesSettings'
 import { fetchAll, settled } from './lib/paging'
@@ -100,24 +99,6 @@ import './stylepro.css'
 import './dark-mode-overrides.css'
 import './stylepro-premium.css'
 
-function operationFingerprint(value: unknown): string {
-  const input = JSON.stringify(value)
-  let hash = 2166136261
-  for (let index = 0; index < input.length; index += 1) {
-    hash ^= input.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0')
-}
-
-function getStableIdempotencyKey(scope: string, payload: unknown): string {
-  const storageKey = `stylepro:idempotency:${scope}:${operationFingerprint(payload)}`
-  const existing = localStorage.getItem(storageKey)
-  if (existing) return existing
-  const key = crypto.randomUUID()
-  localStorage.setItem(storageKey, key)
-  return key
-}
 
 
 registerSyncAdapter('deliveries', {
@@ -310,17 +291,6 @@ type POSCartItem = {
   color: string | null
   discount_type: 'amount' | 'percent'
   discount_value: number
-}
-
-type StockMovementHistoryRow = {
-  id: string
-  variant_id: string
-  location_id: string
-  movement_type: string
-  quantity_delta: number
-  unit_cost: number | null
-  reason: string | null
-  created_at: string
 }
 
 type VariantDraft = {
@@ -1586,17 +1556,8 @@ const translationAppliedText = new WeakMap<Text, string>()
 const translationOriginalAttributes = new WeakMap<Element, Map<string, string>>()
 const translationAppliedAttributes = new WeakMap<Element, Map<string, string>>()
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = { cash: 'Espèces', card: 'Carte bancaire', transfer: 'Virement', mixed: 'Paiement mixte', other: 'Autre' }
 const SALE_STATUS_LABELS: Record<string, string> = { completed: 'Terminée', pending: 'En attente', cancelled: 'Annulée' }
-const MOVEMENT_LABELS: Record<string, string> = {
-  in: 'Entrée', out: 'Sortie', adjustment: 'Correction inventaire', opening: 'Stock initial', purchase: 'Entrée de stock',
-  sale: 'Vente', return: 'Retour client', transfer_in: 'Transfert entrant', transfer_out: 'Transfert sortant',
-  damage: 'Sortie de stock', delivery_out: 'Sortie livraison', reservation: 'Réservation', reservation_cancel: 'Réservation annulée',
-}
-
-const STOCK_LOCATIONS = {
-  boutique: '5f2ccda1-58c1-4282-997b-309698834ad7',
-  reserve: 'd67f391c-a873-4b56-a8db-0e709117eae6'
-} as const
 
 const AUDIENCE_LABELS: Record<string, string> = { women: 'Femme', men: 'Homme', unisex: 'Mixte', children: 'Enfant' }
 
@@ -1871,7 +1832,6 @@ export default function App() {
   const [promotionActive, setPromotionActive] = useState(false)
   const [promotionProductIds, setPromotionProductIds] = useState<string[]>([])
   const [promotionSearch, setPromotionSearch] = useState('')
-  const [stockLocation, setStockLocation] = useState<'boutique' | 'reserve'>('boutique')
   const [labelVariants, setLabelVariants] = useState<POSVariant[]>([])
   const [labelSearch, setLabelSearch] = useState('')
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([])
@@ -1897,24 +1857,6 @@ export default function App() {
   const [stockByLocation, setStockByLocation] = useState<
   Record<string, { boutique: number; reserve: number }>
 >({})
-  const [movementVariant, setMovementVariant] = useState('')
-  const [movementType, setMovementType] = useState<'in' | 'out' | 'adjustment'>('in')
-  const [movementQty, setMovementQty] = useState('1')
-  const [movementCost, setMovementCost] = useState('')
-  const [movementReason, setMovementReason] = useState('')
-  const [movementBusy, setMovementBusy] = useState(false)
-  const [transferVariant, setTransferVariant] = useState('')
-  const [transferFrom, setTransferFrom] = useState<'boutique' | 'reserve'>('reserve')
-  const [transferTo, setTransferTo] = useState<'boutique' | 'reserve'>('boutique')
-  const [transferQty, setTransferQty] = useState('1')
-  const [transferReason, setTransferReason] = useState('')
-  const [transferBusy, setTransferBusy] = useState(false)
-  const [movementHistory, setMovementHistory] = useState<StockMovementHistoryRow[]>([])
-  const [historyExpanded, setHistoryExpanded] = useState(false)
-  const [stockSearch, setStockSearch] = useState('')
-  const [stockFilter, setStockFilter] = useState<
-  'all' | 'low' | 'out' | 'available'
->('all')
   const [posCart, setPosCart] = useState<POSCartItem[]>([])
   const [activeCashSessionId, setActiveCashSessionId] = useState<string | null>(null)
   const [posPaymentMethod, setPosPaymentMethod] = useState<PosPaymentMethod>('cash')
@@ -2116,7 +2058,7 @@ export default function App() {
           }
         })
       }
-      const thermal = printSize === '80mm'
+      const content = (thermal: boolean) => {
       const rows = receipt.items.map(item => {
         const details = [item.size, item.color].filter(Boolean).join(' / ')
         const lineTotal = item.quantity * item.unit_price - item.discount
@@ -2128,10 +2070,10 @@ export default function App() {
         ? `<table><thead><tr><th>Article</th><th>Qté</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`
         : `<table><thead><tr><th>Article / variante</th><th>Qté</th><th>Prix unitaire</th><th>Remise</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`
       const payments = receipt.payments.map(payment => {
-        const method = payment.method === 'cash' ? 'Espèces' : payment.method === 'card' ? 'Carte bancaire' : payment.method === 'transfer' ? 'Virement' : payment.method === 'mixed' ? 'Paiement mixte' : payment.method
+        const method = PAYMENT_METHOD_LABELS[payment.method] ?? payment.method
         return `<div class="summary-card"><span>${escapePrintHtml(method)}</span><strong>${escapePrintHtml(payment.amount.toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}))} ${escapePrintHtml(receipt.currency)}</strong></div>`
       }).join('')
-      const content = `<div class="summary-grid">
+      return `<div class="summary-grid">
         <div class="summary-card"><span>Facture de vente</span><strong>#${receipt.sale_number}</strong></div>
         <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(SALE_STATUS_LABELS[receipt.status] ?? receipt.status)}</strong></div>
       </div>
@@ -2147,12 +2089,12 @@ export default function App() {
       ${payments ? '<div class="summary-grid">' + payments + '</div>' : '<p>Aucun détail de paiement disponible.</p>'}
       <p style="text-align:center;margin-top:24px"><strong>Merci pour votre achat !</strong></p>
       ${thermal ? '' : '<p style="margin-top:28px"><strong>Signature :</strong> ____________________________________</p>'}`
+      }
       const opened = openPrintPreview({
         title: 'Bon de vente',
         storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager',
         subtitle: `Facture #${receipt.sale_number} · ${new Date(receipt.created_at).toLocaleString('fr-DZ')} · ${receipt.currency}`,
         content,
-        format: thermal ? 'thermal' : 'auto',
         popup: previewWindow,
       })
       if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon de vente.')
@@ -2206,32 +2148,6 @@ export default function App() {
     available: 0,
   }
 )
-
-const filteredStockVariants = posVariants.filter(variant => {
-  const productName =
-    products.find(product => product.id === variant.product_id)?.name ?? ''
-
-  const searchText = [
-    productName,
-    variant.sku,
-    variant.barcode ?? '',
-    variant.size ?? '',
-    variant.color ?? '',
-  ].join(' ').toLowerCase()
-
-  const quantity = posStocks[variant.id] ?? 0
-  const minimum = Number(variant.min_stock ?? 0)
-
-  const matchesSearch = searchText.includes(stockSearch.trim().toLowerCase())
-
-  const matchesFilter =
-    stockFilter === 'all' ||
-    (stockFilter === 'out' && quantity <= 0) ||
-    (stockFilter === 'low' && quantity > 0 && quantity <= minimum) ||
-    (stockFilter === 'available' && quantity > minimum)
-
-  return matchesSearch && matchesFilter
-})
 
   type AnalyticsData = {
     sales: { id: string; sale_number: number; total: number; status: string; created_at: string; completed_at: string | null }[]
@@ -2922,283 +2838,6 @@ const loadPOSData = useCallback(async () => {
   )
 }, [user, storeId, currentView, loadPOSData])
 
-  const loadMovementHistory = useCallback(async () => {
-  if (!storeId) return
-
-  const { data, error } = await supabase
-    .from('stock_movements')
-    .select('id,variant_id,location_id,movement_type,quantity_delta,unit_cost,reason,created_at')
-    .eq('store_id', storeId)
-    .order('created_at', { ascending: false })
-    .limit(100)
-
-  if (error) throw new Error(error.message)
-  setMovementHistory(data ?? [])
-}, [storeId])
-
-useEffect(() => {
-  if (user && storeId && currentView === 'stock') {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Refresh the movement history when the stock view becomes active.
-    void loadMovementHistory().catch(e =>
-      setError(e instanceof Error ? e.message : String(e))
-    )
-  }
-}, [user, storeId, currentView, loadMovementHistory])
-
-async function saveStockMovement(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault()
-
-  if (!user || !storeId || !movementVariant) return
-
-  const qty = Number(movementQty)
-
-  const minimumQuantity = movementType === 'adjustment' ? 0 : 1
-  if (!Number.isInteger(qty) || qty < minimumQuantity) {
-    setError(
-      movementType === 'adjustment'
-        ? 'La quantité réelle doit être un entier positif ou zéro.'
-        : 'La quantité doit être un entier strictement positif.'
-    )
-    return
-  }
-
-  setMovementBusy(true)
-  setError('')
-
-  try {
-    const locationId = STOCK_LOCATIONS[stockLocation]
-
-    const movements: Array<{ quantity_delta: number }> = []
-    for (let offset = 0; ; offset += 1000) {
-      const page = await supabase.from('stock_movements')
-        .select('id,quantity_delta')
-        .eq('store_id', storeId)
-        .eq('variant_id', movementVariant)
-        .eq('location_id', locationId)
-        .order('id', { ascending: true })
-        .range(offset, offset + 999)
-      if (page.error) throw page.error
-      movements.push(...(page.data ?? []))
-      if ((page.data ?? []).length < 1000) break
-    }
-
-    const current = movements.reduce(
-      (total, movement) => total + Number(movement.quantity_delta),
-      0
-    )
-
-    const delta =
-      movementType === 'in' ? qty :
-      movementType === 'out' ? -qty :
-      qty - current
-
-    if (current + delta < 0) {
-      throw new Error('Stock insuffisant dans ce magasin.')
-    }
-
-    if (movementType === 'adjustment' && delta === 0) {
-      throw new Error('Le stock est déjà correct.')
-    }
-
-    const unitCost = movementCost.trim()
-      ? Number(movementCost)
-      : null
-
-    if (
-      unitCost !== null &&
-      (!Number.isFinite(unitCost) || unitCost < 0)
-    ) {
-      throw new Error('Prix d’achat invalide.')
-    }
-
-    const { error } = await supabase
-      .from('stock_movements')
-      .insert({
-        store_id: storeId,
-        variant_id: movementVariant,
-        location_id: locationId,
-        movement_type:
-          movementType === 'in' ? 'purchase' :
-          movementType === 'out' ? 'damage' :
-          'adjustment',
-        quantity_delta: delta,
-        unit_cost: unitCost,
-        reason: movementReason || 'Mouvement manuel',
-        created_by: user.id
-      })
-
-    if (error) throw error
-
-    setMovementQty('1')
-    setMovementCost('')
-    setMovementReason('')
-
-    await loadPOSData()
-    await loadMovementHistory()
-
-  } catch (err) {
-    setError(
-      err instanceof Error
-        ? `Erreur de mouvement : ${err.message}`
-        : 'Erreur de mouvement.'
-    )
-  } finally {
-    setMovementBusy(false)
-  }
-}
-
-async function saveStockTransfer(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault()
-
-  if (!user || !storeId || !transferVariant) {
-    setError('Veuillez sélectionner un article.')
-    return
-  }
-
-  const qty = Number(transferQty)
-
-  if (!Number.isInteger(qty) || qty <= 0) {
-    setError('La quantité doit être un entier positif.')
-    return
-  }
-
-  if (transferFrom === transferTo) {
-    setError('Les emplacements doivent être différents.')
-    return
-  }
-
-  const sourceLocationId = STOCK_LOCATIONS[transferFrom]
-  const destinationLocationId = STOCK_LOCATIONS[transferTo]
-
-  const availableStock =
-    stockByLocation[transferVariant]?.[transferFrom] ?? 0
-
-  if (qty > availableStock) {
-    setError(
-      `Stock insuffisant. Disponible : ${availableStock}`
-    )
-    return
-  }
-
-  setTransferBusy(true)
-  setError('')
-  setMessage('')
-
-  try {
-    const transferPayload = {
-      variant_id: transferVariant,
-      from_location_id: sourceLocationId,
-      to_location_id: destinationLocationId,
-      quantity: qty,
-      reason: transferReason.trim() || 'Transfert interne'
-    }
-    if (!navigator.onLine) {
-      const key = crypto.randomUUID()
-      await enqueueSyncOperation({
-        idempotency_key: key, dedupe_key: `stock-transfer:${operationFingerprint(transferPayload)}`,
-        store_id: storeId, table_name: 'stock_movements', record_id: key,
-        operation: 'upsert', payload: transferPayload,
-      })
-      setMessage('Transfert sauvegardé localement. Il sera exécuté à la reconnexion.')
-    } else {
-      const transferKey = getStableIdempotencyKey(`stock-transfer:${storeId}`, transferPayload)
-      const { error: transferError } = await supabase.rpc('transfer_stock_idempotent', {
-        p_store_id: storeId, p_variant_id: transferVariant,
-        p_from_location_id: sourceLocationId, p_to_location_id: destinationLocationId,
-        p_quantity: qty, p_reason: transferPayload.reason, p_idempotency_key: transferKey
-      })
-      if (transferError) throw transferError
-      localStorage.removeItem(`stylepro:idempotency:stock-transfer:${storeId}:${operationFingerprint(transferPayload)}`)
-    }
-
-    setTransferQty('1')
-    setTransferReason('')
-    setTransferVariant('')
-
-    await Promise.all([
-      loadPOSData(),
-      loadMovementHistory()
-    ])
-
-    setMessage('Transfert de stock effectué avec succès.')
-  } catch (err) {
-    setError(
-      err instanceof Error
-        ? `Erreur de transfert : ${err.message}`
-        : 'Impossible d’effectuer le transfert.'
-    )
-  } finally {
-    setTransferBusy(false)
-  }
-}
-
-function exportMovementHistoryCSV() {
-  const rows = movementHistory.map(m => {
-    const variant = posVariants.find(v => v.id === m.variant_id)
-    const product = products.find(p => p.id === variant?.product_id)
-    return [
-      new Date(m.created_at).toLocaleString('fr-DZ'),
-      product?.name || variant?.sku || 'Article inconnu',
-      variant?.sku || '',
-      m.movement_type,
-      Number(m.quantity_delta),
-      m.reason || ''
-    ]
-  })
-  const cell = (value: unknown) => {
-    const text = String(value ?? '')
-    const safe = /^[=+@-]/.test(text) ? "'" + text : text
-    return '"' + safe.replace(/"/g, '""') + '"'
-  }
-  const movementStore = stores.find(item => item.id === storeId)
-  const csv = '\uFEFF' + [
-    ['Boutique', movementStore?.name || 'StylePro Manager'],
-    ['Rapport', 'Historique des mouvements de stock'],
-    ['Généré le', new Date().toLocaleString('fr-DZ')],
-    ['Nombre de mouvements', rows.length],
-    [],
-    ['Date', 'Article', 'SKU', 'Type', 'Variation', 'Motif'],
-    ...rows
-  ].map(row => row.map(cell).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `stylepro-mouvements-stock-${new Date().toISOString().slice(0, 10)}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-function exportMovementHistoryPDF() {
-  const rows = movementHistory.map(m => {
-    const variant = posVariants.find(v => v.id === m.variant_id)
-    const product = products.find(p => p.id === variant?.product_id)
-    return {
-      date: new Date(m.created_at).toLocaleString('fr-DZ'),
-      article: product?.name || variant?.sku || 'Article inconnu',
-      sku: variant?.sku || '',
-      type: m.movement_type,
-      quantity: `${Number(m.quantity_delta) > 0 ? '+' : ''}${m.quantity_delta}`,
-      reason: m.reason || '—'
-    }
-  })
-  const rowsHtml = rows.map(row => `<tr><td>${escapePrintHtml(row.date)}</td><td>${escapePrintHtml(row.article)}</td><td>${escapePrintHtml(row.sku)}</td><td>${escapePrintHtml(row.type)}</td><td>${escapePrintHtml(row.quantity)}</td><td>${escapePrintHtml(row.reason)}</td></tr>`).join('')
-  const content = `<div class="summary-grid">
-    <div class="summary-card"><span>Nombre de mouvements</span><strong>${rows.length}</strong></div>
-    <div class="summary-card"><span>Articles concernés</span><strong>${new Set(rows.map(row => row.sku || row.article)).size}</strong></div>
-  </div>
-  <table><thead><tr><th>Date</th><th>Article</th><th>SKU</th><th>Type</th><th>Variation</th><th>Motif</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="6">Aucun mouvement enregistré.</td></tr>'}</tbody></table>
-  <p>Rapport établi à partir de l’historique des mouvements chargé pour cette boutique.</p>`
-  const store = stores.find(item => item.id === storeId)
-  const opened = openPrintPreview({
-    title: 'Rapport des mouvements de stock',
-    storeName: store?.name || 'StylePro Manager',
-    subtitle: `${rows.length} mouvement(s) · Devise boutique : ${store?.currency || 'DZD'}`,
-    content,
-    format: 'a4',
-  })
-  if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
-}
-
 function playPOSScanSound() {
   try {
     const AudioContextClass = window.AudioContext
@@ -3847,7 +3486,60 @@ useEffect(() => {
     URL.revokeObjectURL(url)
   }
 
+  const showPrint = (options: Omit<Parameters<typeof printTable>[0], 'storeName'>) => {
+    if (!printTable({ storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', ...options })) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
+  }
+  const printAmount = (value: number) => Number(value).toLocaleString('fr-DZ', { maximumFractionDigits: 2 })
+  const printDate = (value: string) => new Date(value).toLocaleDateString('fr-DZ')
+
+  function printReturnHistory() {
+    const currency = stores.find(store => store.id === storeId)?.currency || 'DZD'
+    showPrint({
+      title: 'Retours et échanges', format: 'a4', subtitle: returnHistorySearch.trim(),
+      summary: [['Opérations', filteredReturnHistory.length], ['Articles retournés', filteredReturnHistory.reduce((sum, row) => sum + row.quantity, 0)], ['Montant retourné', `${printAmount(filteredReturnHistory.reduce((sum, row) => sum + row.total, 0))} ${currency}`]],
+      columns: ['Facture', 'Date', 'Motif', 'Quantité', 'Remis en stock', 'Mode', `Montant (${currency})`],
+      rows: filteredReturnHistory.map(row => [`#${row.sale_number || '—'}`, printDate(row.created_at), row.reason, row.quantity, row.restocked_quantity, PAYMENT_METHOD_LABELS[row.refund_method] ?? row.refund_method, printAmount(row.total)]),
+    })
+  }
+
+  function printSalesHistory() {
+    const currency = stores.find(store => store.id === storeId)?.currency || 'DZD'
+    showPrint({
+      title: 'Historique des ventes', format: 'a4', subtitle: [salesHistoryFrom, salesHistoryTo].filter(Boolean).join(' → '),
+      summary: [['Factures', salesHistory.length], ['Total des ventes terminées', `${printAmount(salesHistory.filter(sale => sale.status === 'completed').reduce((sum, sale) => sum + Number(sale.total), 0))} ${currency}`]],
+      columns: ['Facture', 'Date', 'Client', 'Statut', `Montant (${currency})`],
+      rows: salesHistory.map(sale => [`#${sale.sale_number}`, new Date(sale.created_at).toLocaleString('fr-DZ', { dateStyle: 'short', timeStyle: 'short' }), posCustomers.find(customer => customer.id === sale.customer_id)?.full_name || 'Client de passage', SALE_STATUS_LABELS[sale.status] ?? sale.status, printAmount(sale.total)]),
+    })
+  }
+
+  function printCatalogue() {
+    const currency = stores.find(store => store.id === storeId)?.currency || 'DZD'
+    const rows = filteredProducts.map(product => {
+      const variants = posVariants.filter(variant => variant.product_id === product.id)
+      const prices = variants.map(variant => Number(variant.sale_price))
+      const low = Math.min(...prices)
+      const high = Math.max(...prices)
+      return [product.name, categories.find(category => category.id === product.category_id)?.name, brands.find(brand => brand.id === product.brand_id)?.name,
+        [...new Set(variants.map(variant => variant.size).filter(Boolean))].join(', '), [...new Set(variants.map(variant => variant.color).filter(Boolean))].join(', '),
+        !prices.length ? '' : low === high ? printAmount(low) : `${printAmount(low)} à ${printAmount(high)}`, variants.reduce((sum, variant) => sum + (posStocks[variant.id] ?? 0), 0)]
+    })
+    showPrint({ title: 'Catalogue des articles', format: 'a4', summary: [['Articles', rows.length]], columns: ['Article', 'Catégorie', 'Marque', 'Tailles', 'Couleurs', { label: `Prix de vente (${currency})`, align: 'end' }, 'Stock boutique'], rows })
+  }
+
+  function printPromotions() {
+    const currency = stores.find(store => store.id === storeId)?.currency || 'DZD'
+    showPrint({
+      title: 'Promotions', format: 'a4', summary: [['Promotions', promotions.length], ['Actives', promotions.filter(promotion => promotion.is_active).length]],
+      columns: ['Promotion', 'Remise', 'Début', 'Fin', 'Statut', 'Articles'],
+      rows: promotions.map(promotion => [promotion.name, promotion.discount_type === 'percent' ? `${printAmount(promotion.discount_value)} %` : `${printAmount(promotion.discount_value)} ${currency}`, printDate(promotion.start_at), printDate(promotion.end_at), promotion.is_active ? 'Active' : 'Inactive',
+        (promotionProductIdsByPromotion[promotion.id] ?? []).map(id => products.find(product => product.id === id)?.name).filter(Boolean).join(', ')]),
+    })
+  }
+
   async function printReturnReceipt(row: ReturnHistoryRow) {
+    // Opened before any request: browsers block a window that no longer follows a tap.
+    const popup = window.open('', '_blank')
+    if (!popup) { setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.'); return }
     try {
       const { data: returnItems, error: itemError } = await supabase
         .from('return_items').select('sale_item_id,quantity,unit_refund,restock')
@@ -3877,9 +3569,10 @@ useEffect(() => {
         const product = variant ? productsById.get(variant.product_id) : undefined
         return `<tr><td>${escapePrintHtml(product?.name || 'Article')}</td><td>${escapePrintHtml(variant?.sku || '—')}</td><td>${escapePrintHtml([variant?.size, variant?.color].filter(Boolean).join(' · ') || '—')}</td><td>${Number(item.quantity)}</td><td>${escapePrintHtml(Number(item.unit_refund).toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</td><td>${item.restock ? 'Oui' : 'Non'}</td></tr>`
       }).join('')
-      const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(row.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
-      openPrintPreview({title: 'Reçu de retour', storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', subtitle: `Retour facture #${row.sale_number} · ${row.currency}`, content, format: 'a4'})
+      const content = `<div class="summary-grid"><div class="summary-card"><span>Facture d’origine</span><strong>#${row.sale_number}</strong></div><div class="summary-card"><span>Montant remboursé</span><strong>${escapePrintHtml(row.total.toLocaleString('fr-DZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + row.currency)}</strong></div><div class="summary-card"><span>Mode</span><strong>${escapePrintHtml(PAYMENT_METHOD_LABELS[row.refund_method] ?? row.refund_method)}</strong></div></div><p><strong>Motif :</strong> ${escapePrintHtml(row.reason)}</p><p><strong>Date :</strong> ${escapePrintHtml(new Date(row.created_at).toLocaleString('fr-DZ'))}</p><table><thead><tr><th>Article</th><th>SKU</th><th>Variante</th><th>Qté</th><th>Prix remboursé</th><th>Remis en stock</th></tr></thead><tbody>${lines}</tbody></table>`
+      openPrintPreview({title: 'Reçu de retour', storeName: stores.find(store => store.id === storeId)?.name || 'StylePro Manager', subtitle: `Retour facture #${row.sale_number} · ${row.currency}`, content, popup})
     } catch (cause) {
+      popup.close()
       setError(cause instanceof Error ? cause.message : 'Impossible de préparer le reçu de retour.')
     }
   }
@@ -5030,7 +4723,7 @@ const loadPromotions = useCallback(async () => {
       </label>
       <label className="print-size-switch" aria-label="Format d’impression">
         <Printer size={15} />
-        <select value={printSize} onChange={event => setPrintSize(event.target.value as 'system' | '80mm')}>
+        <select value={printSize} onChange={event => { setPrintSize(event.target.value as 'system' | '80mm'); forgetPrintFormats() }}>
           <option value="system">Selon l’imprimante</option>
           <option value="80mm">Ticket 80 mm</option>
         </select>
@@ -5325,436 +5018,19 @@ const loadPromotions = useCallback(async () => {
 ) : currentView === 'livraisons' ? (
               <LivraisonModule canEditShipments={isGlobalAdmin || currentRole === 'admin' || modulePermissions.deliveries?.can_edit === true} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} storeId={storeId} userId={user.id} storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'} />
             ) : currentView === 'stock' ? (
-              <>
-              <InventoryModule key={storeId} storeId={storeId} userId={user.id} canEdit={isGlobalAdmin || currentRole === 'admin' || modulePermissions.stock?.can_add === true || modulePermissions.stock?.can_edit === true} onApplied={() => void loadPOSData()} />
-              <section className="panel">
-                <StockInsightsModule storeId={storeId} userId={user.id} currency={stores.find(store => store.id === storeId)?.currency || 'DZD'} />
-                <div className="panel-heading">
-                  <form className="form-grid" onSubmit={saveStockMovement}>
-  <h3 style={{ gridColumn: '1 / -1' }}>Nouveau mouvement de stock</h3>
-
-  <label>
-  Emplacement
-  <select
-    value={stockLocation}
-    onChange={e =>
-      setStockLocation(e.target.value as 'boutique' | 'reserve')
-    }
-  >
-    <option value="boutique">🏪 Stock Boutique</option>
-    <option value="reserve">📦 Stock Réserve</option>
-  </select>
-</label>
-
-  <label>Article
-    <select
-      required
-      value={movementVariant}
-      onChange={e => setMovementVariant(e.target.value)}
-    >
-      <option value="">Choisir un article</option>
-      {posVariants.map(v => (
-        <option key={v.id} value={v.id}>
-          {products.find(p => p.id === v.product_id)?.name ?? v.sku}
-          {' — '}{v.sku}
-          {' (Stock '}{stockLocation === 'boutique' ? 'Boutique: ' : 'Réserve: '}{stockByLocation[v.id]?.[stockLocation] ?? 0}{')'}
-        </option>
-      ))}
-    </select>
-  </label>
-
-  <label>Type
-    <select
-      value={movementType}
-      onChange={e => setMovementType(e.target.value as 'in' | 'out' | 'adjustment')}
-    >
-      <option value="in">Entrée</option>
-      <option value="out">Sortie</option>
-      <option value="adjustment">Correction inventaire</option>
-    </select>
-  </label>
-
-  <label>{movementType === 'adjustment' ? 'Quantité réelle' : 'Quantité'}
-    <input
-      type="number"
-      min={movementType === 'adjustment' ? '0' : '1'}
-      step="1"
-      required
-      value={movementQty}
-      onChange={e => setMovementQty(e.target.value)}
-    />
-  </label>
-
-  <label>Coût unitaire (DZD)
-    <input
-      type="number"
-      min="0"
-      step="0.01"
-      value={movementCost}
-      onChange={e => setMovementCost(e.target.value)}
-    />
-  </label>
-
-  <label style={{ gridColumn: '1 / -1' }}>Motif
-    <input
-      value={movementReason}
-      onChange={e => setMovementReason(e.target.value)}
-      placeholder="Réception, retour, inventaire..."
-    />
-  </label>
-
-  <button type="submit" className="primary-button" disabled={movementBusy}>
-    {movementBusy ? 'Enregistrement...' : 'Enregistrer le mouvement'}
-  </button>
-  </form>
-
-<div className="stock-transfer-section">
-  <h3>⇄ Transfert entre emplacements</h3>
-
-  <form className="form-grid" onSubmit={saveStockTransfer}>
-    <label>
-      Article
-      <select
-        required
-        value={transferVariant}
-        onChange={e => setTransferVariant(e.target.value)}
-      >
-        <option value="">Choisir un article</option>
-        {posVariants.map(v => (
-          <option key={v.id} value={v.id}>
-            {products.find(p => p.id === v.product_id)?.name ?? v.sku}
-            {' — '}{v.sku}
-            {' | Boutique : '}{stockByLocation[v.id]?.boutique ?? 0}
-            {' | Réserve : '}{stockByLocation[v.id]?.reserve ?? 0}
-          </option>
-        ))}
-      </select>
-    </label>
-
-    <label>
-      Source
-      <select
-        value={transferFrom}
-        onChange={e => {
-          const value = e.target.value as 'boutique' | 'reserve'
-          setTransferFrom(value)
-          setTransferTo(value === 'boutique' ? 'reserve' : 'boutique')
-        }}
-      >
-        <option value="boutique">🏪 Boutique</option>
-        <option value="reserve">📦 Réserve</option>
-      </select>
-    </label>
-
-    <label>
-      Destination
-      <select
-        value={transferTo}
-        onChange={e =>
-          setTransferTo(e.target.value as 'boutique' | 'reserve')
-        }
-      >
-        <option value="boutique">🏪 Boutique</option>
-        <option value="reserve">📦 Réserve</option>
-      </select>
-    </label>
-
-    <label>
-      Quantité
-      <input
-        type="number"
-        min="1"
-        step="1"
-        required
-        value={transferQty}
-        onChange={e => setTransferQty(e.target.value)}
-      />
-    </label>
-
-    <label>
-      Motif
-      <input
-        value={transferReason}
-        onChange={e => setTransferReason(e.target.value)}
-        placeholder="Réapprovisionnement boutique..."
-      />
-    </label>
-
-    {transferVariant && (
-      <div style={{ gridColumn: '1 / -1' }}>
-        <p>Boutique : <strong>{stockByLocation[transferVariant]?.boutique ?? 0}</strong></p>
-        <p>Réserve : <strong>{stockByLocation[transferVariant]?.reserve ?? 0}</strong></p>
-        <p>Disponible à la source : <strong>{stockByLocation[transferVariant]?.[transferFrom] ?? 0}</strong></p>
-      </div>
-    )}
-
-    <button
-      type="submit"
-      className="primary-button"
-      disabled={transferBusy || !transferVariant}
-    >
-      {transferBusy ? 'Transfert en cours...' : '⇄ Confirmer le transfert'}
-    </button>
-  </form>
-</div>
-
-<div className="movement-history-section">
-
-  <div className="movement-history-heading">
-    <div>
-      <h3>Historique des mouvements</h3>
-      <p>
-        {movementHistory.length} mouvement(s) enregistré(s)
-      </p>
-    </div>
-
-    <div className="movement-history-actions">
-      <button
-        type="button"
-        className="secondary-button"
-        onClick={exportMovementHistoryCSV}
-        disabled={movementHistory.length === 0}
-      >
-        Exporter CSV
-      </button>
-      <button
-        type="button"
-        className="secondary-button"
-        onClick={exportMovementHistoryPDF}
-        disabled={movementHistory.length === 0}
-      >
-        Exporter PDF
-      </button>
-    </div>
-  </div>
-
-  <div className="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Type</th>
-          <th>Variation</th>
-          <th>Motif</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {movementHistory.length === 0 ? (
-          <tr>
-            <td colSpan={4} style={{ textAlign: 'center', padding: '24px' }}>
-              Aucun mouvement enregistré.
-            </td>
-          </tr>
-        ) : (
-          (historyExpanded
-            ? movementHistory
-            : movementHistory.slice(0, 6)
-          ).map(m => (
-            <tr key={m.id}>
-              <td>{new Date(m.created_at).toLocaleString('fr-DZ')}</td>
-              <td>{MOVEMENT_LABELS[m.movement_type] ?? m.movement_type}</td>
-              <td>
-                {Number(m.quantity_delta) > 0 ? '+' : ''}
-                {m.quantity_delta}
-              </td>
-              <td>{m.reason || '—'}</td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  </div>
-
-  {movementHistory.length > 6 && (
-    <button
-      type="button"
-      className="secondary-button"
-      onClick={() => setHistoryExpanded(value => !value)}
-      style={{ marginTop: '12px' }}
-    >
-      {historyExpanded
-        ? 'Réduire ▲'
-        : `Afficher plus (${movementHistory.length - 6} autres) ▼`
-      }
-    </button>
-  )}
-
-</div>
-                  <div className="panel-title"><Package size={22}/><div><h2>Gestion du stock</h2><p>Quantités calculées depuis les mouvements enregistrés.</p></div></div>
-                  <button type="button" className="secondary-button" onClick={() => void Promise.all([loadPOSData(), loadMovementHistory()]).catch(e => setError(e instanceof Error ? e.message : String(e)))}><RefreshCw size={16}/> Actualiser</button>
-                </div>
-                
-<div className="stock-summary-grid">
-  <div className="stat-card">
-    <span>Unités disponibles en boutique</span>
-    <strong>{stockSummary.totalUnits.toLocaleString('fr-DZ')}</strong>
-  </div>
-  <div className="stat-card">
-    <span>Valeur du stock boutique</span>
-    <strong>{stockSummary.stockValue.toLocaleString('fr-DZ', {
-      maximumFractionDigits: 2
-    })} DZD</strong>
-    <small>Au coût d'achat actuel</small>
-  </div>
-  <div className="stat-card">
-    <span>Stock faible en boutique</span>
-    <strong>{stockSummary.lowStock}</strong>
-  </div>
-  <div className="stat-card">
-    <span>Rupture en boutique</span>
-    <strong>{stockSummary.outOfStock}</strong>
-  </div>
-</div>
-
-<div className="stock-insights-grid">
-  {(() => {
-    const boutiqueUnits = Object.values(stockByLocation).reduce((sum, item) => sum + item.boutique, 0)
-    const reserveUnits = Object.values(stockByLocation).reduce((sum, item) => sum + item.reserve, 0)
-    const total = Math.max(1, boutiqueUnits + reserveUnits)
-    const statusTotal = Math.max(1, stockSummary.outOfStock + stockSummary.lowStock + stockSummary.available)
-    return (
-      <>
-        <section className="stock-insight-card">
-          <div className="stock-insight-heading">
-            <div><span className="stock-insight-kicker">RÉPARTITION</span><h3>Stock par emplacement</h3></div>
-            <Boxes size={19} />
-          </div>
-          <div className="stock-location-bars">
-            <div className="stock-location-row">
-              <div><span>🏪 Boutique</span><strong>{boutiqueUnits.toLocaleString('fr-DZ')}</strong></div>
-              <div className="stock-insight-track"><span style={{ width: `${boutiqueUnits / total * 100}%` }} /></div>
-            </div>
-            <div className="stock-location-row">
-              <div><span>📦 Réserve</span><strong>{reserveUnits.toLocaleString('fr-DZ')}</strong></div>
-              <div className="stock-insight-track reserve"><span style={{ width: `${reserveUnits / total * 100}%` }} /></div>
-            </div>
-            <p className="stock-insight-footnote">{(boutiqueUnits + reserveUnits).toLocaleString('fr-DZ')} unité(s) au total dans les deux emplacements.</p>
-          </div>
-        </section>
-        <section className="stock-insight-card">
-          <div className="stock-insight-heading">
-            <div><span className="stock-insight-kicker">DISPONIBILITÉ BOUTIQUE</span><h3>État des références</h3></div>
-            <Activity size={19} />
-          </div>
-          <div className="stock-status-bars">
-            {[
-              { label: 'Disponibles', value: stockSummary.available, kind: 'ok' },
-              { label: 'Stock faible', value: stockSummary.lowStock, kind: 'low' },
-              { label: 'En rupture', value: stockSummary.outOfStock, kind: 'out' },
-            ].map(item => (
-              <div className="stock-status-row" key={item.kind}>
-                <div><span>{item.label}</span><strong>{item.value}</strong></div>
-                <div className={`stock-insight-track ${item.kind}`}><span style={{ width: `${item.value / statusTotal * 100}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </>
-    )
-  })()}
-</div>
-
-<div className="stock-toolbar">
-  <input
-    type="search"
-    value={stockSearch}
-    onChange={e => setStockSearch(e.target.value)}
-    placeholder="Rechercher un article, SKU, taille, couleur..."
-    aria-label="Rechercher dans le stock"
-  />
-
-  <select
-    value={stockFilter}
-    onChange={e => setStockFilter(
-      e.target.value as 'all' | 'low' | 'out' | 'available'
-    )}
-    aria-label="Filtrer le stock"
-  >
-    <option value="all">Tous les articles</option>
-    <option value="low">Stock faible</option>
-    <option value="out">En rupture</option>
-    <option value="available">Disponibles</option>
-  </select>
-</div>
-
-<div className="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>Article</th>
-        <th>SKU</th>
-        <th>Code-barres</th>
-        <th>Taille</th>
-        <th>Couleur</th>
-        <th>Prix de vente</th>
-        <th>Coût d'achat</th>
-        <th>Boutique</th>
-        <th>Réserve</th>
-        <th>Total</th>
-        <th>Stock minimum</th>
-        <th>Statut</th>
-      </tr>
-    </thead>
-    <tbody>
-    {filteredStockVariants.map(v => {
-  const product = products.find(p => p.id === v.product_id)
-
-  const boutiqueQty = stockByLocation[v.id]?.boutique ?? 0
-  const reserveQty = stockByLocation[v.id]?.reserve ?? 0
-  const totalQty = boutiqueQty + reserveQty
-
-  const qty = boutiqueQty
-  const minimum = Number(v.min_stock ?? 0)
-
-  const isOut = qty <= 0
-  const isLow = !isOut && qty <= minimum
-
-  return (
-    <tr key={v.id}>
-    <td>{product?.name ?? 'Article'}</td>
-    <td>{v.sku}</td>
-    <td>{v.barcode || '—'}</td>
-    <td>{v.size || '—'}</td>
-    <td>{v.color || '—'}</td>
-  
-    <td>{Number(v.sale_price).toLocaleString('fr-DZ')} DZD</td>
-    <td>{Number(v.purchase_cost).toLocaleString('fr-DZ')} DZD</td>
-  
-    <td><strong>{boutiqueQty}</strong></td>
-    <td><strong>{reserveQty}</strong></td>
-    <td><strong>{totalQty}</strong></td>
-  
-    <td>{minimum}</td>
-  
-    <td>
-      <span className={
-        isOut
-          ? 'stock-status stock-out'
-          : isLow
-            ? 'stock-status stock-low'
-            : 'stock-status stock-ok'
-      }>
-        {isOut ? 'Rupture' : isLow ? 'Stock faible' : 'Disponible'}
-      </span>
-    </td>
-  </tr>
-        )
-      })}
-      {filteredStockVariants.length === 0 && (
-        <tr>
-          <td colSpan={12} style={{ textAlign: 'center', padding: 24 }}>
-            Aucun article ne correspond aux filtres.
-          </td>
-        </tr>
-      )}
-    </tbody>
-  </table>
-</div>
-
-            
-</section>
-              </>
+              <StockModule
+                key={storeId}
+                storeId={storeId}
+                storeName={stores.find(store => store.id === storeId)?.name || 'StylePro Manager'}
+                userId={user.id}
+                currency={stores.find(store => store.id === storeId)?.currency || 'DZD'}
+                canEdit={isGlobalAdmin || currentRole === 'admin' || modulePermissions.stock?.can_add === true || modulePermissions.stock?.can_edit === true}
+                variants={posVariants}
+                products={products}
+                stock={stockByLocation}
+                summary={stockSummary}
+                onReload={loadPOSData}
+              />
             ) : currentView === 'labels' ? (
   <section className="panel label-page">
     <div className="label-hero">
@@ -6182,6 +5458,7 @@ const loadPromotions = useCallback(async () => {
                   <button type="submit" className="secondary-button" disabled={salesHistoryLoading}>Filtrer</button>
                   <button type="button" className="secondary-button" disabled={salesHistoryLoading}
                     onClick={() => { setSalesHistorySearch(''); setSalesHistoryFrom(''); setSalesHistoryTo(''); setSalesHistoryStatus('all'); window.setTimeout(() => void loadSalesHistory(), 0) }}>Réinitialiser</button>
+                  <button type="button" className="secondary-button" disabled={!salesHistory.length} onClick={printSalesHistory}><Printer size={15} /> Imprimer la liste</button>
                 </form>
                 {salesHistory.length > 0 && (
                   <div className="table-wrap">
@@ -6419,6 +5696,7 @@ const loadPromotions = useCallback(async () => {
                       <input value={returnHistorySearch} onChange={e => setReturnHistorySearch(e.target.value)} placeholder="Rechercher facture, motif…" aria-label="Rechercher dans l’historique"/>
                       <button type="button" className="secondary-button" onClick={() => void loadReturnHistory()} disabled={returnHistoryLoading}><RefreshCw size={15}/> Actualiser</button>
                       <button type="button" className="secondary-button" onClick={exportReturnHistory} disabled={!filteredReturnHistory.length}><Download size={15}/> CSV</button>
+                      <button type="button" className="secondary-button" onClick={printReturnHistory} disabled={!filteredReturnHistory.length}><Printer size={15}/> Imprimer</button>
                     </div>
                   </div>
                   <div className="returns-history-kpis">
@@ -6490,6 +5768,11 @@ const loadPromotions = useCallback(async () => {
                     <div className="customer-crm-toolbar">
                       <input value={customerSearch} onChange={e => setCustomerSearch(e.target.value)} placeholder="Rechercher un client par nom ou téléphone" />
                       <span>{customerSalesLoading ? 'Chargement de l’historique…' : `${filtered.length} client(s) affiché(s)`}</span>
+                      <button type="button" className="secondary-button" disabled={!filtered.length} onClick={() => showPrint({
+                        title: 'Liste des clients', format: 'a4', subtitle: customerSearch.trim(), summary: [['Clients', filtered.length], ['Total des achats', `${printAmount(filtered.reduce((sum, customer) => sum + customer.totalSpent, 0))} ${currency}`]],
+                        columns: ['Client', 'Téléphone', 'Nombre d’achats', `Total net (${currency})`, 'Dernier achat'],
+                        rows: filtered.map(customer => [customer.full_name, customer.phone, customer.orderCount, printAmount(customer.totalSpent), customer.lastPurchase ? printDate(customer.lastPurchase) : 'Aucun achat']),
+                      })}><Printer size={15} /> Imprimer</button>
                     </div>
                     {!posCustomers.length ? <div className="empty-state"><Users size={28}/><p>Aucun client trouvé.</p></div> :
                       <div className="table-wrap"><table><thead><tr><th>Client</th><th>Téléphone</th><th>Nombre d’achats</th><th>Total net</th>{loyalty.value > 0 && <th>Points de fidélité</th>}<th>Dernier achat</th></tr></thead><tbody>
@@ -6587,6 +5870,7 @@ const loadPromotions = useCallback(async () => {
                     <h1>Promotions</h1>
                     <p className="muted">Créez et gérez les remises de votre boutique.</p>
                   </div>
+                  <button type="button" className="secondary-button" onClick={printPromotions} disabled={!promotions.length}><Printer size={16} /> Imprimer</button>
                   <button type="button" className="secondary-button" onClick={() => void loadPromotions()} disabled={promotionLoading || !storeId}>
                     <RefreshCw size={16} /> Actualiser
                   </button>
@@ -7549,6 +6833,7 @@ const loadPromotions = useCallback(async () => {
                 <button className="secondary-button" onClick={() => void loadProducts()} disabled={loading || !storeId}>
                   <RefreshCw size={16} /> Actualiser
                 </button>
+                <button type="button" className="secondary-button" onClick={printCatalogue} disabled={!filteredProducts.length}><Printer size={16} /> Imprimer</button>
                 <button
                   type="button"
                   className="primary-button"

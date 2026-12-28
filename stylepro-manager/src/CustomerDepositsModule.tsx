@@ -339,7 +339,7 @@ export default function CustomerDepositsModule({ storeId, storeName, userId, cur
         <div class="deposit-signatures"><span>Signature du client</span><span>Signature / cachet boutique</span></div>
         <p class="deposit-receipt-note">Ce document confirme la réservation et les avances reçues. Il ne constitue pas une facture de vente. La sortie du stock et la vente seront enregistrées lors de la remise effective de l’article.</p>
       </div>`
-    if (!openPrintPreview({ title: 'Bon d’arrhes #' + row.reservation_number, storeName, subtitle: row.customer_name + ' · ' + row.customer_phone, content, format: 'a4' })) {
+    if (!openPrintPreview({ title: 'Bon d’arrhes #' + row.reservation_number, storeName, subtitle: row.customer_name + ' · ' + row.customer_phone, content })) {
       setError('Autorisez les fenêtres pop-up pour imprimer le bon.')
     }
   }
