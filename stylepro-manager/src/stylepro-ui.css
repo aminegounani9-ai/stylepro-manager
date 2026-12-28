@@ -894,6 +894,8 @@
   }
   }
   @media print {
+    /* Entry animations restart when the page switches to print, which would print their first, invisible frame. */
+    .app, .app *, .app *::before, .app *::after { animation: none !important; transition: none !important; }
     .app .topbar, .app .ws-rail, .app .ws-bottom, .app .footer, .app .stylepro-ai-fab { display: none !important; }
     .app .dashboard-content { height: auto !important; padding: 0 !important; overflow: visible !important; }
   }

@@ -7979,15 +7979,21 @@ body { min-height: 100svh; }
 
 
 /* Barcode print readability: enlarge the EAN-13 bars and digits on product labels. */
+/* The code sits under the QR and the text, so the name and price keep a readable width. */
+.label-preview-card {
+  flex-wrap: wrap;
+  align-content: center;
+}
 .label-preview-barcode {
-  flex: 0 0 58%;
-  min-height: 48px;
-  padding: 3px 1px;
+  order: 1;
+  flex: 0 0 100%;
+  min-height: 0;
+  padding: 0;
 }
 .label-preview-barcode img {
   width: 100% !important;
   max-width: 100% !important;
-  max-height: 44px !important;
+  max-height: min(44px, 10mm) !important;
   object-fit: contain;
 }
 @media print {
@@ -8057,3 +8063,71 @@ body { min-height: 100svh; }
 .product-gallery-import-button input[type=file]{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}
 .product-gallery-import-button:focus-within{outline:2px solid var(--primary-color,#71866b);outline-offset:3px}
 @media(max-width:600px){.product-gallery-import-actions{display:grid;grid-template-columns:1fr}.product-gallery-import-button{width:100%;min-height:46px}}
+
+/* Roll labels: same arrangement as the preview (QR beside the text, barcode below), so nothing overlaps on 30 or 40 mm. */
+@media print {
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print {
+    --qr: 14mm;
+    --bars: 10.5mm;
+    display: grid !important;
+    grid-template: repeat(4, auto) var(--bars) / var(--qr) minmax(0, 1fr);
+    align-content: space-between !important;
+    align-items: center !important;
+    gap: 0 1.5mm !important;
+    padding: 1.2mm !important;
+    font-size: 6.5pt !important;
+    line-height: 1.15 !important;
+    text-align: start !important;
+  }
+  html[data-label-paper="70x40"] .label-page .qr-label-print {
+    --qr: 20mm;
+    --bars: 14mm;
+    padding: 1.8mm !important;
+    font-size: 8.5pt !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print > * {
+    grid-column: 2;
+    min-width: 0;
+    margin: 0 !important;
+    justify-content: flex-start !important;
+    text-align: start !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print:not(:has(.qr-code-frame)) > * {
+    grid-column: 1 / -1;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print:not(:has(.qr-barcode-frame)) {
+    --bars: 0;
+    --qr: 24mm;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-code-frame {
+    grid-area: 1 / 1 / 5 / 2;
+    width: var(--qr) !important;
+    height: var(--qr) !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-code-frame img {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-barcode-frame {
+    grid-area: 5 / 1 / 6 / -1;
+    height: var(--bars) !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-barcode-frame img {
+    height: var(--bars) !important;
+    max-height: none !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-product-name {
+    overflow: hidden;
+    font-size: 1.1em !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print :is(.qr-sku, .qr-variant-details, .qr-variant-details span) {
+    font-size: 1em !important;
+  }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-variant-details { gap: 1mm !important; }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-variant-details span { padding: 0 1mm !important; }
+  html:is([data-label-paper="50x30"], [data-label-paper="70x40"]) .label-page .qr-label-print .qr-price { font-size: 1.5em !important; }
+}
