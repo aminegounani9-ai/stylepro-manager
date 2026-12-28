@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Landmark, RefreshCw, Trash2, X } from 'lucide-react'
+import { Landmark, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { fetchAll } from './lib/paging'
+import { printTable } from './lib/printPreview'
 import { featureError } from './lib/featureErrors'
 import { openCashSession } from './lib/cashSession'
 import { uiText } from './i18n/translate'
@@ -11,12 +12,12 @@ import './feature-panels.css'
 
 type Order = { id: string; order_number: string; status: string; total: number; due_date: string | null; order_date: string; supplier_id: string | null }
 type Payment = { id: string; purchase_order_id: string; amount: number; method: string; reference: string | null; created_at: string }
-type Props = { storeId: string; userId: string; currency: string; canCancel: boolean; refreshKey: unknown }
+type Props = { storeId: string; storeName: string; userId: string; currency: string; canCancel: boolean; refreshKey: unknown }
 
 const METHODS: Record<string, string> = { cashbox: 'Espèces du tiroir', cash: 'Autres espèces', transfer: 'Virement', check: 'Chèque', other: 'Autre' }
 const today = () => new Date().toISOString().slice(0, 10)
 
-export default function SupplierDebts({ storeId, userId, currency, canCancel, refreshKey }: Props) {
+export default function SupplierDebts({ storeId, storeName, userId, currency, canCancel, refreshKey }: Props) {
   const load = useCallback(async () => {
     void refreshKey // The purchases list above changed: orders must be read again.
     const [orders, payments, suppliers] = await Promise.all([
@@ -52,6 +53,16 @@ export default function SupplierDebts({ storeId, userId, currency, canCancel, re
   const visible = showPaid ? rows : due
   const selected = rows.find(row => row.id === openId)
 
+  function print() {
+    const opened = printTable({
+      title: 'Dettes fournisseurs', storeName, format: 'a4',
+      summary: [['Total à payer', money(due.reduce((sum, row) => sum + row.remaining, 0))], ['Échéance dépassée', money(due.filter(row => row.late).reduce((sum, row) => sum + row.remaining, 0))]],
+      columns: ['Fournisseur', 'Bon', 'Échéance', `Total (${currency})`, `Payé (${currency})`, `Reste dû (${currency})`, 'Statut'],
+      rows: visible.map(row => [row.supplier, row.order_number, row.due_date && new Date(row.due_date).toLocaleDateString('fr-DZ'), Number(row.total).toLocaleString('fr-DZ'), row.paid.toLocaleString('fr-DZ'), row.remaining.toLocaleString('fr-DZ'), row.late ? 'En retard' : row.remaining > 0 ? 'En cours' : 'Payé']),
+    })
+    if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du rapport.')
+  }
+
   async function pay(event: FormEvent) {
     event.preventDefault()
     if (!selected || busy) return
@@ -82,7 +93,8 @@ export default function SupplierDebts({ storeId, userId, currency, canCancel, re
   return <section className="panel fp">
     <div className="panel-heading">
       <div className="panel-title"><Landmark size={22} /><div><h2>Dettes fournisseurs</h2><p>Ce que vous devez sur les commandes confirmées, avec les paiements déjà faits.</p></div></div>
-      <button type="button" className="secondary-button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Actualiser</button>
+      <div className="fp-actions"><button type="button" className="secondary-button" onClick={print} disabled={!visible.length}><Printer size={15} /> Imprimer</button>
+        <button type="button" className="secondary-button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Actualiser</button></div>
     </div>
     {error && <p className={missing ? 'fp-note' : 'fp-note is-bad'} role="alert">{error}</p>}
     {notice && <p className="fp-note is-ok" role="status">{notice}</p>}

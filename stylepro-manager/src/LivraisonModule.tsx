@@ -72,7 +72,6 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
   const [selected, setSelected] = useState<Delivery | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [detailLoading, setDetailLoading] = useState(false)
-  const [deliveryPrintFormat, setDeliveryPrintFormat] = useState<'system' | 'thermal'>('system')
   const [showReturn, setShowReturn] = useState(false)
   const [showDispatchConfirm, setShowDispatchConfirm] = useState(false)
   const [dispatchSources, setDispatchSources] = useState<Record<string, string>>({})
@@ -464,7 +463,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
 
   function printDelivery() {
     if (!selected) return
-    const thermal = deliveryPrintFormat === 'thermal' || (deliveryPrintFormat === 'system' && localStorage.getItem('stylepro-print-size') === '80mm')
+    const content = (thermal: boolean) => {
     const rows = items.map(item => {
       const allocations = item.allocations.map(allocation => `${allocation.location_id === RESERVE ? 'Réserve' : 'Boutique'} : ${allocation.quantity_dispatched} sorti / ${allocation.quantity_returned} retourné`).join('<br>')
       const name = escapePrintHtml(item.product?.name || 'Article')
@@ -476,7 +475,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     const table = thermal
       ? `<table><thead><tr><th>Article / détail</th><th>Qté</th><th>Total</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Aucun article.</td></tr>'}</tbody></table>`
       : `<table><thead><tr><th>Article / variante</th><th>Référence</th><th>Qté</th><th>Prix unitaire</th><th>Total</th><th>Sortie / Retour</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Aucun article enregistré sur ce bon.</td></tr>'}</tbody></table>`
-    const content = `<div class="summary-grid">
+    return `<div class="summary-grid">
       <div class="summary-card"><span>Bon de livraison</span><strong>BL-${escapePrintHtml(selected.delivery_number)}</strong></div>
       <div class="summary-card"><span>Statut</span><strong>${escapePrintHtml(statusLabel(selected.status))}</strong></div>
     </div>
@@ -486,10 +485,11 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
     <p><strong>Date :</strong> ${escapePrintHtml(dateLabel(selected.created_at))}</p>
     ${table}
     <h2 style="text-align:right">Total articles : ${escapePrintHtml(money(total))}</h2>
-    ${deliveryTariff(selected.notes) ? `<p style="text-align:right"><strong>Livraison ${escapePrintHtml(deliveryTariff(selected.notes)?.wilaya || '')} : ${escapePrintHtml(money(deliveryTariff(selected.notes)?.price || 0))}</strong></p><h2 style="text-align:right">Total avec livraison : ${escapePrintHtml(money(total + (deliveryTariff(selected.notes)?.price || 0)))}</h2>` : ''}
+    ${deliveryTariff(selected.notes) ? `<p style="text-align:right"><strong>Livraison \u2068${escapePrintHtml(deliveryTariff(selected.notes)?.wilaya || '')}\u2069 : ${escapePrintHtml(money(deliveryTariff(selected.notes)?.price || 0))}</strong></p><h2 style="text-align:right">Total avec livraison : ${escapePrintHtml(money(total + (deliveryTariff(selected.notes)?.price || 0)))}</h2>` : ''}
     ${selected.notes ? `<p><strong>Observations :</strong> ${escapePrintHtml(selected.notes)}</p>` : ''}
     ${thermal ? '' : '<p style="margin-top:28px"><strong>Signature du destinataire :</strong> ____________________________________</p>'}`
-    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content, format: thermal ? 'thermal' : 'auto' })
+    }
+    const opened = openPrintPreview({ title: 'Bon de livraison', storeName, subtitle: `BL-${selected.delivery_number} · ${dateLabel(selected.created_at)} · ${statusLabel(selected.status)}`, content })
     if (!opened) setError('Autorisez les fenêtres pop-up pour afficher l’aperçu du bon.')
   }
 
@@ -556,7 +556,7 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         <div className="livraison-table-wrap"><table className="livraison-table"><thead><tr><th>N° bon</th><th>Date</th><th>Destinataire</th><th>Contact</th><th>Statut</th><th>Actions</th></tr></thead><tbody>{filtered.map(d => <tr key={d.id}><td><strong>BL-{d.delivery_number}</strong></td><td>{dateLabel(d.created_at)}</td><td>{d.recipient_name || '—'}</td><td>{d.recipient_phone || '—'}</td><td><span className={'livraison-status ' + statusClass(d.status)}>{statusLabel(d.status)}</span></td><td className="livraison-actions"><button className="livraison-icon-btn" title="Détail" onClick={() => void openDetails(d)}><Eye size={17} /></button>{d.status === 'draft' && <button className="livraison-btn small primary" disabled={saving} onClick={() => void beginConfirmDispatch(d)}><CheckCircle2 size={15} /> Confirmer sortie</button>}</td></tr>)}</tbody></table></div>}
     </section>
 
-    <ShipmentsPanel storeId={storeId} canEdit={canEditShipments} refreshKey={deliveries} currency={currency} />
+    <ShipmentsPanel storeId={storeId} storeName={storeName} canEdit={canEditShipments} refreshKey={deliveries} currency={currency} />
 
     {selected && <div className="livraison-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setSelected(null) }}><section className="livraison-modal" role="dialog" aria-modal="true" aria-labelledby="livraison-dialog-title">
       <div className="livraison-section-heading"><div><span className="livraison-eyebrow">DOCUMENT DE LIVRAISON</span><h2 id="livraison-dialog-title">BL-{selected.delivery_number}</h2></div><button className="livraison-icon-btn" onClick={() => setSelected(null)}><X /></button></div>
@@ -584,12 +584,6 @@ export default function LivraisonModule({ storeId, userId, storeName = 'StylePro
         </form>}
       </>}
       <div className="livraison-modal-footer">
-        <label className="livraison-print-format">Format d'impression
-          <select value={deliveryPrintFormat} onChange={e => setDeliveryPrintFormat(e.target.value as 'system' | 'thermal')}>
-            <option value="system">Selon l’imprimante</option>
-            <option value="thermal">Ticket thermique — 80 mm</option>
-          </select>
-        </label>
         <button className="livraison-btn secondary" onClick={printDelivery}><Printer size={16} /> Aperçu / Imprimer</button>
         {['confirmed','dispatched','partially_returned'].includes(selected.status) && !showReturn && <button className="livraison-btn primary" onClick={beginReturn}><RotateCcw size={16} /> Enregistrer un retour</button>}
         {selected.status === 'draft' && !showDispatchConfirm && <button className="livraison-btn primary" onClick={() => setShowDispatchConfirm(true)}><CheckCircle2 size={16} /> Choisir source / confirmer</button>}
