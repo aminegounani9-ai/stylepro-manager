@@ -4834,7 +4834,14 @@ const loadPromotions = useCallback(async () => {
     for (const variant of variants) {
       const token = variant.qr_token || variant.sku
       if (token) images[variant.id] = await QRCode.toDataURL(token, { width: 180, margin: 1, errorCorrectionLevel: 'M' })
-      if (variant.barcode) barcodeImages[variant.id] = ean13DataUrl(variant.barcode)
+      if (variant.barcode) {
+        // A supplier code that is not EAN-13 must not remove the images of every other label.
+        try {
+          barcodeImages[variant.id] = ean13DataUrl(variant.barcode)
+        } catch (error) {
+          console.warn('Code-barres non imprimable : ' + variant.sku, error)
+        }
+      }
     }
     setLabelImages(images)
     setLabelBarcodeImages(barcodeImages)
@@ -5747,6 +5754,7 @@ const loadPromotions = useCallback(async () => {
 
             
 </section>
+              </>
             ) : currentView === 'labels' ? (
   <section className="panel label-page">
     <div className="label-hero">
@@ -6100,7 +6108,6 @@ const loadPromotions = useCallback(async () => {
       </div>
     )}
   </section>
-  </>
 ) : currentView === 'sales' ? (
               <PosTerminal
                 storeId={storeId}
